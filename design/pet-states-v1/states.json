@@ -1,0 +1,80 @@
+{
+  "canvas": {
+    "width": 576,
+    "height": 576
+  },
+  "coordinates": "pixels, top-left origin, +y down",
+  "anchor": {
+    "name": "ground",
+    "x": 288,
+    "y": 460
+  },
+  "states": [
+    {
+      "id": "cat-work",
+      "label": "三花 · 工作",
+      "image": "cat-work.png",
+      "contentBounds": {
+        "x": 70,
+        "y": 105,
+        "width": 413,
+        "height": 387
+      }
+    },
+    {
+      "id": "cat-game",
+      "label": "三花 · 玩游戏",
+      "image": "cat-game.png",
+      "contentBounds": {
+        "x": 80,
+        "y": 62,
+        "width": 375,
+        "height": 407
+      }
+    },
+    {
+      "id": "cat-idle",
+      "label": "三花 · 空闲",
+      "image": "cat-idle.png",
+      "contentBounds": {
+        "x": 108,
+        "y": 129,
+        "width": 409,
+        "height": 337
+      }
+    },
+    {
+      "id": "samoyed-calligraphy",
+      "label": "萨摩耶 · 写字",
+      "image": "samoyed-calligraphy.png",
+      "contentBounds": {
+        "x": 119,
+        "y": 85,
+        "width": 381,
+        "height": 455
+      }
+    },
+    {
+      "id": "samoyed-school",
+      "label": "萨摩耶 · 上学",
+      "image": "samoyed-school.png",
+      "contentBounds": {
+        "x": 69,
+        "y": 33,
+        "width": 406,
+        "height": 431
+      }
+    },
+    {
+      "id": "samoyed-idle",
+      "label": "萨摩耶 · 空闲",
+      "image": "samoyed-idle.png",
+      "contentBounds": {
+        "x": 71,
+        "y": 41,
+        "width": 370,
+        "height": 423
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+// Local preview and a paired session share the same UI. Only the server assigns a paired identity.
+const statusKey='capp.presence.v1', localRole='capp.preview.role', deviceKey='capp.pair.token';
+const defaultPair = {cat:{name:'三花',pose:'cat-work'}, dog:{name:'萨摩耶',pose:'samoyed-calligraphy'}};
+const allowed={cat:['cat-work','cat-game','cat-idle'],dog:['samoyed-calligraphy','samoyed-school','samoyed-idle']};
+function localPair(){
+  const pair=structuredClone(defaultPair);
+  for(const p of ['cat','dog']){
+    try { const data=JSON.parse(localStorage.getItem(statusKey+'.'+p));
+      if (allowed[p].includes(data?.pose) && typeof data.name==='string' && data.name.trim()) pair[p]={pose:data.pose,name:data.name.trim().slice(0,8)};
+    }catch{}
+  }
+  return pair;
+}
+function localSession(){
+  let me='cat', render;try {if (sessionStorage.getItem(localRole)==='dog') me='dog';}catch{}
+  const snapshot=()=>({...localPair(),me});
+  return {canSwitch:true, listen(fn){ render=fn;fn(snapshot()); window.addEventListener('storage',e=>{if(e.key?.startsWith(statusKey))render(snapshot())}) },
+    switchTo(role){me=role;try{sessionStorage.setItem(localRole,role)}catch{}const state=snapshot();render(state);return state;},
+    async save(role,data){if(role!==me) throw Error('role');localStorage.setItem(statusKey+'.'+me,JSON.stringify(data));const state=snapshot();render(state);return state;}
+  };
+}
+function pairedSession(token){
+  let render, current, serial=0, saving=false;
+  const session={canSwitch:false,connection:'连接中',listen(fn){render=fn;refresh();setInterval(refresh,3200);document.addEventListener('visibilitychange',refresh);},
+    async save(role,data){
+      if (role!==current?.me) throw Error('role');
+      saving=true;serial++;
+      try { current=await request(data);session.connection='已同步';render(current);return current; }
+      catch(e){session.connection='等待重连';render(current);throw e;}
+      finally{saving=false;}
+    }};
+  async function request(data){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+    try{
+      const res=await fetch('/api/status',{method:data?'PUT':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',signal:controller.signal,body:data?JSON.stringify(data):undefined});
+      if (!res.ok) throw Error(String(res.status));return await res.json();
+    }finally{clearTimeout(timer)}
+  }
+  async function refresh(){
+    if(saving || document.hidden)return;
+    const id=++serial;
+    try{const next=await request();if(id!==serial)return;current=next;session.connection='已同步';render(current)}
+    catch{if(id!==serial)return;session.connection='等待重连';if(current)render(current);else document.getElementById('connecting').textContent='还没连上小窝，请检查专属链接和网络。'}
+  }
+  return session;
+}
+function launchPresence(onPair){
+  let token='';
+  if(location.protocol!=='file:'){
+    const invite=new URLSearchParams(location.hash.slice(1)).get('join');
+    if(invite){token=invite;try{sessionStorage.setItem(deviceKey,token);localStorage.setItem(deviceKey,token);history.replaceState(null,'',location.pathname);}catch{}}
+    else try{token=sessionStorage.getItem(deviceKey)||localStorage.getItem(deviceKey)||'';if(token)sessionStorage.setItem(deviceKey,token)}catch{}
+  }
+  const store=token?pairedSession(token):localSession();
+  document.getElementById('mode').textContent=token?'双人小窝':'本机体验';
+  const listen=store.listen;
+  store.listen=fn=>listen(pair=>{
+    document.getElementById('connecting').hidden=true;document.getElementById('both-now').hidden=false;
+    onPair(pair);fn(pair);
+  });
+  mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`);
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#faf6ee"><title>毛茸茸的我们</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"></head>
+<body><main id="pet-couple-world">
+<header><h1>我们的小窝</h1><span class="pw-wallet">✦ <span data-stars>15</span></span></header>
+<p id="connecting" role="status">正在打开小窝…</p>
+<section id="both-now" hidden aria-label="两个人的当前形象">
+  <div class="presence-head"><h3>我们此刻</h3><button type="button" class="quiet" data-play>暂停动画</button></div>
+  <div class="pair" aria-live="polite">
+    <button type="button" class="portrait cat" data-person="cat"><span class="nameplate"><span data-name></span><span class="mine">我</span></span><img alt="" width="160" height="160"><span class="caption"></span></button>
+    <span class="link-heart" aria-hidden="true">♥</span>
+    <button type="button" class="portrait dog" data-person="dog"><span class="nameplate"><span data-name></span><span class="mine">我</span></span><img alt="" width="160" height="160"><span class="caption"></span></button>
+  </div>
+  <div class="presence-foot"><button type="button" class="edit-now" aria-expanded="false">设置我的形象</button><button type="button" class="quiet" data-switch>切换视角</button><span data-sync hidden></span></div>
+  <form class="editor" hidden>
+    <div class="presence-head"><h3 data-editor-title></h3><button type="button" class="quiet" data-cancel>取消</button></div>
+    <div class="choices" role="group" aria-label="选择当前形象"></div>
+    <label class="nickname">宠物名字<input maxlength="8" autocomplete="off" required placeholder="给它起个名字"></label>
+    <button class="save-now" type="submit">保存形象</button>
+  </form>
+  <p class="notice" aria-live="polite"></p>
+</section>
+
+<nav aria-label="小窝导航"><button data-page="home" aria-pressed="true">小窝</button><button data-page="game" aria-pressed="false">双人游乐场</button><button data-page="box" aria-pressed="false">惊喜站</button></nav>
+<article id="pw-home"><div id="pw-room" class="home-map" aria-label="我们的小窝，一室一厅" role="group">
+  <div class="home-viewport">
+    <div class="home-diorama">
+      <img class="floorplan" alt="一室一厅的小窝：卧室、客厅、厨房、卫生间和玄关" src="apartment.webp" width="1254" height="1254">
+      <div class="residents" aria-hidden="true">
+        <div class="house-actor kitty"><img class="desk" alt="" hidden><img class="pet-sprite" alt=""><img class="front" alt="" hidden></div>
+        <div class="house-actor pup"><img class="desk" alt="" hidden><img class="pet-sprite" alt=""><img class="front" alt="" hidden></div>
+        <span class="tiny-love">♥</span>
+      </div>
+      <div class="room-taps"></div>
+    </div>
+  </div>
+  <div class="room-rail" role="group" aria-label="放大查看房间"></div>
+  <div class="room-copy" aria-live="polite"></div>
+</div>
+<div class="pw-actions"><button class="pw-button" id="pw-feed" type="button">给它们准备小点心</button></div><p class="pw-feedback" id="pw-feed-status" role="status"></p></article>
+<article hidden class="pw-phone pw-game" id="pw-game" aria-label="游乐场的圆角风格">
+
+        <h2>猫狗猜拳局</h2><p class="pw-sub">轮流出拳，最后一起揭晓。先在这里试一局。</p>
+        <div class="pw-game-board"><span class="pw-label" id="pw-turn" aria-live="polite">小猫先选，选好后把手机交给另一位</span><div class="pw-game-pets"><div class="pw-player"><span class="pw-choice-token" id="pw-cat-token">🐱</span><span data-cat-name>小猫</span></div><span class="pw-vs">VS</span><div class="pw-player"><span class="pw-choice-token" id="pw-dog-token">🐶</span><span data-dog-name>小狗</span></div></div><p id="pw-game-result" aria-live="polite">猜拳之后，抽一组你们约好的奖惩卡。</p></div>
+        <div class="pw-rps-buttons"><button class="pw-rps" type="button" data-move="0"><span aria-hidden="true">✊</span>石头</button><button class="pw-rps" type="button" data-move="1"><span aria-hidden="true">✋</span>布</button><button class="pw-rps" type="button" data-move="2"><span aria-hidden="true">✌️</span>剪刀</button></div>
+        <div class="pw-actions"><button class="pw-button" type="button" id="pw-deal" disabled>抽一组奖惩卡</button><button class="pw-button pw-button-secondary" type="button" id="pw-again">重新开局</button></div>
+        <div class="pw-prize-pair" aria-live="polite"><div class="pw-prize-line"><span class="pw-label">胜者的小奖励</span><p id="pw-reward">下次的电影，由你来选。</p></div><div class="pw-prize-line"><span class="pw-label">另一位的趣味任务</span><p id="pw-task">用自家宠物的口吻，说一句晚安。</p></div></div>
+        <p class="pw-sub">示例卡池 · 内容和可重抽次数由你们一起定。</p>
+
+      </article>
+
+
+      <article hidden class="pw-phone pw-box" id="pw-box" aria-label="惊喜站的圆角风格">
+
+        <h2>今天，会开出什么？</h2><p class="pw-sub">给小家伙的，也有给我们的。</p>
+        <div class="pw-box-stage"><div class="pw-box-halo"></div><div class="pw-gift" aria-hidden="true"><div class="pw-ribbon"></div><div class="pw-bow"></div><span class="pw-gift-mark">♡</span></div><div class="pw-box-result" id="pw-box-result" aria-live="polite" hidden><span class="pw-label" id="pw-box-rarity">小小惊喜</span><span class="pw-result-icon" id="pw-box-icon" aria-hidden="true">🎁</span><span class="pw-prize-name" id="pw-box-name"></span><p class="pw-sub" id="pw-box-desc"></p></div></div>
+        <div class="pw-box-spec"><span class="pw-tag">宠物装扮</span><span class="pw-tag">小窝家具</span><span class="pw-tag">双人约定</span></div>
+        <div class="pw-actions"><button class="pw-button" type="button" id="pw-draw">拆一份惊喜 · 5 星星</button></div>
+        <p class="pw-feedback" id="pw-box-status" aria-live="polite">每第 5 次，优先送你一件未收集的装饰。</p>
+        <div class="pw-mini"><span class="pw-label">我们的收藏 · <span id="pw-collection-count">0</span> 件</span><p class="pw-collection" id="pw-collection">小猫的第一顶帽子，会是什么样？</p></div>
+        <p class="pw-sub">星星来自互动，约定卡使用示例内容。</p>
+
+      </article>
+<footer><span id="mode"></span> · 毛茸茸的小窝</footer></main>
+<script src="status.js"></script><script src="session.js"></script><script src="apartment.js"></script><script src="app.js"></script></body></html>

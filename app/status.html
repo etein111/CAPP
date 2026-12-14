@@ -1,0 +1,16 @@
+<section id="both-now" aria-label="两个人的当前形象">
+  <div class="presence-head"><h3>我们此刻</h3><button type="button" class="quiet" data-play>暂停动画</button></div>
+  <div class="pair" aria-live="polite">
+    <button type="button" class="portrait cat" data-person="cat"><span class="nameplate"><span data-name></span><span class="mine">我</span></span><img alt="" width="160" height="160"><span class="caption"></span></button>
+    <span class="link-heart" aria-hidden="true">♥</span>
+    <button type="button" class="portrait dog" data-person="dog"><span class="nameplate"><span data-name></span><span class="mine">我</span></span><img alt="" width="160" height="160"><span class="caption"></span></button>
+  </div>
+  <div class="presence-foot"><button type="button" class="edit-now" aria-expanded="false">设置我的形象</button><button type="button" class="quiet" data-switch>切换视角</button><span data-sync hidden></span></div>
+  <form class="editor" hidden>
+    <div class="presence-head"><h3 data-editor-title></h3><button type="button" class="quiet" data-cancel>取消</button></div>
+    <div class="choices" role="group" aria-label="选择当前形象"></div>
+    <label class="nickname">宠物名字<input maxlength="8" autocomplete="off" required placeholder="给它起个名字"></label>
+    <button class="save-now" type="submit">保存形象</button>
+  </form>
+  <p class="notice" aria-live="polite"></p>
+</section>
