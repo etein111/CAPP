@@ -1,0 +1,98 @@
+"""Run with python3.11 -m unittest discover -s app. All data stays in a temporary database."""
+import base64
+from concurrent.futures import ThreadPoolExecutor
+import http.client
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+
+import server
+
+
+class ChatTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / 'chat.sqlite3'
+        self.start_server()
+
+    def start_server(self):
+        self.app = server.create('127.0.0.1', 0, self.path)
+        threading.Thread(target=self.app.serve_forever, args=(0.02,), daemon=True).start()
+
+    def tearDown(self):
+        self.app.shutdown()
+        self.app.server_close()
+
+    def call(self, role, path='/api/messages', data=None, expect=200):
+        c = http.client.HTTPConnection(*self.app.server_address, timeout=5)
+        token = self.app.tokens.get(role, 'invalid')
+        try:
+            c.request('GET' if data is None else 'POST', path,
+                      body=None if data is None else json.dumps(data),
+                      headers={'Authorization': 'Bearer ' + token, 'Content-Type':'application/json'})
+            reply = c.getresponse()
+            self.assertEqual(reply.status, expect)
+            self.assertIn('no-store', reply.getheader('Cache-Control'))
+            raw = reply.read()
+            if expect == 200 and path.endswith('/image'):
+                self.assertEqual(reply.getheader('Content-Type'), 'image/jpeg')
+                return raw
+            if raw:
+                return json.loads(raw)
+        finally:
+            c.close()
+
+    @staticmethod
+    def draft(n, text='练字啦 🐾[拥抱]', image=None):
+        return {'clientId': f'{n:032x}', 'text': text, 'image': image}
+
+    def test_first_visit_retry_and_restart(self):
+        self.assertEqual(self.call('cat'), {'items': [], 'more': False})
+        data = self.draft(1)
+        with ThreadPoolExecutor(2) as pool:
+            a,b = pool.map(lambda _: self.call('cat',data=data), range(2))
+        self.assertEqual(a,b)
+        self.assertEqual(a['sender'], 'cat')
+        self.assertEqual(a['text'], data['text'])
+        self.assertEqual(self.call('dog','/api/status')['incoming'], a['id'])
+        self.assertEqual(self.call('cat','/api/status')['incoming'], 0)
+        # Independent devices can use the same nonce.
+        reply = self.call('dog', data=self.draft(1,'收到[旺柴]'))
+        tokens = self.app.tokens.copy()
+        self.tearDown()
+        self.start_server()
+        self.assertEqual(tokens,self.app.tokens)
+        self.assertEqual(self.call('cat')['items'],[a,reply])
+
+    def test_history_directions(self):
+        sent = [self.call('cat',data=self.draft(i,str(i))) for i in range(63)]
+        page = self.call('dog')
+        self.assertTrue(page['more'])
+        self.assertEqual(page['items'],sent[-30:])
+        earlier = self.call('dog', '/api/messages?before='+str(page['items'][0]['id']))
+        self.assertEqual(earlier['items'],sent[3:33])
+        later = self.call('dog', '/api/messages?after='+str(sent[1]['id']))
+        self.assertTrue(later['more'])
+        self.assertEqual(later['items'],sent[2:32])
+        self.assertEqual(self.call('dog','/api/messages?after=63'),{'items':[], 'more':False})
+        for invalid in ['after=','after=-1','after=1&before=7','before=8&before=9']:
+            self.call('dog','/api/messages?'+invalid,expect=400)
+
+    def test_photo_and_private_thread(self):
+        jpeg = (Path(__file__).resolve().parents[1]/'design/home-scene-v1/idle.jpg').read_bytes()
+        data = self.draft(2,'照片来啦',base64.b64encode(jpeg).decode())
+        self.call('stranger',expect=401)
+        # Authentication happens before reading large photo bodies.
+        self.call('stranger',data=self.draft(3),expect=401)
+        self.call('cat',data={**data, 'sender':'dog'},expect=400)
+        row = self.call('dog',data=data)
+        self.assertTrue(row['hasImage'])
+        self.assertNotIn('image',self.call('cat')['items'][0])
+        path = f"/api/messages/{row['id']}/image"
+        self.call('stranger',path,expect=401)
+        self.assertEqual(self.call('cat',path),jpeg)
+        for bad in [self.draft(3,' '), self.draft(4,'x'*2001),self.draft(5,image='oops')]:
+            self.call('cat',data=bad,expect=400)

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#faf6ee"><title>毛茸茸的我们</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#faf6ee"><title>毛茸茸的我们</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"></head>
 <body><main id="pet-couple-world">
 <header><h1>我们的小窝</h1><span class="pw-wallet">✦ <span data-stars>15</span></span></header>
 <p id="connecting" role="status">正在打开小窝…</p>
@@ -23,6 +23,10 @@
 <nav aria-label="小窝导航"><button data-page="home" aria-pressed="true">小窝</button><button data-page="game" aria-pressed="false">双人游乐场</button><button data-page="box" aria-pressed="false">惊喜站</button></nav>
 <article id="pw-home"><div id="pw-room" class="home-map" aria-label="我们的小窝，一室一厅" role="group">
   <div class="home-viewport">
+    <button id="chat-open" type="button" aria-haspopup="dialog" aria-controls="chat" disabled>
+      <svg aria-hidden="true" viewBox="0 0 28 28"><path d="M6 20C-2 11 5 4 14 4s13 5 12 11c-1 6-8 9-15 7l-6 3z" fill="#f4b8a8" stroke="#844f42" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 18C4 12 12 8 14 12c3-4 10 0 0 6" fill="#fff9ed"/></svg>
+      聊天<span hidden aria-label="有新消息"></span>
+    </button>
     <div class="home-diorama">
       <img class="floorplan" alt="一室一厅的小窝：卧室、客厅、厨房、卫生间和玄关" src="apartment.webp" width="1254" height="1254">
       <div class="residents" aria-hidden="true">
@@ -60,5 +64,31 @@
         <p class="pw-sub">星星来自互动，约定卡使用示例内容。</p>
 
       </article>
+<dialog id="chat" aria-labelledby="chat-title">
+  <div class="chat-top">
+    <button type="button" data-close aria-label="返回小窝" autofocus><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <div><strong id="chat-title"></strong><small data-chat-info></small></div>
+    <img class="chat-avatar" data-other alt="">
+  </div>
+  <div class="chat-history">
+    <button type="button" data-older hidden>查看更早的消息</button>
+    <div class="chat-empty" hidden><div><img src="../design/pet-states-v1/cat-idle.png" alt=""><span>♥</span><img src="../design/pet-states-v1/samoyed-idle.png" alt=""></div>今天的第一句话，想说什么？</div>
+    <div data-log role="log" aria-label="聊天记录" aria-live="polite"></div>
+  </div>
+  <button type="button" data-latest hidden>新消息 ↓</button>
+  <div class="chat-bottom">
+    <div role="status" data-chat-error></div>
+    <div class="chat-attachment" hidden><img alt="待发送的照片"><button type="button" aria-label="取消图片">×</button></div>
+    <form class="chat-compose">
+      <input type="file" hidden accept="image/*" aria-label="选择图片">
+      <button type="button" data-photo aria-label="发送图片"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="15.5" cy="8.5" r="1.4"/><path d="m4 17 5-6 5 6 3-3 3 4"/></svg></button>
+      <div class="chat-input" role="textbox" contenteditable="plaintext-only" aria-multiline="true" aria-label="聊天内容" aria-placeholder="说点什么…" enterkeyhint="enter"></div>
+      <button type="button" data-faces aria-label="微信表情" aria-controls="face-tray" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M8.5 10V9m7 1V9M8 14q4 5 8 0"/></svg></button>
+      <button type="submit" disabled>发送</button>
+    </form>
+    <div id="face-tray" role="group" aria-label="选择表情" hidden></div>
+  </div>
+</dialog>
+<dialog id="photo-view" aria-label="查看聊天图片"><button aria-label="关闭图片" autofocus>×</button><img alt="聊天图片大图"></dialog>
 <footer><span id="mode"></span> · 毛茸茸的小窝</footer></main>
-<script src="status.js"></script><script src="session.js"></script><script src="apartment.js"></script><script src="app.js"></script></body></html>
+<script src="status.js"></script><script src="chat.js"></script><script src="session.js"></script><script src="apartment.js"></script><script src="app.js"></script></body></html>
