@@ -1,6 +1,7 @@
 """Two-device status, chat and arcade server; tokens are private bearer links."""
-import argparse, re
+import argparse, re, threading
 import chat
+import memory
 import play
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json, mimetypes, os, secrets, sqlite3
@@ -15,6 +16,8 @@ POSES = {
 }
 FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
+for f in ('memory.css','memory.js','memory-graph.js','memory-index.js'):
+    FILES['/'+f]=APP/f
 for track in ('afternoon', 'window', 'market'):
     FILES[f'/music/{track}.m4a']=APP/'music'/f'{track}.m4a'
 for sheet in ('island', 'shops', 'tokens', 'postcards', 'rank1', 'rank3', 'rank4', 'rank5'):
@@ -31,6 +34,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','private, no-store' if self.path.startswith('/api/') else 'no-cache');self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(body)
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=='/api/memory':return memory.request(self,False)
         if path=='/api/play':return play.request(self,False)
         if path=='/api/status':return self.status(False)
         if path.startswith('/api/messages'):return self.messages(False)
@@ -42,6 +46,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)
     def do_POST(self):
+        if self.path=='/api/memory':return memory.request(self,True)
         if self.path=='/api/play':return play.request(self,True)
         if self.path!='/api/messages':return self.reply(404)
         self.messages(True)
@@ -96,8 +101,10 @@ class Handler(BaseHTTPRequestHandler):
 
 def create(host,port,dbfile):
     server=ThreadingHTTPServer((host,port),Handler);server.db=dbfile
+    server.memory_lock=threading.Lock()
     with sqlite3.connect(dbfile) as db:
         chat.init(db)
+        memory.init(db)
         play.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS pets (role TEXT PRIMARY KEY, name TEXT, pose TEXT, token TEXT)')
         for p,n in [('cat','三花'),('dog','萨摩耶')]:

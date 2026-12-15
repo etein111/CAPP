@@ -74,6 +74,11 @@ function offlineChat() {
     req.onerror = () => reject(req.error);
   });
   return {
+    async memoryPage(id) {
+      const conn=await open();
+      const items=await read(conn.transaction('messages').objectStore('messages').getAll(IDBKeyRange.lowerBound(id,true),501));
+      return {items:items.slice(0,500),more:items.length>500};
+    },
     async history(where,id) {
       const conn = await open();
       const next = where === 'after' && id > 0;
@@ -161,7 +166,7 @@ function mountChat(token) {
   const error = (text, source = '') => { notice.textContent = text; notice.dataset.source = source; };
   const showUnread = n => { incoming = Math.max(incoming, n); dot.hidden = incoming <= seen; };
   function markRead() {
-    if (!chat.open || document.hidden || !last || !nearEnd()) return;
+    if (!chat.open || q('#memory').open || document.hidden || !last || !nearEnd()) return;
     latest.hidden = true;
     if (seen >= last.id) return;
     seen = last.id;
@@ -188,8 +193,6 @@ function mountChat(token) {
       incoming = seen = 0;
       try { seen = Number(localStorage.getItem(readKey())) || 0; } catch {}
       clearDraft();
-      q('[data-other]').src = avatar(other);
-      q('[data-other]').className = 'chat-avatar '+other;
       if (!token) {
         const role = me;
         store.incoming(other).then(n => { if (role===me) showUnread(n); }).catch(()=>{});
@@ -207,7 +210,7 @@ function mountChat(token) {
   }
   view.onclick = () => view.close();
   view.onclose = () => view.querySelector('img').removeAttribute('src');
-  function photoButton(id) {
+  function photoButton(id, inMemory) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'chat-image'; btn.textContent = '照片加载中…';
     const epoch = session;
@@ -225,7 +228,7 @@ function mountChat(token) {
     }
     const observer = new IntersectionObserver(entries => {
       if (entries.some(e=>e.isIntersecting)) {observer.disconnect();load();}
-    }, {root:history,rootMargin:'220px'});
+    }, {root:inMemory?q('.mem-scroll'):history,rootMargin:'220px'});
     observer.observe(btn);
     chat.addEventListener('close',()=>observer.disconnect(),{once:true});
     return btn;
@@ -238,19 +241,25 @@ function mountChat(token) {
       date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
     return time;
   }
-  function row(item) {
+  function row(item, inMemory=false) {
     const node = document.createElement('div'), bubble = document.createElement('div'), img = new Image();
     node.className = 'chat-row'+(item.sender === me ? ' mine' : '');
     img.className = 'chat-avatar '+item.sender; img.src = avatar(item.sender);
     img.alt = item.sender === me ? '我' : pair[other].name;
     bubble.className = 'bubble';
-    if (item.hasImage) {bubble.classList.add('picture');bubble.append(photoButton(item.id));}
+    if (item.hasImage) {bubble.classList.add('picture');bubble.append(photoButton(item.id,inMemory));}
     if (item.text) {
       const text = document.createElement('span'); writeMessage(text,item.text);
       if (!item.hasImage && text.childNodes.length===1 && text.firstElementChild) bubble.classList.add('single');
       bubble.append(text);
     }
-    node.append(img,bubble); return node;
+    node.append(img,bubble);
+    if(!inMemory) {
+      const action=document.createElement('button');
+      action.className='mem-save';action.textContent='···';action.setAttribute('aria-label','查看或收藏这条消息');
+      action.onclick=()=>memory.open(item.id);node.append(action);
+    }
+    return node;
   }
   function renderPage(items, prepend) {
     const fragment = document.createDocumentFragment();
@@ -284,6 +293,7 @@ function mountChat(token) {
         else if (page.more) rerun = true;
         if (page.items.length || !last) {
           renderPage(page.items, false);
+          if(last)memory.incoming(last.id);
           if (scroll) bottom(); else latest.hidden = false;
         }
         markRead();
@@ -417,11 +427,15 @@ function mountChat(token) {
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
     finally {saving=false;updateSend();}
   };
+  const memory=mountMemory({token,store,avatar,pair:()=>pair,row:item=>row(item,true)});
+  q('#memory').addEventListener('close',markRead);
+  q('[data-memory]').onclick=()=>memory.open();
   open.onclick=()=>{
     chat.showModal();resize();refresh(true);
   };
   q('[data-close]').onclick=()=>chat.close();
   chat.onclose=()=>{
+    memory.close();
     session++;first=last=undefined;reading=rerun=false;
     log.replaceChildren();older.hidden=latest.hidden=q('.chat-empty').hidden=true;
     toggleFaces(false);urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();

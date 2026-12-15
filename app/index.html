@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#faf6ee"><title>毛茸茸的我们</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="market.css"></head>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#faf6ee"><title>毛茸茸的我们</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="market.css"><link rel="stylesheet" href="memory.css"></head>
 <body><main id="pet-couple-world">
 <header><h1>我们的小窝</h1><span class="pw-wallet">✦ <span data-stars>15</span></span></header>
 <dialog id="arcade-sound" aria-labelledby="sound-title">
@@ -75,7 +75,9 @@
   <div class="chat-top">
     <button type="button" data-close aria-label="返回小窝" autofocus><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <div><strong id="chat-title"></strong><small data-chat-info></small></div>
-    <img class="chat-avatar" data-other alt="">
+    <button type="button" data-memory aria-label="我们的记忆" aria-haspopup="dialog">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 6l5 5m4 1 5-5m-7 8 3 5M5 17l4-3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="18" r="1.5"/><path d="M12 16c-8-5-2-10 0-6 3-4 8 1 0 6Z" fill="currentColor"/></svg>记忆
+    </button>
   </div>
   <div class="chat-history">
     <button type="button" data-older hidden>查看更早的消息</button>
@@ -95,7 +97,32 @@
     </form>
     <div id="face-tray" role="group" aria-label="选择表情" hidden></div>
   </div>
+  <dialog id="memory" aria-labelledby="mem-title">
+    <div class="mem-head">
+      <button type="button" data-back aria-label="返回聊天" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+      <strong id="mem-title">我们的记忆</strong>
+      <button type="button" data-manage>整理</button>
+    </div>
+    <div class="mem-scroll">
+      <div data-alert role="status"></div>
+      <div class="mem-main"></div>
+    </div>
+  </dialog>
 </dialog>
 <dialog id="photo-view" aria-label="查看聊天图片"><button aria-label="关闭图片" autofocus>×</button><img alt="聊天图片大图"></dialog>
 <footer><span id="mode"></span> · 毛茸茸的小窝</footer></main>
-<script src="status.js"></script><script src="chat.js"></script><script src="session.js"></script><script src="apartment.js"></script><script src="market.js"></script><script src="rules.js"></script><script src="tables.js"></script><script src="shop-model.js"></script><script src="market-view.js"></script><script src="arcade-audio.js"></script><script src="arcade.js"></script><script src="app.js"></script></body></html>
+<script src="status.js"></script>
+<script src="memory-index.js"></script>
+<script src="memory-graph.js"></script>
+<script src="memory.js"></script>
+<script src="chat.js"></script>
+<script src="session.js"></script>
+<script src="apartment.js"></script>
+<script src="market.js"></script>
+<script src="rules.js"></script>
+<script src="tables.js"></script>
+<script src="shop-model.js"></script>
+<script src="market-view.js"></script>
+<script src="arcade-audio.js"></script>
+<script src="arcade.js"></script>
+<script src="app.js"></script></body></html>
