@@ -36,6 +36,11 @@ for choices in POSES.values():
         FILES['/design/pet-states-v1/'+k+'.png']=APP.parent/'design'/'pet-states-v1'/(k+'.png')
 FILES['/home.png']=APP/'home.png'
 
+class AppServer(ThreadingHTTPServer):
+    # Tailscale Serve multiplexes browser HTTP/2 requests into many concurrent
+    # backend connections; the default listen backlog of 5 drops bursts with 502s.
+    request_queue_size = 256
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None):
         if code==200 and self.command in ('PUT','POST') and self.path in (
@@ -153,7 +158,7 @@ def changed(server):
 def create(host,port,dbfile,*,managed=False):
     if managed:
         maintenance.snapshot(dbfile,upgrade=True)
-    server=ThreadingHTTPServer((host,port),Handler);server.db=dbfile
+    server=AppServer((host,port),Handler);server.db=dbfile
     server.push_slots=threading.BoundedSemaphore(3)
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
