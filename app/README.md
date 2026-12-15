@@ -48,6 +48,8 @@ python3.11 -m venv .venv
 
 十六段循环为 `motion/` 中的透明动态 WebP，288 × 288，约 12 帧/秒。原图和暂停时的静帧来自 `../design/pet-states-v1/`。安装 Pillow（支持动态 WebP）和 NumPy 后，在项目根目录运行 `python3.11 app/tools/daily_art.py` 可重新切分五种日常动作的猫狗静帧。再运行 `python3.11 app/tools/draw_motion.py` 重新导出动画，或在命令末尾指定单个状态如 `cat-cook`。
 
+游乐场配乐已包含在 `music/` 中，游戏按需加载，短音效由 `arcade-audio.js` 使用 Web Audio 合成。修改乐谱或音色后，在安装 NumPy 的 macOS 环境运行 `python3.11 app/tools/arcade_music.py`，脚本用系统自带的 `afconvert` 导出三首 AAC 音频。运行游戏无需安装音频工具。
+
 ### 商街美术素材
 
 网页直接读取 `market-art/` 下的 WebP。原画在 `../design/paw-market/`，当前场景是 `harbor-anime.png`；`harbor-day.png` 只作为早期概念对照。五套店铺图集的格位与 `market.js` 中的商户顺序对应，`shop-atlas.png` 为二级及店铺默认图。`shop-model.js` 将绘制好的建筑、猫狗和装饰放到可旋转的 2.5D 展台上，建筑本身是正面立绘。需要修改素材时，在项目根目录以带 Pillow 的 Python 3.11 运行 `python3.11 app/tools/market_art.py` 重新切图。运行游戏不依赖 Pillow。

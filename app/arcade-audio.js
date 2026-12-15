@@ -1,0 +1,240 @@
+// One mixer per phone. Only the public, confirmed board drives game sounds.
+function mountArcadeAudio(area) {
+  'use strict';
+  const open=document.getElementById('sound-open'),panel=document.getElementById('arcade-sound');
+  const titles={afternoon:'午后爪印',window:'窗边对弈',market:'商街散步'};
+  const themes={'经营':'market','棋盘':'window','益智':'window','合作':'afternoon'};
+  const key='capp.arcade.sound.v1',channels={},buffers=new Map(),sources=new Set();
+  const Context=window.AudioContext||window.webkitAudioContext;
+  const file=location.protocol==='file:';
+  let ctx,fx,noise,theme,scene,playing,loading,failed,away=false;
+  let saved={};
+  try{saved=JSON.parse(localStorage.getItem(key))||{};}catch{}
+  const visible=()=>!!theme&&!document.hidden&&!away;
+  const volume=name=>channels[name].on?channels[name].level/100:0;
+  function display() {
+    const muted=!volume('music')&&!volume('effects');
+    open.classList.toggle('muted',muted);
+    open.setAttribute('aria-label',muted?'声音，已静音':'声音');
+    const status=!volume('music')?'音乐已关':failed?'音乐暂时不可用':
+      playing&&(file||ctx?.state==='running')?'正在播放':loading?'准备中':'已暂停';
+    panel.querySelector('[data-track]').textContent=`♫　${titles[theme]||'游乐场'} · ${status}`;
+  }
+  open.onclick=()=>{activate();panel.showModal();};
+  panel.querySelector('[data-close]').onclick=()=>panel.close();
+  for(const row of panel.querySelectorAll('[data-channel]')) {
+    const name=row.dataset.channel,toggle=row.querySelector('button'),slider=row.querySelector('input');
+    const fallback=Number(slider.value),level=saved[name]?.level;
+    const channel=channels[name]={on:saved[name]?.on!==false,level:Number.isInteger(level)&&level>=0&&level<=100?level:fallback};
+    function paint() {
+      toggle.setAttribute('aria-checked',String(channel.on));
+      slider.value=channel.level;
+      row.querySelector('output').textContent=channel.on?channel.level+'%':'已关闭';
+    }
+    function applySettings() {
+      paint();
+      try{localStorage.setItem(key,JSON.stringify(channels));}catch{}
+      activate();
+      if(fx)fx.gain.setTargetAtTime(volume('effects'),ctx.currentTime,.01);
+      if(!volume('effects'))stopEffects();
+      if(playing) {
+        if(file)playing.volume=volume('music');
+        else playing.gain.gain.setTargetAtTime(volume('music'),ctx.currentTime,.03);
+      }
+    }
+    const preview=()=>{if(name==='effects')effect('coin');};
+    toggle.onclick=()=>{
+      channel.on=!channel.on;
+      if(channel.on&&!channel.level)channel.level=fallback;
+      applySettings();preview();
+    };
+    slider.oninput=()=>{channel.level=Number(slider.value);channel.on=channel.level>0;applySettings();};
+    slider.onchange=preview;
+    paint();
+  }
+
+  // iOS requires creation/resume inside the tap, before the first network await.
+  function activate() {
+    if(!visible())return;
+    if(Context&&(volume('effects')||volume('music'))) {
+      try {
+        if(!ctx) {
+          ctx=new Context();ctx.onstatechange=display;
+          fx=ctx.createGain();fx.gain.value=volume('effects');fx.connect(ctx.destination);
+          noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.25),ctx.sampleRate);
+          const data=noise.getChannelData(0);
+          for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+        }
+        if(ctx.state!=='running')ctx.resume().catch(()=>{});
+      } catch { /* Games remain usable without an audio output. */ }
+    }
+    updateMusic();
+  }
+  function stopEffects() {
+    for(const src of sources)src.stop();
+    sources.clear();
+  }
+  function stopMusic() {
+    loading=null;
+    if(!playing)return;
+    if(file)playing.pause();
+    else {
+      const {src,gain}=playing;
+      gain.gain.setTargetAtTime(0,ctx.currentTime,.025);
+      src.stop(ctx.currentTime+.14);
+    }
+    playing=null;
+  }
+  async function load(url) {
+    const res=await fetch(url);
+    if(!res.ok)throw Error('Music unavailable');
+    return ctx.decodeAudioData(await res.arrayBuffer());
+  }
+  async function updateMusic() {
+    if(!visible()||!volume('music')){stopMusic();display();return;}
+    if(playing||loading){display();return;}
+    const url=`music/${theme}.m4a`,request=loading={};
+    failed=false;display();
+    try {
+      if(file) {
+        // Directly opened index.html cannot fetch file: resources.
+        const audio=playing=new Audio(url);
+        audio.volume=volume('music');audio.loop=true;
+        await audio.play();
+      } else {
+        if(!ctx)throw Error('No audio context');
+        if(!buffers.has(url))buffers.set(url,load(url).catch(e=>{buffers.delete(url);throw e;}));
+        const buffer=await buffers.get(url);
+        if(loading!==request)return;
+        const src=ctx.createBufferSource(),gain=ctx.createGain();
+        src.buffer=buffer;src.loop=true;
+        gain.gain.value=0;gain.gain.setTargetAtTime(volume('music'),ctx.currentTime,.12);
+        src.connect(gain);gain.connect(ctx.destination);src.start();
+        playing={src,gain};
+      }
+    } catch {
+      if(loading!==request)return;
+      playing=null;failed=true;
+    }
+    if(loading===request){loading=null;display();}
+  }
+  function visibility() {
+    if(!visible()){stopEffects();stopMusic();display();}
+    else activate();
+  }
+  function select(next) {
+    if(next===scene)return;
+    scene=next;stopEffects();
+    const target=next===null?null:themes[Tables.catalog[next]?.[1]]||'afternoon';
+    open.hidden=!target;
+    if(target!==theme){stopMusic();theme=target;}
+    visibility();
+  }
+  area.addEventListener('click',()=>{if(ctx?.state!=='running'||failed)activate();},true);
+  document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('pagehide',()=>{away=true;visibility();});
+  window.addEventListener('pageshow',()=>{away=false;visibility();});
+
+  // Short pitched transients plus filtered noise for physical contact and paper.
+  function effect(type,delay=0,count=1) {
+    if(!visible()||!volume('effects')||ctx?.state!=='running'||!fx)return;
+    const t=ctx.currentTime+delay;
+    function sound(src,node,offset,length,level) {
+      const gain=ctx.createGain(),start=t+offset;
+      gain.gain.setValueAtTime(0,start);
+      gain.gain.linearRampToValueAtTime(level,start+.004);
+      gain.gain.exponentialRampToValueAtTime(.0001,start+length);
+      node.connect(gain);gain.connect(fx);
+      sources.add(src);src.onended=()=>sources.delete(src);
+      src.start(start);src.stop(start+length);
+    }
+    function tone(offset,hz,length,level,end=hz) {
+      const src=ctx.createOscillator();
+      src.frequency.setValueAtTime(hz,t+offset);
+      src.frequency.exponentialRampToValueAtTime(end,t+offset+length);
+      sound(src,src,offset,length,level);
+    }
+    function rustle(offset,hz,length,level) {
+      const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
+      src.buffer=noise;filter.type='bandpass';filter.frequency.value=hz;src.connect(filter);
+      sound(src,filter,offset,length,level);
+    }
+    function tap(offset,hz,level) {
+      tone(offset,hz,.118,level,hz*.86);
+      tone(offset,hz*2.63,.055,level*.52);
+      rustle(offset,2400,.052,level*.85);
+    }
+    function bells(notes,spacing=.095) {
+      notes.forEach((hz,i)=>{
+        tone(i*spacing,hz,.53,.17);
+        tone(i*spacing,hz*2.01,.24,.035);
+      });
+    }
+    switch(type) {
+      case 'start':bells([392,523,659]);break;
+      case 'win':bells([523,659,784,1047,1319,1047],.115);break;
+      case 'tie':bells([523,587,784],.16);break;
+      case 'encourage':bells([659,587,523,784],.16);break;
+      case 'black':tap(0,482,.32);break;
+      case 'white':tap(0,635,.3);break;
+      case 'drop':tap(0,352,.29);tap(.13,435,.13);break;
+      case 'flip':for(let i=0;i<Math.min(6,count);i++)tap(.044*i,550+i*54,.15);break;
+      case 'brush':rustle(0,1650,.22,.12);break;
+      case 'slide':rustle(0,940,.18,.35);tap(.08,414,.19);break;
+      case 'snack':for(let i=0;i<count;i++){rustle(i*.079,2100,.1,.32);tap(i*.079,520+i*105,.14);}break;
+      case 'paper':rustle(0,1300,.21,.34);rustle(.04,2400,.14,.17);break;
+      case 'draw':rustle(0,1700,.23,.4);bells([659,988,1319]);break;
+      case 'lock':tap(0,342,.18);tap(.052,656,.22);break;
+      case 'pair':bells([659,784,1047]);break;
+      case 'reveal':bells([494,740]);break;
+      case 'coin':bells([988,1319],.075);break;
+      case 'build':tap(0,260,.32);tap(.09,340,.26);bells([523,659,784,1047]);break;
+      case 'dice':[0,.047,.105,.18,.24,.346,.48,.56].forEach((at,i)=>tap(at,i%2?650:410,.19));break;
+      case 'step':tap(0,count%2?285:352,.16);break;
+    }
+  }
+  function market(prev,g,reduce) {
+    const moved=prev.trip!==g.trip;
+    const count=moved?Math.abs(g.travel.steps):0;
+    const duration=reduce?0:Tables.travelDuration(count)/1000;
+    if(prev.rollNo!==g.rollNo)effect('dice');
+    if(duration)for(let i=1;i<=count;i++)effect('step',duration*i/count,i);
+    if(g.phase==='letter'&&prev.phase!=='letter')effect('draw');
+    else if(g.phase==='draw'&&moved)effect('reveal',duration);
+    else if(g.level.some((n,i)=>n>prev.level[i]))effect('build');
+    else if(g.cash.some((n,i)=>n!==prev.cash[i])||g.owner.some((n,i)=>n!==prev.owner[i]))effect('coin',duration);
+    else if(!moved&&prev.rollNo===g.rollNo)effect('lock');
+    return duration;
+  }
+  function change(prev,g,player) {
+    if(prev?.id!==g.id){effect('start');return;}
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const scored=g.score.some((n,i)=>n>prev.score[i]);
+    let delay=0;
+    switch(g.kind) {
+      case 'gomoku':case 'reversi':
+        effect(g.board[g.last]===g.first?'black':'white');
+        if(g.flipped)effect('flip',.085,g.flipped.length);
+        break;
+      case 'four':delay=reduce?0:.375;effect('drop',delay);break;
+      case 'boxes':effect('brush');if(scored)effect('pair',.07);break;
+      case 'market':delay=market(prev,g,reduce);break;
+      case 'memory':effect('paper');if(scored)effect('pair',.1);break;
+      case 'snacks':effect('snack',0,g.took);break;
+      case 'puzzle':effect('slide');break;
+      case 'code':effect('lock');break;
+      case 'sketch':effect(scored?'pair':g.phase==='guess'&&prev.phase==='guess'?'lock':'paper');break;
+      case 'auction':case 'cafe':case 'rps':case 'quiz':
+        if(g.reveals.length===prev.reveals.length)effect('lock');
+        else if(g.kind==='auction'||g.kind==='cafe')effect('coin');
+        else effect(g.kind==='quiz'&&scored?'pair':'reveal');
+        break;
+    }
+    if(g.result&&!prev.result) {
+      const w=g.result.winner;
+      const won=w==='team'||Number.isInteger(w)&&(player===null||w===player);
+      effect(won?'win':w==='tie'?'tie':'encourage',delay+.42);
+    }
+  }
+  return {select,effect,change};
+}

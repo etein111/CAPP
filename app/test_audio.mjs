@@ -1,0 +1,63 @@
+// Run with node --test app/test_audio.mjs. Load classic scripts like index.html;
+// module-only tests can miss function shadowing in non-strict scripts.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+import {setImmediate as settle} from 'node:timers/promises';
+
+function setup() {
+  const events={},effects=new Set(),music=new Set();
+  const param={setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
+  const node=()=>({gain:{...param},frequency:{...param},connect(){},
+    start(){(this.loop?music:effects).add(this);},
+    stop(at){if(!at)effects.delete(this);music.delete(this);}
+  });
+  class AudioContext {
+    state='running';sampleRate=48000;currentTime=1;
+    createGain=node;createOscillator=node;createBiquadFilter=node;createBufferSource=node;
+    createBuffer(){return {getChannelData:()=>new Float32Array(8)};}
+    async decodeAudioData(data){return data;}
+  }
+  const element={classList:{toggle(){}},setAttribute(){},querySelector:()=>({value:45,setAttribute(){}}),
+    addEventListener:(key,fn)=>{events[key]=fn;}};
+  const rows=['music','effects'].map(channel=>({...element,dataset:{channel}}));
+  const document={...element,getElementById:()=>({...element,querySelectorAll:()=>rows})};
+  const context=vm.createContext({document,window:{...element,AudioContext},location:{protocol:'http:'},
+    fetch:async url=>({ok:true,arrayBuffer:()=>url}),matchMedia:()=>({matches:false})});
+  for(const name of ['market','rules','tables','market-view','arcade-audio']) {
+    vm.runInContext(readFileSync(new URL(`./${name}.js`,import.meta.url),'utf8'),context,{filename:name+'.js'});
+  }
+  const [sound,rules]=vm.runInContext('[mountArcadeAudio(document),Arcade]',context);
+  return {sound,rules,effects,music,events,document};
+}
+
+test('the first confirmed move makes sound in every game',()=>{
+  const {sound,rules,effects}=setup();
+  for(const kind of Object.keys(rules.modes)) {
+    sound.select(kind);
+    const state=rules.change(rules.fresh(),0,{rev:0,op:'start',v:kind});
+    const before=rules.view(state,0).game;
+    const moves={market:'roll',sketch:[[0,0,20,20]],cafe:[2,3],auction:1,code:'012',snacks:1,
+      reversi:before.legal?.[0],puzzle:()=>rules.neighbors(before.board.indexOf(8),3)[0]};
+    const v=kind==='puzzle'?moves.puzzle():moves[kind]??0;
+    rules.change(state,0,{rev:state.rev,id:before.id,op:'move',v});
+    assert.equal(effects.size,0,`stale sound on entry: ${kind}`);
+    sound.change(before,rules.view(state,0).game,0);
+    assert.ok(effects.size>0,kind);
+  }
+});
+
+test('only the current music plays, including after backgrounding during a roll',async()=>{
+  const {sound,music,effects,events,document}=setup();
+  for(const scene of ['lobby','gomoku','market'])sound.select(scene);
+  await settle();
+  assert.deepEqual([...music].map(src=>src.buffer),['music/market.m4a']);
+  sound.effect('dice');
+  document.hidden=true;events.visibilitychange();
+  assert.equal(music.size+effects.size,0);
+  document.hidden=false;events.visibilitychange();await settle();
+  assert.equal(music.size,1);
+  sound.select('gomoku');sound.select(null);await settle();
+  assert.equal(music.size,0);
+});

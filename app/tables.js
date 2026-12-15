@@ -195,7 +195,7 @@ const Tables = (() => {
     }
   }
   const inks=['#56382e','#dc5b51','#ed9c2a','#49885d','#457cb2','#fffdf6'];
-  function sketch({g,pad,move,playable,draft}) {
+  function sketch({g,pad,move,playable,draft,sound}) {
     const drawing=g.phase==='draw' && playable;
     pad.append(line(`第 ${Math.min(g.rounds.length+(g.phase==='swap'?0:1),g.mode)} / ${g.mode} 幅 · ${g.category} · ${g.length} 个字`));
     if(g.phase==='draw' && !drawing) {pad.append(el('h3','','画手正在创作，画好就能看啦。'));return;}
@@ -244,6 +244,7 @@ const Tables = (() => {
       canvas.onpointerdown=e=>{
         if(active!==null||strokes.length>=100)return;
         canvas.setPointerCapture(e.pointerId);active=e.pointerId;
+        sound?.effect('brush');
         redo.length=0;strokes.push([ink,size,...point(e)]);update();
       };
       canvas.onpointermove=e=>{

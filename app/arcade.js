@@ -2,6 +2,7 @@ function mountArcade(token,onState) {
   const {catalog,draw,el,button,row,line,pet}=Tables;
   const root=document.getElementById('pet-couple-world'),area=document.getElementById('pw-game');
   const tab=root.querySelector('[data-page=game]'),notice=document.getElementById('play-notice');
+  const sound=mountArcadeAudio(area);
   const storeKey='capp.arcade.v1';
   const offline=!token;
   let selectedKind,selectedMode,s,raw,pair,me,names,view='lobby',category='全部',handoff=false,confirmLeave=false;
@@ -62,7 +63,11 @@ function mountArcade(token,onState) {
     s=state;onState(s);
     tab.classList.toggle('has-turn',area.hidden && hasTurn());
     // Moves on another board must not interrupt aiming a stone or drawing a stroke.
-    if(!force && view==='table' && g && JSON.stringify(prev)===JSON.stringify(g))return;
+    if(view==='table' && g) {
+      const changed=JSON.stringify(prev)!==JSON.stringify(g);
+      if(!force && !changed)return;
+      if(changed && !area.hidden && (!force||prev))sound.change(prev,g,offline?null:me);
+    }
     if(!area.hidden)render();
   }
   async function sync() {
@@ -93,6 +98,7 @@ function mountArcade(token,onState) {
         handoff=!next.result && (next.kind==='sketch' && next.phase!=='swap' && (op==='start'||g.turn!==next.turn||v==='next') || next.turn===null && next.ready.some(Boolean));
       }
       receive(result);
+      if(op==='card' && view==='book' && ['open','swap'].includes(v[1]))sound.effect('draw');
     }catch(e){showNotice(e.message);}
     finally{pending=false;area.removeAttribute('aria-busy');if(!notice.hidden)sync();}
   }
@@ -248,7 +254,7 @@ function mountArcade(token,onState) {
     const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
     const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
-    const context={g,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind]};
+    const context={g,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
     draw[g.kind](context);
     if(g.result && g.record)review(context);
     area.append(pad);
@@ -331,6 +337,7 @@ function mountArcade(token,onState) {
   }
   function render() {
     if(area.hidden)return;
+    sound.select(view==='table'||view==='intro'?selectedKind:'lobby');
     const old=area.querySelector('input:focus');
     const field=old && {label:old.getAttribute('aria-label'),value:old.value,key:area.dataset.match};
     area.replaceChildren();
@@ -369,6 +376,9 @@ function mountArcade(token,onState) {
   return {setPair,act,page(){
     root.classList.toggle('at-table',!area.hidden&&view==='table');
     if(!area.hidden){tab.classList.remove('has-turn');render();sync();}
-    else if(s)tab.classList.toggle('has-turn',hasTurn());
+    else {
+      sound.select(null);
+      if(s)tab.classList.toggle('has-turn',hasTurn());
+    }
   }};
 }

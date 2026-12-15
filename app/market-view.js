@@ -4,6 +4,7 @@
   const {el,button,pet,line,row}=Tables;
   const {map,districts,industries,title,colors,due:rent,owned,open,letters,district,upgrade,locked,refund,redeem}=Market;
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+  Tables.travelDuration=count=>Math.min(2600,175*count);
   const at=i=>i<11?[i,0]:i<21?[10,i-10]:i<31?[30-i,10]:[0,40-i];
   const pct=n=>`${(n+.5)*100/11}%`;
   const point=i=>({left:pct(at(i)[0]),top:pct(at(i)[1])});
@@ -153,7 +154,7 @@
       if(traveling && g.travel.p===side){
         const {from,steps}=g.travel,count=Math.abs(steps),keys=[];
         for(let k=0;k<=count;k++)keys.push(point((from+k*Math.sign(steps)+40)%40));
-        const duration=Math.min(2600,175*count);
+        const duration=Tables.travelDuration(count);
         // While the piece walks, do not show an event or accept the next move.
         if(ui.zoom){ui.zoom=false;setZoom();}
         pawn.style.zIndex=6;pad.classList.add('m-busy','m-walking');actions.inert=park.inert=true;
