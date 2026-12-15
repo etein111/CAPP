@@ -1,6 +1,7 @@
-"""Optional two-device status and chat server. No external packages; tokens are private bearer links."""
+"""Two-device status, chat and arcade server; tokens are private bearer links."""
 import argparse, re
 import chat
+import play
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json, mimetypes, os, secrets, sqlite3
 from pathlib import Path
@@ -8,7 +9,7 @@ from urllib.parse import urlsplit
 
 APP=Path(__file__).resolve().parent
 POSES={'cat':('cat-work','cat-game','cat-idle'),'dog':('samoyed-calligraphy','samoyed-school','samoyed-idle')}
-FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','promenade.svg','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 for choices in POSES.values():
     for k in choices:
         FILES['/motion/'+k+'.webp']=APP/'motion'/(k+'.webp')
@@ -21,6 +22,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','private, no-store' if self.path.startswith('/api/') else 'no-cache');self.send_header('Referrer-Policy','no-referrer');self.send_header('X-Content-Type-Options','nosniff');self.end_headers();self.wfile.write(body)
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=='/api/play':return play.request(self,False)
         if path=='/api/status':return self.status(False)
         if path.startswith('/api/messages'):return self.messages(False)
         f=FILES.get(path)
@@ -31,6 +33,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)
     def do_POST(self):
+        if self.path=='/api/play':return play.request(self,True)
         if self.path!='/api/messages':return self.reply(404)
         self.messages(True)
 
@@ -77,14 +80,16 @@ class Handler(BaseHTTPRequestHandler):
         with sqlite3.connect(self.server.db) as db:
             if write:db.execute('UPDATE pets SET name=?,pose=? WHERE role=?',(name,data['pose'],me))
             pair={p:{'name':n,'pose':s} for p,n,s in db.execute('SELECT role,name,pose FROM pets')}
+            play_rev=db.execute('SELECT revision FROM arcade WHERE id=1').fetchone()[0]
             incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=?',('dog' if me=='cat' else 'cat',)).fetchone()[0]
-        self.reply(200,json.dumps({'me':me,'incoming':incoming or 0,**pair}).encode())
+        self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,**pair}).encode())
     def log_message(self,*args):pass
 
 def create(host,port,dbfile):
     server=ThreadingHTTPServer((host,port),Handler);server.db=dbfile
     with sqlite3.connect(dbfile) as db:
         chat.init(db)
+        play.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS pets (role TEXT PRIMARY KEY, name TEXT, pose TEXT, token TEXT)')
         for p,n in [('cat','三花'),('dog','萨摩耶')]:
             db.execute('INSERT OR IGNORE INTO pets VALUES (?,?,?,?)',(p,n,POSES[p][0],secrets.token_urlsafe(32)))
@@ -96,4 +101,5 @@ if __name__=='__main__':
     args=parser.parse_args();os.umask(0o077)
     folder=Path.home()/'.capp';folder.mkdir(mode=0o700,exist_ok=True);server=create(args.host,args.port,folder/'presence.sqlite3')
     for role,token in server.tokens.items():print(('三花' if role=='cat' else '萨摩耶')+f'专属链接：http://{args.host}:{server.server_port}/#join={token}',flush=True)
+    if not play.quickjs:print('双人游乐场需要 quickjs-ng；请按 README 使用 .venv/bin/python3.11 启动。',flush=True)
     server.serve_forever()

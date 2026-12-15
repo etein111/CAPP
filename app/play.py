@@ -1,0 +1,74 @@
+"""One durable table for the couple. Only trusted, bundled JS is executable."""
+import json
+from pathlib import Path
+import sqlite3
+
+try:
+    import quickjs
+except ImportError:
+    quickjs = None  # Allow the existing home and chat to run without the optional engine.
+
+
+RULES = '\n'.join(Path(__file__).with_name(name).read_text(encoding='utf-8')
+                  for name in ('market.js', 'rules.js'))
+BRIDGE = '''
+function handlePlay(raw, role, action) {
+  const state = raw ? JSON.parse(raw) : Arcade.fresh();
+  if (action) {
+    try { Arcade.change(state, role, JSON.parse(action)); }
+    catch (e) { return JSON.stringify({error:e.message}); }
+  }
+  return JSON.stringify({raw:action ? JSON.stringify(state) : null, view:Arcade.view(state,role)});
+}
+'''
+
+
+def init(db):
+    db.execute('CREATE TABLE IF NOT EXISTS arcade (id INTEGER PRIMARY KEY CHECK(id=1), '
+               'revision INTEGER NOT NULL, state TEXT NOT NULL)')
+    db.execute("INSERT OR IGNORE INTO arcade VALUES(1,0,'')")
+
+
+def evaluate(raw, role, action=''):
+    # Context and call stay on the request thread. Treat payloads as data, never source.
+    ctx = quickjs.Context()
+    ctx.set_memory_limit(24 * 1024 * 1024)
+    ctx.set_time_limit(0.5)
+    ctx.eval(RULES + BRIDGE)
+    return json.loads(ctx.get('handlePlay')(raw, role, action))
+
+
+def request(handler, write):
+    who = handler.identity()
+    if not who:
+        return handler.reply(401)
+    if not quickjs:
+        return handler.reply(503, b'{"error":"engine"}')
+    action = ''
+    if write:
+        try:
+            size = int(handler.headers.get('Content-Length', '0'))
+            if not 1 <= size <= 180_000:
+                return handler.reply(413)
+            data = json.loads(handler.rfile.read(size))
+            if not isinstance(data, dict) or type(data.get('rev')) is not int:
+                raise ValueError
+            action = json.dumps(data, allow_nan=False)
+        except (ValueError, RecursionError):
+            return handler.reply(400)
+    with sqlite3.connect(handler.server.db) as db:
+        if write:
+            db.execute('BEGIN IMMEDIATE')
+        rev, raw = db.execute('SELECT revision,state FROM arcade WHERE id=1').fetchone()
+        if not write and handler.headers.get('X-Play-Revision') == str(rev):
+            return handler.reply(204)
+        reply = evaluate(raw, int(who == 'dog'), action)
+        if 'error' in reply:
+            code = 409 if data['rev'] != rev else 400
+            body = reply
+        else:
+            body, code = reply['view'], 200
+            if write:
+                db.execute('UPDATE arcade SET revision=?,state=? WHERE id=1',
+                           (body['rev'], reply['raw']))
+    handler.reply(code, json.dumps(body, separators=(',', ':')).encode())

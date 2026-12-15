@@ -1,0 +1,490 @@
+"""End-to-end games over the real authenticated HTTP API, using disposable data."""
+from concurrent.futures import ThreadPoolExecutor
+import http.client
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import threading
+import unittest
+
+import server
+
+
+class ArcadeTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / 'games.sqlite3'
+        self.launch()
+        self.state = self.call(0)
+
+    def launch(self):
+        self.app = server.create('127.0.0.1', 0, self.path)
+        threading.Thread(target=self.app.serve_forever, args=(0.01,), daemon=True).start()
+        self.addCleanup(self.app.server_close)
+        self.addCleanup(self.app.shutdown)
+
+    def call(self, p, data=None, expect=200):
+        client = http.client.HTTPConnection(*self.app.server_address, timeout=6)
+        token = self.app.tokens[('cat', 'dog')[p]] if p in [0, 1] else 'stranger'
+        try:
+            client.request('GET' if data is None else 'POST', '/api/play',
+                           json.dumps(data) if data is not None else None,
+                           {'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+            res = client.getresponse()
+            raw = res.read()
+            self.assertEqual(res.status, expect, (raw[:200], data))
+            self.assertIn('no-store', res.getheader('Cache-Control'))
+            return json.loads(raw) if raw else None
+        finally:
+            client.close()
+
+    @property
+    def g(self):
+        return self.state['game']
+
+    def command(self, op, v):
+        game = self.g or {}
+        return dict(rev=self.state['rev'], id=game.get('id'), round=game.get('round'), op=op, v=v)
+
+    def send(self, op, v, p=0):
+        self.state = self.call(p, self.command(op, v))
+        return self.g
+
+    def move(self, v, p=None):
+        return self.send('move', v, self.g['turn'] if p is None else p)
+
+    def start(self, kind):
+        self.send('start', kind)
+        self.assertFalse(self.g['result'])
+        self.before = self.state['stars']
+
+    def finished(self, expected=None):
+        result = self.g['result']
+        self.assertIsNotNone(result)
+        if expected is not None:
+            self.assertEqual(result['winner'], expected)
+        peer = self.call(1)
+        self.assertEqual(peer['game']['result'], result)
+        self.assertEqual(peer['stars'], self.before+result['stars'])
+        self.assertEqual(peer['history'][0]['kind'], self.g['kind'])
+        cards = [c for c in peer['cards'] if c['match'] == self.g['id']]
+        self.assertEqual(len(cards), 2 if result['winner'] in [0, 1] else 1)
+        self.assertTrue(all('text' not in card for card in cards))
+        self.call(0, self.command('move', 0), 400)
+        self.assertEqual(self.call(0)['rev'], peer['rev'])
+
+    def test_gomoku_auth_turn_conflict_and_recovery(self):
+        self.call(2, expect=401)
+        self.call(2, {'rev': 0}, 401)
+        self.start('gomoku')
+        first = self.command('move', 0)
+        self.call(1, first, 400)
+        self.move(0)
+        self.call(0, first, 409)
+        self.call(1, self.command('move', 0), 400)
+        old = self.app.tokens
+        self.app.shutdown()
+        self.launch()
+        self.assertEqual(old, self.app.tokens)
+        self.assertEqual(self.g, self.call(1)['game'])
+        for i in [1, 14, 2, 28, 3, 42, 4, 56]:
+            self.move(i)
+        self.finished(0)
+        self.assertEqual(set(self.g['line']), {0, 14, 28, 42, 56})
+        self.start('gomoku')
+        self.assertEqual(self.g['turn'], 1)
+
+    def test_four(self):
+        self.start('four')
+        for col in [0, 1, 0, 1, 0, 2, 0]:
+            self.move(col)
+        self.finished(0)
+        self.assertEqual(set(self.g['line']), {35, 28, 21, 14})
+
+    def test_reversi(self):
+        self.start('reversi')
+        self.call(0, self.command('move', 0), 400)
+        for _ in range(32):
+            self.move(self.g['legal'][0])
+            self.assertEqual(self.g['score'], [self.g['board'].count(i) for i in (0, 1)])
+            if self.g['result']:
+                break
+        self.finished()
+        self.assertFalse(self.g['legal'])
+
+    def test_boxes(self):
+        self.start('boxes')
+        for i in range(24):
+            self.move(i)
+        self.finished()
+        self.assertEqual(sum(self.g['score']), 9)
+
+    def test_memory(self):
+        self.start('memory')
+        self.assertEqual(self.g['tiles'], [None]*16)
+        seen = {}
+        # Learn each pair by actual flips, never by inspecting the hidden deck.
+        for i in range(0, 16, 2):
+            for j in [i, i+1]:
+                self.move(j)
+                seen.setdefault(self.g['tiles'][j], []).append(j)
+            if self.g['open']:
+                self.move('cover')
+        for pair in seen.values():
+            if self.g['board'][pair[0]] == -1:
+                for j in pair:
+                    self.move(j)
+        self.finished()
+        self.assertEqual(sum(self.g['score']), 8)
+
+    def test_snacks(self):
+        self.start('snacks')
+        self.move(4)
+        self.move(1)
+        self.call(0, self.command('move', 4), 400)
+        while self.g['left']:
+            last = self.g['turn']
+            self.move(min(3, self.g['left']))
+        self.finished(1-last)
+
+    def test_puzzle(self):
+        from collections import deque
+        self.start('puzzle')
+        queue = deque([(tuple(self.g['board']), [])])
+        seen = set()
+        while queue:
+            board, moves = queue.popleft()
+            if board == tuple(range(9)):
+                break
+            if board in seen:
+                continue
+            seen.add(board)
+            h = board.index(8)
+            for i in range(9):
+                if abs(h//3-i//3) + abs(h%3-i%3) != 1:
+                    continue
+                new = list(board)
+                new[h], new[i] = new[i], new[h]
+                queue.append((tuple(new), moves+[i]))
+        self.assertTrue(0 < len(moves) <= 12)
+        for i in moves:
+            self.move(i)
+        self.finished('team')
+
+    def test_code(self):
+        from itertools import permutations
+        self.start('code')
+        self.assertNotIn('secret', self.g)
+        self.call(0, self.command('move', '222'), 400)
+        choices = [''.join(d) for d in permutations('0123456789', 3)]
+        for _ in range(12):
+            value = choices[0]
+            self.move(value)
+            row = self.g['tries'][-1]
+            if self.g['result']:
+                break
+            choices = [word for word in choices if sum(a == b for a, b in zip(word, value)) == row['a']
+                       and len(set(word) & set(value)) == row['a'] + row['b']]
+        self.finished()
+        self.assertEqual(self.g['tries'][-1]['a'], 3)
+
+    def test_sketch(self):
+        self.start('sketch')
+        word = self.g['word']
+        drawing = [[0, 2, 30, 50, 90, 222], [1, 0, 210, 212]]
+        self.call(0, self.command('move', [[1, 0, 601, 0]]), 400)
+        self.move(drawing)
+        other = self.call(1)['game']
+        self.assertEqual(other['strokes'], drawing)
+        self.assertNotIn('word', other)
+        self.move(word)
+        self.move('next')
+        self.assertNotIn('word', self.call(0)['game'])
+        self.move(drawing)
+        for wrong in ['x', 'y', 'z']:
+            self.move(wrong)
+        self.finished('team')
+        self.assertEqual([r['hit'] for r in self.g['rounds']], [True, False])
+
+    def fixture(self, **fields):
+        # Pin chance outcomes in the disposable DB, then exercise the public API.
+        with sqlite3.connect(self.path) as db:
+            raw = json.loads(db.execute('SELECT state FROM arcade').fetchone()[0])
+            raw['game'].update(fields)
+            db.execute('UPDATE arcade SET state=?', (json.dumps(raw),))
+        self.state = self.call(0)
+
+    def test_market(self):
+        self.start(['market', 40])
+        self.assertEqual(len(self.g['level']), 40)
+        for _ in range(550):
+            g = self.g
+            self.assertNotIn('deck', g)
+            self.assertGreaterEqual(min(g['cash']), 0)
+            if g['result']:
+                break
+            p = g['turn']
+            action = {'roll': 'roll', 'walk': sum(g['dice']), 'buy': 'auction',
+                      'auction': 'pass', 'rest': 'end', 'draw': 'draw', 'letter': 'resolve',
+                      'station': 'cash', 'debt': 'bankrupt'}[g['phase']]
+            if g['phase'] == 'buy' and g['cash'][p] >= 650:
+                action = 'buy'
+            if g['phase'] == 'debt':
+                if g['cash'][p] >= g['debt']['amount']:
+                    action = 'pay'
+                else:
+                    for i, owner in enumerate(g['owner']):
+                        if p == owner and not g['lien'][i]:
+                            action = ['loan', i]
+                            break
+            self.move(action)
+        self.finished()
+        if self.g['step'] == 80 and self.g['result']['why'].startswith('40'):
+            a, b = self.g['score']
+            self.assertEqual(self.g['result']['winner'], 'tie' if a == b else int(b > a))
+
+    def test_market_auction_mortgage_and_trade(self):
+        self.start('market')
+        self.fixture(phase='walk', dice=[2, 2])
+        self.call(0, self.command('move', 3), 400)
+        self.move(4)
+        self.assertEqual(self.g['travel'], {'id': 1, 'p': 0, 'from': 0, 'steps': 4})
+        self.move('auction')
+        self.call(1, self.command('move', ['bid', 69]), 400)
+        self.move(['bid', 70])
+        self.move(['bid', 90])
+        self.move('pass')
+        self.assertEqual(self.g['owner'][4], 0)
+        self.assertEqual(self.g['cash'], [1110, 1200])
+        self.assertEqual(self.g['turn'], 1)
+        self.call(1, self.command('move', ['loan', 4]), 400)
+        self.move(['trade', None, 4, 150])
+        self.call(1, self.command('move', 'yes'), 400)
+        self.move('yes')
+        self.assertEqual(self.g['cash'], [1260, 1050])
+        self.assertEqual(self.g['owner'][4], 1)
+        self.move(['loan', 4])
+        self.assertEqual(self.g['score'][1], 1183)
+        self.call(1, self.command('move', ['loan', 4]), 400)
+        self.call(1, self.command('move', ['build', 4]), 400)
+        self.move(['redeem', 4])
+        self.assertEqual(self.g['cash'][1], 1043)
+        self.move(['build', 4])
+        self.call(1, self.command('move', ['build', 4]), 400)
+        self.move(['sell', 4])
+        self.assertEqual(self.g['cash'][1], 1019)
+        self.assertEqual(self.g['level'][4], 1)
+
+    def test_market_debt_rescue_and_bankruptcy(self):
+        self.start('market')
+        owners, levels = self.g['owner'], self.g['level']
+        owners[1], levels[1], owners[4], levels[4] = 0, 2, 1, 3
+        self.fixture(owner=owners, level=levels, cash=[12, 700], phase='walk', dice=[2, 2])
+        self.move(4)
+        self.assertEqual(self.g['debt']['amount'], 104)
+        self.assertEqual(self.g['cash'], [12, 700])
+        for bad in ['pay', 'bankrupt', 'roll', ['loan', 1]]:
+            self.call(0, self.command('move', bad), 400)
+        self.move(['sell', 1])
+        self.move(['loan', 1])
+        self.move('pay')
+        self.assertEqual(self.g['cash'], [4, 804])
+        self.assertEqual(self.g['turn'], 1)
+        self.fixture(phase='walk', dice=[1, 2])
+        self.move(1)
+        self.assertEqual(self.g['phase'], 'rest')  # mortgaged shops collect no rent
+        self.move('end')
+        self.fixture(phase='walk', pos=[0, 1], dice=[2, 2])
+        self.move(4)
+        self.move('bankrupt')
+        self.assertEqual(self.g['cash'], [0, 808])
+        self.finished(1)
+
+    def test_market_deck_pass_home_and_district(self):
+        self.start('market')
+        owners, levels = self.g['owner'], self.g['level']
+        owners[1], levels[1] = 0, 4
+        self.fixture(owner=owners, level=levels)
+        self.call(0, self.command('move', ['build', 1]), 400)
+        owners[2], levels[2] = 0, 1
+        self.fixture(owner=owners, level=levels)
+        self.move(['build', 1])
+        self.assertEqual(self.g['level'][1], 5)
+        self.fixture(pos=[36, 0], phase='walk', dice=[1, 1], deck=[0])
+        self.move(2)
+        self.assertNotIn('deck', self.call(1)['game'])
+        self.move('draw')
+        self.assertEqual(self.g['card'], 0)
+        self.move('resolve')
+        self.assertEqual(self.g['pos'][0], 3)
+        self.assertEqual(self.g['cash'][0], 1340)
+        self.assertEqual(self.g['phase'], 'draw')
+        self.fixture(deck=[8])
+        self.move('draw')
+        self.move('resolve')
+        self.assertEqual(self.g['shield'], [1, 0])
+        self.fixture(phase='walk', dice=[1, 2])
+        self.move(1)
+        self.assertEqual(self.g['cash'], [1588, 952])  # ceil(120 × 1.65 × 1.25)
+
+    def sealed(self, a, b):
+        self.move(a, 0)
+        self.call(0, self.command('move', a), 400)
+        peer = self.call(1)['game']
+        self.assertEqual(peer['ready'], [True, False])
+        self.assertIsNone(peer['mine'])
+        self.assertFalse(set(peer).intersection({'deck', 'moves'}))
+        self.move(b, 1)
+        self.assertEqual(self.g['reveals'][0]['picks'], [a, b])
+
+    def test_quiz(self):
+        self.start('quiz')
+        for a, b in enumerate([0, 1, 2, 2, 1]):
+            self.sealed(a % 4, b)
+        self.finished('team')
+        self.assertEqual(self.g['score'][0], 3)
+
+    def test_auction(self):
+        self.start('auction')
+        self.sealed(1, 1)
+        self.call(0, self.command('move', 1), 400)
+        for i in range(2, 7):
+            self.sealed(i, 8-i)
+        self.finished()
+        self.assertEqual(sum(self.g['score']), 30)
+
+    def test_cafe(self):
+        self.start('cafe')
+        for _ in range(5):
+            self.sealed([4, 3], [6, 5])
+        self.finished(0)
+        self.assertEqual(self.g['score'], [20, 10])
+
+    def test_rps_crossing_requests_and_reward_lifecycle(self):
+        self.start('rps')
+        for _ in range(3):
+            commands = [self.command('move', v) for v in [0, 2]]
+            with ThreadPoolExecutor(2) as pool:
+                responses = list(pool.map(self.call, [0, 1], commands))
+            self.state = max(responses, key=lambda s: s['rev'])
+        self.finished(0)
+        prize, dare = (c['id'] for c in self.state['cards'])
+        self.call(1, self.command('card', [prize, 'open']), 400)
+        self.send('card', [prize, 'open'])
+        old = self.state['cards'][0]['text']
+        self.send('card', [prize, 'swap'])
+        self.assertNotEqual(old, self.state['cards'][0]['text'])
+        self.call(0, self.command('card', [prize, 'swap']), 400)
+        self.send('card', [prize, 'later'])
+        self.send('card', [prize, 'done'])
+        self.call(0, self.command('card', [prize, 'done']), 400)
+        self.send('card', [prize, 'done'], 1)
+        self.send('card', [dare, 'skip'], 1)
+        self.assertEqual([c['status'] for c in self.state['cards']], ['done', 'skip'])
+        self.send('custom', ['prize', '选一首歌'])
+        self.assertEqual(self.call(1)['custom']['prize'], ['选一首歌'])
+        self.send('custom', ['prize', 0], 1)
+        self.send('feed', None)
+        self.call(1, self.command('feed', None), 400)
+        self.send('gift', None, 1)
+        self.assertEqual(self.call(0)['stars'], self.before+4)
+        self.assertEqual(len(self.state['collection']), 1)
+
+    def test_advanced_boards(self):
+        self.call(0, self.command('start', ['gomoku', 21]), 400)
+        self.start(['gomoku', 19])
+        for move in (0, 1, 20, 2, 40, 3, 60, 4, 80):
+            self.move(move)
+        self.finished(0)
+        self.start(['four', 9])
+        for col in (8, 7, 8, 7, 8, 7, 8):
+            self.move(col)
+        self.finished(0)
+        self.assertEqual(set(self.g['line']), {71, 62, 53, 44})
+        self.start(['reversi', 8])
+        while self.g['legal']:
+            self.move(self.g['legal'][0])
+        self.finished()
+        self.assertEqual(self.g['score'], [self.g['board'].count(i) for i in (0, 1)])
+        self.start(['boxes', 5])
+        for i in range(60):
+            self.move(i)
+        self.finished()
+        self.assertEqual(sum(self.g['score']), 25)
+
+    def test_extended_sealed_games(self):
+        self.start(['cafe', 8])
+        for i in range(8):
+            self.sealed([10, 4, 2 if i < 3 else 0], [10, 4, 1])
+            self.assertEqual(self.g['fans'], [min(3, i+1), 0])
+        self.finished()
+        self.start(['quiz', 11])
+        for i in range(11):
+            self.sealed(0, int(i >= 5))
+        self.finished('miss')
+        self.assertEqual(self.g['result']['stars'], 2)
+        self.start(['auction', 9])
+        for i in range(1, 10):
+            self.sealed(i, 10-i)
+        self.finished()
+        self.assertEqual(sum(self.g['score']), 58)
+        self.start(['rps', 9])
+        for _ in range(9):
+            self.sealed(1, 2)
+        self.finished(1)
+
+    def test_extended_coop_and_puzzles(self):
+        self.start(['sketch', 6])
+        topics = set()
+        for r in range(6):
+            if r:
+                self.move('next')
+            first = self.g['word']
+            self.move('reroll')
+            answer = self.g['word']
+            self.assertNotEqual(first, answer)
+            self.assertNotIn(answer, topics)
+            topics.add(answer)
+            self.call(r % 2, self.command('move', 'reroll'), 400)
+            self.move([[0, 1, 21, 31, 55, 31]])
+            self.assertNotIn('word', self.call(1-r % 2)['game'])
+            self.move(answer)
+        self.finished('team')
+        self.start(['puzzle', 5])
+        self.assertEqual(sorted(self.g['board']), list(range(25)))
+        self.fixture(board=[*range(23), 24, 23], left=1)
+        self.move(24)
+        self.finished('team')
+        self.start(['snacks', 3])
+        self.call(0, self.command('move', 4), 400)
+        for i in range(3):
+            while self.g['piles'][i]:
+                p = self.g['turn']
+                self.move([i, min(3, self.g['piles'][i])])
+        self.finished(1-p)
+        self.start(['code', 5])
+        self.fixture(secret='09246')
+        self.move('49526')
+        self.assertEqual([self.g['tries'][0][k] for k in ['a', 'b']], [2, 2])
+        self.move('09246')
+        self.finished(1)
+        self.start(['memory', 6])
+        self.assertEqual(self.g['tiles'], [None]*36)
+        self.fixture(tiles=[i//2 for i in range(36)])
+        for i in range(36):
+            self.move(i)
+        self.finished(0)
+        self.assertEqual(self.g['score'], [18, 0])
+
+    def test_abandon_and_tie(self):
+        self.start('rps')
+        self.send('leave', self.g['id'])
+        self.assertEqual(self.state['stars'], 15)
+        self.assertFalse(self.state['cards'])
+        self.start('rps')
+        for i in range(3):
+            self.sealed(i, i)
+        self.finished('tie')
+        self.assertEqual(self.state['cards'][0]['type'], 'together')

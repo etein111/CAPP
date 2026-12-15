@@ -1,0 +1,348 @@
+function mountArcade(token,onState) {
+  const {catalog,draw,el,button,row,line,pet}=Tables;
+  const root=document.getElementById('pet-couple-world'),area=document.getElementById('pw-game');
+  const tab=root.querySelector('[data-page=game]'),notice=document.getElementById('play-notice');
+  const storeKey='capp.arcade.v1';
+  const offline=!token;
+  let introKind,selectedMode,s,raw,pair,me,names,view='lobby',category='全部',handoff=false,confirmLeave=false;
+  let pending=false,reading=false,focusTable=false,draft={},cardSection='约定',lastRole;
+  function restore() {
+    const state=Arcade.fresh();
+    try {
+      const saved=JSON.parse(localStorage.getItem(storeKey));
+      if(saved && Number.isInteger(saved.rev))return saved;
+      const legacy=JSON.parse(localStorage.getItem('capp.play.v1'));
+      if(legacy) {
+        for(const k of ['stars','draws','lastGift'])if(Number.isInteger(legacy[k]))state[k]=legacy[k];
+        if(Array.isArray(legacy.collection))state.collection=legacy.collection.filter(i=>Number.isInteger(i)&&i>=0&&i<6);
+        state.fed=legacy.fed===true;
+      }
+    }catch{}
+    return state;
+  }
+  if(offline)raw=restore();
+  function showNotice(t) {notice.textContent=t;notice.hidden=!t;}
+  async function request(cmd) {
+    const headers={Authorization:'Bearer '+token};
+    if(!cmd && s)headers['X-Play-Revision']=String(s.rev);
+    if(cmd)headers['Content-Type']='application/json';
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try {
+      const res=await fetch('/api/play',{method:cmd?'POST':'GET',headers,cache:'no-store',
+        signal:controller.signal,body:cmd?JSON.stringify(cmd):undefined});
+      if(res.status===204)return null;
+      if(res.status===503)throw Error('双人游乐场尚未启动，请使用小窝的 Python 3.11 虚拟环境。');
+      if(!res.ok) {
+        const body=await res.json().catch(()=>({}));
+        throw Error(body.error||'小窝暂时没连上，请稍后重试。');
+      }
+      return res.json();
+    } catch(e) {
+      if(e.name==='AbortError'||e.name==='TypeError')throw Error('连接暂时中断，正在重新同步…');
+      throw e;
+    } finally {clearTimeout(timeout);}
+  }
+  function localView() {
+    const g=raw.game;
+    me=Number(pair.me==='dog');
+    if(g && !g.result)me=g.turn??(g.moves[g.first]===null?g.first:1-g.first);
+    return Arcade.view(raw,me);
+  }
+  function receive(state,force=false) {
+    if(!state || (!force && s && state.rev<=s.rev))return;
+    const prev=s?.game,g=state.game;
+    if(prev?.id!==g?.id) {
+      if((view==='table' && !g) || (view==='intro' && g && !g.result))view='lobby';
+      confirmLeave=false;draft={};
+    }
+    const key=g && `${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
+    if(draft.key!==key)draft={key};
+    s=state;onState(s);
+    const active=g && !g.result;
+    const myTurn=active && (g.turn===me || g.turn===null && !g.ready[me]);
+    tab.classList.toggle('has-turn',!!myTurn && area.hidden);
+    if(!area.hidden)render();
+  }
+  async function sync() {
+    if(offline || reading || pending || !pair || document.hidden)return;
+    reading=true;
+    try {
+      const result=await request();
+      if(!pending)receive(result);
+      if(notice.textContent.startsWith('连接暂时')||notice.textContent.startsWith('双人游乐场'))showNotice('');
+    }catch(e){showNotice(e.message);}finally{reading=false;}
+  }
+  async function act(op,v,role=me) {
+    if(pending||!s)return;
+    const g=s.game, cmd={rev:s.rev,id:g?.id,round:g?.round,op,v};
+    pending=true;showNotice('');area.setAttribute('aria-busy','true');
+    try {
+      let result;
+      if(offline) {
+        const next=Arcade.change(JSON.parse(JSON.stringify(raw)),role,cmd);
+        try{localStorage.setItem(storeKey,JSON.stringify(next));}catch{showNotice('本机存储不可用，这局只能保留到关闭页面。');}
+        raw=next;result=localView();
+      } else result=await request(cmd);
+      if(op==='start') {view='table';focusTable=true;}
+      if(op==='leave')view='lobby';
+      if(op==='move' && result.game?.result)focusTable=true;
+      if(offline && ['start','move'].includes(op)) {
+        const next=result.game;
+        handoff=!next.result && (next.kind==='sketch' && next.phase!=='swap' && (op==='start'||g.turn!==next.turn||v==='next') || next.turn===null && next.ready.some(Boolean));
+      }
+      receive(result);
+    }catch(e){showNotice(e.message);}
+    finally{pending=false;area.removeAttribute('aria-busy');if(!notice.hidden)sync();}
+  }
+  const types={prize:'赢家奖励',dare:'趣味惩罚',together:'双人约定'};
+  const resolved=c=>['skip','done'].includes(c.status);
+  const outcome=w=>Number.isInteger(w)?`${names[w]}赢了！`:({team:'一起过关啦！',miss:'一起努力过啦',tie:'平分秋色'})[w];
+  function go(page) {
+    view=page;confirmLeave=false;focusTable=true;showNotice('');render();
+  }
+  function art(kind) {
+    const n=el('i','a-icon');n.setAttribute('aria-hidden','true');
+    const i=Object.keys(catalog).indexOf(kind);
+    n.style.backgroundPosition=`${i%4*100/3}% ${Math.floor(i/4)*100/3}%`;return n;
+  }
+  function controls(labels,selected,fn) {
+    const wrap=el('div','a-filter');
+    for(const t of labels) {
+      const b=button(t,()=>fn(t));b.setAttribute('aria-pressed',String(t===selected));wrap.append(b);
+    }
+    return wrap;
+  }
+  function lobby() {
+    const g=s.game,count=s.cards.filter(c=>!resolved(c)).length;
+    const top=el('div','a-bar'),headline=el('div');
+    headline.append(el('h2','','今天玩什么？'),el('small','',`${Object.keys(catalog).length} 款双人游戏 · ${offline?'同屏轮流':'双人同步'}`));
+    top.append(headline,button(`约定簿${count?' · '+count:''}`,()=>{cardSection='约定';go('book');},'a-book'));
+    area.append(top);
+    if(g) {
+      const resume=button('',()=>go('table'),'a-resume');resume.append(art(g.kind));
+      const body=el('div');body.append(el('small','',g.result?'上一局 · '+outcome(g.result.winner):turnText(g)),el('strong','',catalog[g.kind][0]));
+      resume.append(body,el('b','',g.result?'看结果 ›':'继续玩 ›'));area.append(resume);
+    }
+    area.append(controls(['全部','经营','棋盘','益智','合作'],category,t=>{category=t;render();}));
+    const grid=el('div','a-library');
+    for(const [kind,[title,cat,tag,time]] of Object.entries(catalog)) {
+      if(category!=='全部'&&category!==cat)continue;
+      const b=button('',()=>{
+        if(s.game && !s.game.result) {
+          if(s.game.kind===kind)go('table');
+          else {showNotice(`还有一局${catalog[s.game.kind][0]}，请先完成或结束它。`);goActive();}
+        } else {introKind=kind;selectedMode=Arcade.modes[kind][0];go('intro');}
+      },`a-tile tile-${kind}`);
+      b.setAttribute('aria-label',title);
+      const graphic=el('div','a-illustration');
+      graphic.append(art(kind));
+      if(kind==='market')graphic.append(pet(0),pet(1));
+      const text=el('div','a-tile-caption');
+      text.append(el('strong','',title),el('span','',tag),el('small','',`${cat} · ${time} 分钟`));
+      b.append(graphic,text);grid.append(b);
+    }
+    area.append(grid);
+    function goActive(){view='table';focusTable=true;render();}
+  }
+  function back(title) {
+    const bar=el('div','a-bar');bar.append(button('‹ 游乐场',()=>go('lobby'),'a-plain'),el('h3','',title));return bar;
+  }
+  function modeHint(kind,n) {
+    if(kind==='market')return `${n} 天 · 每人 ${n} 回合，可随时回到大厅，稍后续玩。`;
+    if(kind==='cafe' && n===8)return '推广在散客到来前生效：4 枚投广告，今天多 2 人；6 枚办试吃，从明天起每天多 1 位熟客，最多 3 位。';
+    if(kind==='snacks' && n===3)return '每次只能从一个盘里拿，吃光全部盘子的人输。';
+    if(kind==='memory')return `共 ${n===5?15:n*n/2} 对点心`;
+    if(kind==='code')return `本局最多 ${n*4} 次`;
+    if(kind==='puzzle')return `共 ${{3:40,4:100,5:180}[n]} 步`;
+    return '';
+  }
+  function intro() {
+    const kind=introKind;
+    if(!kind){view='lobby';lobby();return;}
+    const [name,cat,tag,time,rule]=catalog[kind];
+    const pane=el('div','a-pad a-intro');
+    pane.append(art(kind),el('h2','',name),line(`${cat} · ${time} 分钟 · ✦ ${Arcade.bonuses[kind]} 星星`),el('p','',rule));
+    const unit={market:'天',sketch:'幅',gomoku:'路',reversi:'路',memory:'列',boxes:'列',puzzle:'阶',code:'位',cafe:'天',snacks:'盘',four:'列'}[kind]||'轮';
+    const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
+    pane.append(controls(modes.map(n=>`${n} ${unit}`),`${selectedMode} ${unit}`,label=>{selectedMode=parseInt(label);render();}));
+    const hint=modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
+    pane.append(button(offline?'同屏开一局':'开局，等对方加入',()=>act('start',[kind,selectedMode]),'a-primary'));
+    pane.append(line(cat==='合作'?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
+    area.append(back('玩法'),pane);
+  }
+  function turnText(g) {
+    if(g.result)return outcome(g.result.winner);
+    if(g.turn===null)return g.ready[me]?'已锁定，等对方选好':offline?`请${names[me]}秘密选择`:'请锁定你的选择';
+    return offline?`轮到${names[me]}啦`:g.turn===me?'轮到你啦':`等${names[g.turn]}行动`;
+  }
+  function meeting(g) {
+    const panel=el('div','a-score');panel.dataset.kind=g.kind;
+    for(const p of [0,1]) {
+      const side=el('div',`a-side p${p}`),copy=el('div');
+      let detail=`${g.score[p]} 分`;
+      if(['gomoku','reversi'].includes(g.kind))detail=(g.first===p?'黑子':'白子')+(g.kind==='reversi'?` · ${g.score[p]} 枚`:'');
+      if(g.kind==='four')detail=p?'薄荷棋':'杏桃棋';
+      if(g.kind==='snacks')detail=g.boost[p]?'可拿 4 块':'已用加量';
+      if(g.kind==='market')detail=`现金 ${g.cash[p]}\n净值 ${g.score[p]}`;
+      if(g.kind==='sketch')detail=g.drawer===p?'画手':'猜手';
+      if(g.kind==='quiz')detail=`默契 ${g.score[0]} / ${g.count}`;
+      if(g.kind==='puzzle'||g.kind==='code')detail=g.first===p?'先手':'后手';
+      if(g.turn===null && !g.result)detail+=' · '+(g.ready[p]?'已选':'思考中');
+      copy.append(el('strong','',names[p]+(!offline&&p===me?' · 我':'')),el('small','',detail));
+      side.append(pet(p),copy);panel.append(side);
+      if(!g.result && (g.turn===p || g.turn===null&&!g.ready[p]))side.classList.add('active');
+    }
+    return panel;
+  }
+  function table() {
+    const g=s.game;
+    if(!g){view='lobby';lobby();return;}
+    const [title,,,,rules]=catalog[g.kind];
+    const header=back(title);area.append(header);
+    if(!g.result)header.append(button('结束',()=>{confirmLeave=!confirmLeave;render();},'a-plain'));
+    if(confirmLeave&&!g.result) {
+      const alert=el('div','a-warning');alert.append(line('结束后双方都无法继续本局，不结算奖惩。回游乐场可以保留进度。'),
+        row(button('继续玩',()=>{confirmLeave=false;render();},'a-plain'),button('确认结束',()=>act('leave',g.id),'a-primary')));
+      area.append(alert);return;
+    }
+    const rule=el('details','a-rules');rule.append(el('summary','','玩法说明'),el('p','',[rules,modeHint(g.kind,g.mode)].join(' ')));
+    area.append(meeting(g));
+    if(offline && handoff && !g.result) {
+      const shield=el('div','a-pad a-intro');shield.append(pet(me),el('h3','',`请把手机交给${names[me]}`),line('别偷看哦，上一位的选择已藏好。'),
+        button(`我是${names[me]}，继续`,()=>{handoff=false;render();},'a-primary'));area.append(shield);return;
+    }
+    if(g.result) {
+      const result=el('div','a-finish');
+      result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
+        row(button('再来一局',()=>act('start',[g.kind,g.mode]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
+      area.append(result);
+    } else {
+      const turn=row(el('strong','',turnText(g)),rule);turn.classList.add('a-turn');area.append(turn);
+    }
+    const pad=el('div','a-pad');pad.dataset.kind=g.kind;pad.dataset.first=g.first;
+    const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
+    const context={g,pad,move:v=>act('move',v),playable,me,names,draft};
+    draw[g.kind](context);
+    if(g.result && g.record)review(context);
+    area.append(pad);
+  }
+  function review({g,pad,names}) {
+    const total=g.record.length;
+    const meter=el('input','a-slider');meter.type='range';meter.min=0;meter.max=total;meter.value=total;
+    meter.setAttribute('aria-label','复盘进度');
+    const label=el('strong'),prev=button('上一步',()=>seek(Number(meter.value)-1),'a-choice');
+    const next=button('下一步',()=>seek(Number(meter.value)+1),'a-choice');
+    const controls=row(prev,label,next);
+    const stage=el('div','a-replay');
+    function seek(n){
+      const frame=Arcade.replay(g,n);meter.value=n;prev.disabled=n===0;next.disabled=n===total;
+      label.textContent=`第 ${n} / ${total} 手`;
+      stage.replaceChildren();draw[g.kind]({g:frame,pad:stage,names,playable:false});
+      if(['boxes','reversi'].includes(g.kind))stage.append(line(`三花 ${frame.score[0]}　·　萨摩耶 ${frame.score[1]}`));
+    }
+    meter.oninput=()=>seek(Number(meter.value));
+    stage.append(...pad.childNodes);label.textContent=`第 ${total} / ${total} 手`;next.disabled=true;
+    pad.append(el('b','','本局复盘'),stage,meter,controls);
+  }
+  function promiseCard(c) {
+    const box=el('div',`a-promise ${c.type}`);
+    const title=c.owner===null?'两个人':names[c.owner];
+    box.append(el('small','',`第 ${c.match} 局 · ${catalog[c.kind][0]} · ${title}`),el('h3','',types[c.type]));
+    const closed=c.status==='sealed';
+    if(c.text)box.append(el('p','',c.text));
+    if(resolved(c)) {box.append(line(c.status==='done'?'两个人都确认了 ✓':'已跳过，不扣星星'));return box;}
+    const person=offline?(c.done.length?1-c.done[0]:c.owner??Number(pair.me==='dog')):me;
+    const permitted=c.owner===null||person===c.owner;
+    const action=op=>act('card',[c.id,op],person);
+    const actions=row();
+    if(closed) {
+      if(permitted)actions.append(button('揭开盲卡',()=>action('open'),'a-primary'));
+      else box.append(line(`等${title}来拆卡。`));
+    } else if(c.done.length) {
+      if(c.done.includes(person))box.append(line('已记下，等对方确认。'));
+      else actions.append(button(`${names[person]}确认完成`,()=>action('done'),'a-primary'));
+    } else if(permitted) {
+      if(c.status==='later')box.append(line('已经留到改天啦。'));
+      actions.append(button('我完成了',()=>action('done'),'a-primary'));
+      if(!c.swapped)actions.append(button('换一次',()=>action('swap'),'a-plain'));
+      if(c.status!=='later')actions.append(button('改天',()=>action('later'),'a-plain'));
+    } else box.append(line(`等${title}完成，再由你确认。`));
+    actions.append(button('跳过',()=>action('skip'),'a-plain'));box.append(actions);
+    return box;
+  }
+  function book() {
+    area.append(back('我们的约定簿'),controls(['约定','战绩','卡池'],cardSection,t=>{cardSection=t;render();}));
+    if(cardSection==='约定') {
+      const todo=s.cards.filter(c=>!resolved(c));
+      area.append(line('卡片随时可以跳过，不扣星星。完成后请另一位确认。'));
+      if(!todo.length)area.append(el('div','a-pad','没有待完成的卡。一起玩一局，拆一份惊喜吧。'));
+      for(const c of todo)area.append(promiseCard(c));
+      const past=el('details','a-rules');past.append(el('summary','','已经收好的卡片'));
+      for(const c of s.cards.filter(resolved))past.append(promiseCard(c));
+      if(past.children.length>1)area.append(past);
+    } else if(cardSection==='战绩') {
+      const [cat,dog,tie,team,miss]=s.stats;
+      const tally=el('div','a-pad');
+      tally.append(el('h3','',`一起玩过 ${cat+dog+tie+team+miss} 局`),line(`${names[0]} ${cat} 胜 · ${names[1]} ${dog} 胜 · 平局 ${tie}`),line(`合作通关 ${team} 次 · 挑战未过 ${miss} 次`));area.append(tally);
+      for(const h of s.history) {
+        const copy=el('div');copy.append(el('b','',catalog[h.kind][0]),el('small','',`${outcome(h.winner)} · ${h.why}`));
+        const entry=row(art(h.kind),copy,el('strong','',`+${h.stars} ✦`));entry.classList.add('a-history');area.append(entry);
+      }
+    } else {
+      area.append(line('两人都能添加约定，新内容从下一局开始参与随机抽取。'));
+      for(const [type,title] of Object.entries(types)) {
+        const list=el('div','a-pad');list.append(el('h3','',title));
+        const details=el('details','a-rules');details.append(el('summary','',`查看 ${Arcade.pools[type].length} 条默认卡`));
+        Arcade.pools[type].forEach(t=>details.append(el('p','',t)));list.append(details);
+        s.custom[type].forEach((t,i)=>list.append(row(el('span','',t),button('移除',()=>act('custom',[type,i]),'a-plain'))));
+        const f=el('form','a-row'),input=el('input','a-field');input.placeholder='写一条你们的约定';input.maxLength=48;input.required=true;
+        input.setAttribute('aria-label','添加'+title);input.name=type;
+        const add=button('加入',null,'a-primary');add.type='submit';f.append(input,add);
+        f.onsubmit=e=>{e.preventDefault();act('custom',[type,input.value]);};list.append(f);area.append(list);
+      }
+    }
+  }
+  function render() {
+    if(area.hidden)return;
+    const old=area.querySelector('input:focus');
+    const field=old && {label:old.getAttribute('aria-label'),value:old.value,key:area.dataset.match};
+    area.replaceChildren();
+    if(!s) {area.append(button('重新连接游乐场',sync,'a-primary'));return;}
+    area.dataset.match=`${s.game?.id}/${s.game?.tries?.length}/${s.game?.guesses?.length}`;
+    ({lobby,book,table,intro})[view]();
+    root.classList.toggle('at-table',view==='table');
+    if(field && field.key===area.dataset.match) {
+      const input=[...area.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')===field.label);
+      if(input){input.value=field.value;input.focus({preventScroll:true});}
+    }
+    if(focusTable){focusTable=false;window.scrollTo({top:0,behavior:'instant'});}
+  }
+  function setPair(next) {
+    const first=!pair,rename=pair && (names[0]!==next.cat.name || names[1]!==next.dog.name);
+    names=[next.cat.name,next.dog.name];pair=next;
+    if(offline) {
+      if(first||lastRole!==pair.me||rename) {
+        if(first && raw.game && !raw.game.result)handoff=raw.game.kind==='sketch'||raw.game.turn===null;
+        receive(localView(),true);
+      }
+      lastRole=pair.me;
+    } else {
+      me=Number(pair.me==='dog');
+      if(first || !s || next.playRev>s.rev)sync();
+      if(rename && s)render();
+    }
+  }
+  window.addEventListener('storage',e=>{
+    if(offline && e.key===storeKey && pair) {raw=restore();receive(localView(),true);}
+  });
+  if(!offline) {
+    setInterval(()=>{if(!area.hidden && s?.game && !s.game.result)sync();},1300);
+    document.addEventListener('visibilitychange',sync);
+  }
+  return {setPair,act,page(){
+    root.classList.toggle('at-table',!area.hidden&&view==='table');
+    if(!area.hidden){tab.classList.remove('has-turn');render();sync();}
+    else if(s && s.game && !s.game.result)tab.classList.toggle('has-turn',s.game.turn===me||s.game.turn===null&&!s.game.ready[me]);
+  }};
+}

@@ -1,0 +1,2 @@
+# Execute the same bundled rules in Python and the offline browser demo.
+quickjs-ng==0.18.0.2

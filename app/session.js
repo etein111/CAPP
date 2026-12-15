@@ -57,7 +57,7 @@ function launchPresence(onPair){
   const listen=store.listen;
   store.listen=fn=>listen(pair=>{
     document.getElementById('connecting').hidden=true;document.getElementById('both-now').hidden=false;
-    onPair(pair);chat.setPair(pair);fn(pair);
+    onPair(pair,token);chat.setPair(pair);fn(pair);
   });
   mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`);
 }
