@@ -37,6 +37,7 @@
 #pw-game .a-tile-caption strong {font-size:16px}
 #pw-game .a-tile-caption span {font-size:12px;font-weight:400;color:var(--p-muted)}
 #pw-game .a-tile-caption small {font-size:11px;color:var(--moss);margin-top:5px}
+#pw-game .a-tile-caption .a-continue {justify-self:start;background:var(--p-green);padding:2px 9px;border-radius:12px;font-size:12px}
 #pw-game .tile-market {grid-column:1/-1;display:grid;grid-template-columns:49% 1fr;gap:4px}
 #pw-game .tile-market .a-illustration {min-height:122px;background:radial-gradient(ellipse 82% 40% at 50% 100%,#c9d9a8 0 98%,transparent 100%),linear-gradient(#fae5bf,#fff5dd)}
 #pw-game .tile-market .a-illustration .a-icon {width:88px;margin-top:-28px}

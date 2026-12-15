@@ -4,8 +4,11 @@ function mountArcade(token,onState) {
   const tab=root.querySelector('[data-page=game]'),notice=document.getElementById('play-notice');
   const storeKey='capp.arcade.v1';
   const offline=!token;
-  let introKind,selectedMode,s,raw,pair,me,names,view='lobby',category='全部',handoff=false,confirmLeave=false;
-  let pending=false,reading=false,focusTable=false,draft={},cardSection='约定',lastRole;
+  let selectedKind,selectedMode,s,raw,pair,me,names,view='lobby',category='全部',handoff=false,confirmLeave=false;
+  let pending=false,reading=false,focusTable=false,cardSection='约定',lastRole;
+  const drafts={};
+  const selectedGame=state=>state && Arcade.matches(state).find(g=>g.kind===selectedKind);
+  const hasTurn=()=>Arcade.matches(s).some(g=>!g.result && (g.turn===me || g.turn===null && !g.ready[me]));
   function restore() {
     const state=Arcade.fresh();
     try {
@@ -44,24 +47,22 @@ function mountArcade(token,onState) {
     } finally {clearTimeout(timeout);}
   }
   function localView() {
-    const g=raw.game;
+    const g=selectedGame(raw);
     me=Number(pair.me==='dog');
     if(g && !g.result)me=g.turn??(g.moves[g.first]===null?g.first:1-g.first);
     return Arcade.view(raw,me);
   }
   function receive(state,force=false) {
     if(!state || (!force && s && state.rev<=s.rev))return;
-    const prev=s?.game,g=state.game;
+    const prev=selectedGame(s),g=selectedGame(state);
     if(prev?.id!==g?.id) {
-      if((view==='table' && !g) || (view==='intro' && g && !g.result))view='lobby';
-      confirmLeave=false;draft={};
+      if(view==='table' && !g)view='lobby';
+      confirmLeave=false;
     }
-    const key=g && `${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
-    if(draft.key!==key)draft={key};
     s=state;onState(s);
-    const active=g && !g.result;
-    const myTurn=active && (g.turn===me || g.turn===null && !g.ready[me]);
-    tab.classList.toggle('has-turn',!!myTurn && area.hidden);
+    tab.classList.toggle('has-turn',area.hidden && hasTurn());
+    // Moves on another board must not interrupt aiming a stone or drawing a stroke.
+    if(!force && view==='table' && g && JSON.stringify(prev)===JSON.stringify(g))return;
     if(!area.hidden)render();
   }
   async function sync() {
@@ -75,7 +76,7 @@ function mountArcade(token,onState) {
   }
   async function act(op,v,role=me) {
     if(pending||!s)return;
-    const g=s.game, cmd={rev:s.rev,id:g?.id,round:g?.round,op,v};
+    const g=selectedGame(s), cmd={rev:s.rev,id:g?.id,round:g?.round,op,v};
     pending=true;showNotice('');area.setAttribute('aria-busy','true');
     try {
       let result;
@@ -86,9 +87,9 @@ function mountArcade(token,onState) {
       } else result=await request(cmd);
       if(op==='start') {view='table';focusTable=true;}
       if(op==='leave')view='lobby';
-      if(op==='move' && result.game?.result)focusTable=true;
+      if(op==='move' && selectedGame(result)?.result)focusTable=true;
       if(offline && ['start','move'].includes(op)) {
-        const next=result.game;
+        const next=selectedGame(result);
         handoff=!next.result && (next.kind==='sketch' && next.phase!=='swap' && (op==='start'||g.turn!==next.turn||v==='next') || next.turn===null && next.ready.some(Boolean));
       }
       receive(result);
@@ -100,6 +101,23 @@ function mountArcade(token,onState) {
   const outcome=w=>Number.isInteger(w)?`${names[w]}赢了！`:({team:'一起过关啦！',miss:'一起努力过啦',tie:'平分秋色'})[w];
   function go(page) {
     view=page;confirmLeave=false;focusTable=true;showNotice('');render();
+  }
+  function openGame(kind) {
+    selectedKind=kind;
+    const g=selectedGame(s);
+    if(!g || g.result) {
+      selectedMode=Arcade.modes[kind][0];
+      go('intro');
+    } else resume(g);
+  }
+  function resume(g) {
+    selectedKind=g.kind;
+    if(offline){
+      // Shared-phone views must be rebuilt for this game's next player.
+      s=localView();
+      handoff=!g.result && (g.kind==='sketch' && g.phase!=='swap' || g.turn===null && g.ready.some(Boolean));
+    }
+    go('table');
   }
   function art(kind) {
     const n=el('i','a-icon');n.setAttribute('aria-hidden','true');
@@ -115,35 +133,31 @@ function mountArcade(token,onState) {
   }
   function lobby() {
     const g=s.game,count=s.cards.filter(c=>!resolved(c)).length;
+    const ongoing=new Set(Arcade.matches(s).filter(game=>!game.result).map(game=>game.kind));
     const top=el('div','a-bar'),headline=el('div');
     headline.append(el('h2','','今天玩什么？'),el('small','',`${Object.keys(catalog).length} 款双人游戏 · ${offline?'同屏轮流':'双人同步'}`));
     top.append(headline,button(`约定簿${count?' · '+count:''}`,()=>{cardSection='约定';go('book');},'a-book'));
     area.append(top);
     if(g) {
-      const resume=button('',()=>go('table'),'a-resume');resume.append(art(g.kind));
+      const shortcut=button('',()=>resume(g),'a-resume');shortcut.append(art(g.kind));
       const body=el('div');body.append(el('small','',g.result?'上一局 · '+outcome(g.result.winner):turnText(g)),el('strong','',catalog[g.kind][0]));
-      resume.append(body,el('b','',g.result?'看结果 ›':'继续玩 ›'));area.append(resume);
+      shortcut.append(body,el('b','',g.result?'看结果 ›':'继续玩 ›'));area.append(shortcut);
     }
     area.append(controls(['全部','经营','棋盘','益智','合作'],category,t=>{category=t;render();}));
     const grid=el('div','a-library');
     for(const [kind,[title,cat,tag,time]] of Object.entries(catalog)) {
       if(category!=='全部'&&category!==cat)continue;
-      const b=button('',()=>{
-        if(s.game && !s.game.result) {
-          if(s.game.kind===kind)go('table');
-          else {showNotice(`还有一局${catalog[s.game.kind][0]}，请先完成或结束它。`);goActive();}
-        } else {introKind=kind;selectedMode=Arcade.modes[kind][0];go('intro');}
-      },`a-tile tile-${kind}`);
+      const b=button('',()=>openGame(kind),`a-tile tile-${kind}`);
       b.setAttribute('aria-label',title);
       const graphic=el('div','a-illustration');
       graphic.append(art(kind));
       if(kind==='market')graphic.append(pet(0),pet(1));
       const text=el('div','a-tile-caption');
-      text.append(el('strong','',title),el('span','',tag),el('small','',`${cat} · ${time} 分钟`));
+      const active=ongoing.has(kind);
+      text.append(el('strong','',title),el('span','',tag),el('small',active?'a-continue':'',active?'继续玩 ›':`${cat} · ${time} 分钟`));
       b.append(graphic,text);grid.append(b);
     }
     area.append(grid);
-    function goActive(){view='table';focusTable=true;render();}
   }
   function back(title) {
     const bar=el('div','a-bar');bar.append(button('‹ 游乐场',()=>go('lobby'),'a-plain'),el('h3','',title));return bar;
@@ -158,23 +172,32 @@ function mountArcade(token,onState) {
     return '';
   }
   function intro() {
-    const kind=introKind;
+    const kind=selectedKind;
     if(!kind){view='lobby';lobby();return;}
     const [name,cat,tag,time,rule]=catalog[kind];
     const pane=el('div','a-pad a-intro');
     pane.append(art(kind),el('h2','',name),line(`${cat} · ${time} 分钟 · ✦ ${Arcade.bonuses[kind]} 星星`),el('p','',rule));
+    const match=selectedGame(s);
+    if(match && !match.result) {
+      pane.append(line('这局已经开始啦。'),button('继续玩',()=>resume(match),'a-primary'));
+      area.append(back('玩法'),pane);return;
+    }
     const unit={market:'天',sketch:'幅',gomoku:'路',reversi:'路',memory:'列',boxes:'列',puzzle:'阶',code:'位',cafe:'天',snacks:'盘',four:'列'}[kind]||'轮';
     const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
     pane.append(controls(modes.map(n=>`${n} ${unit}`),`${selectedMode} ${unit}`,label=>{selectedMode=parseInt(label);render();}));
     const hint=modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
-    pane.append(button(offline?'同屏开一局':'开局，等对方加入',()=>act('start',[kind,selectedMode]),'a-primary'));
+    pane.append(button(offline?'同屏开一局':'开局，等对方加入',()=>act('start',[kind,selectedMode],offline?Number(pair.me==='dog'):me),'a-primary'));
+    if(match)pane.append(button('查看上一局',()=>resume(match),'a-plain'));
     pane.append(line(cat==='合作'?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
     area.append(back('玩法'),pane);
   }
   function turnText(g) {
     if(g.result)return outcome(g.result.winner);
-    if(g.turn===null)return g.ready[me]?'已锁定，等对方选好':offline?`请${names[me]}秘密选择`:'请锁定你的选择';
-    return offline?`轮到${names[me]}啦`:g.turn===me?'轮到你啦':`等${names[g.turn]}行动`;
+    if(g.turn===null){
+      if(offline)return `请${names[g.ready[g.first]?1-g.first:g.first]}秘密选择`;
+      return g.ready[me]?'已锁定，等对方选好':'请锁定你的选择';
+    }
+    return offline?`轮到${names[g.turn]}啦`:g.turn===me?'轮到你啦':`等${names[g.turn]}行动`;
   }
   function meeting(g) {
     const panel=el('div','a-score');panel.dataset.kind=g.kind;
@@ -196,7 +219,7 @@ function mountArcade(token,onState) {
     return panel;
   }
   function table() {
-    const g=s.game;
+    const g=selectedGame(s);
     if(!g){view='lobby';lobby();return;}
     const [title,,,,rules]=catalog[g.kind];
     const header=back(title);area.append(header);
@@ -223,7 +246,9 @@ function mountArcade(token,onState) {
     }
     const pad=el('div','a-pad');pad.dataset.kind=g.kind;pad.dataset.first=g.first;
     const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
-    const context={g,pad,move:v=>act('move',v),playable,me,names,draft};
+    const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
+    if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
+    const context={g,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind]};
     draw[g.kind](context);
     if(g.result && g.record)review(context);
     area.append(pad);
@@ -310,7 +335,8 @@ function mountArcade(token,onState) {
     const field=old && {label:old.getAttribute('aria-label'),value:old.value,key:area.dataset.match};
     area.replaceChildren();
     if(!s) {area.append(button('重新连接游乐场',sync,'a-primary'));return;}
-    area.dataset.match=`${s.game?.id}/${s.game?.tries?.length}/${s.game?.guesses?.length}`;
+    const match=selectedGame(s);
+    area.dataset.match=`${match?.id}/${match?.tries?.length}/${match?.guesses?.length}`;
     ({lobby,book,table,intro})[view]();
     root.classList.toggle('at-table',view==='table');
     if(field && field.key===area.dataset.match) {
@@ -324,7 +350,6 @@ function mountArcade(token,onState) {
     names=[next.cat.name,next.dog.name];pair=next;
     if(offline) {
       if(first||lastRole!==pair.me||rename) {
-        if(first && raw.game && !raw.game.result)handoff=raw.game.kind==='sketch'||raw.game.turn===null;
         receive(localView(),true);
       }
       lastRole=pair.me;
@@ -338,12 +363,12 @@ function mountArcade(token,onState) {
     if(offline && e.key===storeKey && pair) {raw=restore();receive(localView(),true);}
   });
   if(!offline) {
-    setInterval(()=>{if(!area.hidden && s?.game && !s.game.result)sync();},1300);
+    setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},1300);
     document.addEventListener('visibilitychange',sync);
   }
   return {setPair,act,page(){
     root.classList.toggle('at-table',!area.hidden&&view==='table');
     if(!area.hidden){tab.classList.remove('has-turn');render();sync();}
-    else if(s && s.game && !s.game.result)tab.classList.toggle('has-turn',s.game.turn===me||s.game.turn===null&&!s.game.ready[me]);
+    else if(s)tab.classList.toggle('has-turn',hasTurn());
   }};
 }

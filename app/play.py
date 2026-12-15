@@ -1,4 +1,4 @@
-"""One durable table for the couple. Only trusted, bundled JS is executable."""
+"""Persistent games for the couple. Only trusted, bundled JS is executable."""
 import json
 from pathlib import Path
 import sqlite3

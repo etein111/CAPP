@@ -96,6 +96,56 @@ class ArcadeTest(unittest.TestCase):
         self.start('gomoku')
         self.assertEqual(self.g['turn'], 1)
 
+    def test_gomoku_and_market_keep_independent_progress(self):
+        self.start('market')
+        market = self.move('roll')
+        self.start(['gomoku', 15])
+        board = self.move(112)
+        self.assertEqual(self.state['saved']['market'], market)
+        self.call(0, self.command('start', 'market'), 400)
+        self.call(1, self.command('start', 'gomoku'), 400)
+
+        self.app.shutdown()
+        self.launch()
+        peer = self.call(1)
+        self.assertEqual(peer['game'], board)
+        self.assertEqual(peer['saved']['market'], market)
+        # The other phone can still play the exact dice it rolled before switching.
+        self.state = self.call(0, dict(rev=peer['rev'], op='move', id=market['id'], v=sum(market['dice'])))
+        self.assertEqual(self.state['saved']['gomoku'], board)
+        moved = self.g
+        self.state = self.call(1, dict(rev=self.state['rev'], op='move', id=board['id'], v=113))
+        self.assertEqual(self.g['record'], [112, 113])
+        self.assertEqual(self.state['saved']['market'], moved)
+        self.send('leave', board['id'])
+        self.assertEqual(self.g, moved)
+        self.assertFalse(self.state['cards'])
+        self.assertEqual(self.state['stars'], 15)
+
+    def test_saved_games_keep_secrets_and_settle_only_once(self):
+        self.start('code')
+        self.start('sketch')
+        self.start('rps')
+        self.move(2, 0)
+        self.start('gomoku')
+        saved = self.call(1)['saved']
+        self.assertNotIn('secret', saved['code'])
+        self.assertNotIn('word', saved['sketch'])
+        self.assertNotIn('moves', saved['rps'])
+        self.assertIsNone(saved['rps']['mine'])
+        self.assertEqual(saved['rps']['ready'], [True, False])
+        for cell in [0, 13, 1, 14, 2, 15, 3, 16, 4]:
+            self.move(cell)
+        self.finished(0)
+        won = self.g
+        self.start('four')
+        self.call(1, dict(rev=self.state['rev'], op='move', id=won['id'], v=17), 400)
+        self.assertEqual(self.call(1)['saved']['gomoku'], won)
+        self.assertEqual(len(self.state['cards']), 2)
+        self.start('gomoku')
+        self.assertEqual(self.g['first'], 1)
+        self.assertNotIn('gomoku', self.state['saved'])
+
     def test_four(self):
         self.start('four')
         for col in [0, 1, 0, 1, 0, 2, 0]:

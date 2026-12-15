@@ -338,22 +338,35 @@ const Arcade = (() => {
     for(const v of game.record.slice(0,n))engine.move(g,g.turn,v);
     return g;
   }
+  // Keep the last played game in the original slot, including for pre-multi-game saves.
+  // Other titles each retain their own live match or most recent replay.
+  function matches(s) {
+    return [s.game,...Object.values(s.saved||{})].filter(Boolean);
+  }
+  function foreground(s,g) {
+    if(s.game===g)return;
+    s.saved ||= {};
+    if(s.game && s.game.kind!==g.kind)s.saved[s.game.kind]=s.game;
+    delete s.saved[g.kind];
+    s.game=g;
+  }
   function start(s,p,choice) {
     const [kind,mode]=Array.isArray(choice)?choice:[choice];
     check(typeof kind==='string' && Object.prototype.hasOwnProperty.call(games,kind));
-    check(!s.game || s.game.result,'先回到进行中的对局吧。');
+    const previous=matches(s).find(game=>game.kind===kind);
+    check(!previous || previous.result,'这款游戏已有进行中的对局，请直接继续。');
     check(mode===undefined || modes[kind].includes(mode));
-    const first=s.game?.kind===kind?1-s.game.first:p;
+    const first=previous?1-previous.first:p;
     const g={id:++s.serial,kind,mode:mode??modes[kind][0],first,turn:first,notes:[],score:[0,0],result:null};
     if(replayable.includes(kind))g.record=[];
-    games[kind].init(g);s.game=g;
+    games[kind].init(g);foreground(s,g);
   }
   function change(s,p,cmd) {
     check(index(p,2) && cmd && typeof cmd==='object');
-    const {op,v,rev}=cmd,g=s.game;
+    const {op,v,rev}=cmd,g=matches(s).find(game=>game.id===cmd.id);
     // Simultaneous submissions may cross in flight. Only merge the other
     // player's still-empty slot in the very same sealed round and match.
-    const merge=op==='move' && g && !g.result && g.moves?.[p]===null && g.moves[1-p]!==null &&
+    const merge=op==='move' && g && g===s.game && !g.result && g.moves?.[p]===null && g.moves[1-p]!==null &&
       cmd.id===g.id && cmd.round===g.round && rev===s.rev-1;
     check(rev===s.rev || merge,'局面刚更新，请确认后再试。');
     switch (op) {
@@ -364,8 +377,19 @@ const Arcade = (() => {
         games[g.kind].move(g,p,v);
         if(g.record)g.record.push(v);
         if (g.result) settle(s,g);
+        foreground(s,g);
         break;
-      case 'leave': check(g && !g.result && v===g.id);s.game=null;break;
+      case 'leave': {
+        check(g && !g.result && v===g.id);
+        if(g!==s.game)delete s.saved[g.kind];
+        else {
+          s.game=null;
+          const remaining=matches(s).reverse();
+          const resume=remaining.find(game=>!game.result)||remaining[0];
+          if(resume)foreground(s,resume);
+        }
+        break;
+      }
       case 'card': cardAction(s,p,v);break;
       case 'custom': {
         check(Array.isArray(v) && v.length===2 && Object.keys(pools).includes(v[0]));
@@ -382,10 +406,12 @@ const Arcade = (() => {
     s.rev++;return s;
   }
   function view(state,p) {
-    const s=clone(state),g=s.game;
-    if (g && (!g.result || g.kind==='market')) games[g.kind].hide?.(g,p);
+    const s=clone(state);
+    for(const g of matches(s)) {
+      if(!g.result || g.kind==='market')games[g.kind].hide?.(g,p);
+    }
     for (const c of s.cards) if (c.status==='sealed') delete c.text;
     return s;
   }
-  return {fresh,change,view,bonuses,modes,replay,neighbors,pools,hands};
+  return {fresh,change,view,matches,bonuses,modes,replay,neighbors,pools,hands};
 })();
