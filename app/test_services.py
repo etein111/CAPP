@@ -1,0 +1,101 @@
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date,timedelta
+import http.client
+import json
+import sqlite3
+import unittest
+from unittest.mock import patch
+
+import deployment
+import maintenance
+import notifications
+import test_chat
+
+
+class Services(unittest.TestCase):
+    setUp=test_chat.ChatTest.setUp
+    tearDown=test_chat.ChatTest.tearDown
+    start_server=test_chat.ChatTest.start_server
+    call=test_chat.ChatTest.call
+    draft=staticmethod(test_chat.ChatTest.draft)
+
+    def test_snapshot_includes_photos_and_identity_never_overwrites(self):
+        image=b'\xff\xd8\xff'+b'photo-bytes'*10+b'\xff\xd9'
+        self.call('cat',data=self.draft(1,'照片',base64.b64encode(image).decode()))
+        upgrade=maintenance.snapshot(self.path,upgrade=True)
+        target=self.path.with_name('restored.sqlite3')
+        self.call('dog',data=self.draft(2))
+        self.assertEqual(maintenance.snapshot(self.path,upgrade=True),upgrade)
+        maintenance.copy_checked(upgrade,target)
+        self.assertFalse(target.stat().st_mode&0o077)
+        with self.assertRaises(FileExistsError):
+            maintenance.copy_checked(upgrade,self.path)
+        with sqlite3.connect(target) as db:
+            self.assertEqual(db.execute('SELECT image FROM messages').fetchall(),[(image,)])
+            self.assertEqual(dict(db.execute('SELECT role,token FROM pets')),self.app.tokens)
+        for i in range(16):
+            maintenance.snapshot(self.path,day=date(2026,1,1)+timedelta(days=i))
+        self.assertEqual(len(list(upgrade.parent.glob('daily-*'))),14)
+        self.assertTrue(upgrade.exists())
+
+    def test_authenticated_changes_after_commit_and_restart(self):
+        self.call('stranger','/api/changes',expect=401)
+        first=self.call('dog','/api/changes')
+        self.assertEqual(first['version'],deployment.VERSION)
+        def listen():
+            client=http.client.HTTPConnection(*self.app.server_address,timeout=3)
+            try:
+                client.request('GET','/api/changes',headers={
+                    'Authorization':'Bearer '+self.app.tokens['dog'],'X-Cursor':first['cursor']})
+                return json.loads(client.getresponse().read())['cursor']
+            finally:
+                client.close()
+        with ThreadPoolExecutor(1) as pool:
+            peer=pool.submit(listen)
+            self.call('cat',data=self.draft(1))
+            self.assertNotEqual(first['cursor'],peer.result())
+            self.assertEqual(self.call('dog','/api/status')['incoming'],1)
+        self.tearDown();self.start_server()
+        self.assertNotEqual(self.call('cat','/api/changes')['cursor'],peer.result())
+
+    def subscribe(self):
+        point=self.call('cat','/api/push')['publicKey']
+        self.assertEqual(self.call('dog','/api/push')['publicKey'],point)
+        sub=dict(endpoint='https://web.push.apple.com/fake',keys={'auth':'A'*22,'p256dh':point})
+        self.call('dog','/api/push',dict(op='subscribe',subscription=sub))
+        return sub
+
+    def test_push_filter_and_opt_out(self):
+        self.call('stranger','/api/push',expect=401)
+        sub=self.subscribe()
+        for endpoint in ['https://web.push.apple.com.example.org/x','http://web.push.apple.com/fake',
+                         'https://127.0.0.1/x','https://web.push.apple.com@localhost/x']:
+            self.call('dog','/api/push',dict(op='subscribe',subscription=dict(sub,endpoint=endpoint)),400)
+        self.call('dog','/api/push',dict(op='unsubscribe',subscription=sub))
+        with sqlite3.connect(self.path) as db:
+            self.assertFalse(db.execute('SELECT endpoint FROM subscriptions').fetchall())
+
+    def test_push_encryption_retry_deduplication_and_gone(self):
+        self.subscribe()
+        from requests import Response
+        response=Response()
+        response.status_code=410
+        response._content=b'gone'
+        jobs=[]
+        deliver=notifications.deliver
+        with patch.object(notifications,'deliver',side_effect=lambda *a:jobs.append(a)):
+            for _ in range(2):
+                self.call('cat',data=self.draft(1,'只有小窝里看得见'))
+            self.call('dog',data=self.draft(2))
+            for _ in range(3):
+                self.assertTrue(self.app.push_slots.acquire(timeout=1))
+        self.assertEqual(len(jobs),1)
+        with patch('requests.Session.post',return_value=response) as send:
+            deliver(*jobs[0])
+            send.assert_called_once()
+            self.assertNotIn('只有小窝里看得见',str(send.call_args))
+            self.assertIn('aes128gcm',str(send.call_args))
+        with sqlite3.connect(self.path) as db:
+            self.assertIsNone(db.execute('SELECT endpoint FROM subscriptions').fetchone())
+        self.assertEqual(len(self.call('dog')['items']),2)

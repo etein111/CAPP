@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Icons share a cocoa pencil outline, 96-unit canvas and rounded joints. -->
+  <symbol id="heart" viewBox="0 0 96 96">
+    <path fill="#ffada7" d="M48 82C31 70 5 54 8 32Q13 4 39 17L48 26Q63 4 81 21C104 47 65 70 48 82Z"/>
+    <path stroke="#fff9eb" stroke-width="6" d="M20 37Q19 27 29 26"/>
+  </symbol>
+  <symbol id="letter" viewBox="0 0 96 96">
+    <rect x="8" y="20" width="80" height="58" rx="9" fill="#ffe5ad"/>
+    <path fill="#fff5db" d="M11 25Q48 63 51 57L86 25M11 74L35 51M85 74L62 51"/>
+    <use href="#heart" x="31" y="31" width="34" height="34"/>
+  </symbol>
+  <symbol id="coffee" viewBox="0 0 96 96">
+    <ellipse fill="#efd4ae" cx="46" cy="77" rx="39" ry="9"/>
+    <path fill="#fff6da" d="M63 43Q88 32 87 51T60 68M17 36Q15 77 44 77T71 36Z"/>
+    <ellipse fill="#b57351" cx="44" cy="36" rx="27" ry="8"/>
+    <use href="#heart" x="31" y="47" width="26" height="26"/>
+    <path d="M35 20Q26 16 34 7M51 23Q41 18 51 10" fill="none" stroke="#d7ae89"/>
+  </symbol>
+  <symbol id="star" viewBox="0 0 96 96">
+    <path fill="#ffdc77" d="M39 16Q47 0 55 16L64 30L82 33Q97 36 84 49L72 60L74 77Q75 91 60 83L48 76L32 84Q19 91 21 75L24 59L10 46Q1 35 16 33L33 30Z"/>
+    <path stroke="#844f37" d="M39 47v4M57 47v4M44 56q4 6 8 0"/>
+  </symbol>
+  <symbol id="diary" viewBox="0 0 96 96">
+    <rect x="14" y="11" width="67" height="76" rx="9" fill="#ffdfbf"/>
+    <rect x="14" y="8" width="67" height="72" rx="9" fill="#abcfbc"/>
+    <path d="M29 9V78M55 9v26l8-7 7 7V9" fill="#fbac9f"/>
+    <use href="#heart" x="35" y="34" width="35" height="35"/>
+  </symbol>
+  <symbol id="lamp" viewBox="0 0 96 96">
+    <ellipse fill="#e5a77b" cx="48" cy="81" rx="28" ry="10"/>
+    <rect fill="#d49a68" x="43" y="43" width="10" height="37" rx="4"/>
+    <use href="#star" x="9" y="0" width="78" height="78"/>
+  </symbol>
+  <symbol id="flower" viewBox="0 0 96 96">
+    <path fill="#ffda78" d="M31 25Q48-11 65 25Q106 27 75 57Q86 99 48 75Q9 97 21 57Q-9 27 31 25"/>
+    <circle fill="#c68153" cx="48" cy="47" r="16"/>
+  </symbol>
+  <symbol id="basket" viewBox="0 0 96 96">
+    <path d="M19 63Q-3 30 23 39T43 61Q93 7 87 46L76 63" fill="#9bc07d"/>
+    <use href="#flower" width="54" height="54" x="20"/>
+    <use href="#flower" width="44" height="44" x="3" y="19"/>
+    <use href="#flower" width="44" height="44" x="47" y="21"/>
+    <path fill="#eab986" d="M14 53Q48 61 82 53L75 81Q46 92 21 81Z"/>
+    <path d="M19 64Q48 72 77 64M21 74Q48 82 75 74" stroke="#bb7f58" fill="none"/>
+  </symbol>
+  <symbol id="cloud" viewBox="0 0 96 96">
+    <path fill="#fff5de" d="M17 69Q-6 60 13 48Q10 34 30 32Q44 16 63 30Q84 25 84 43Q102 53 83 63Q85 78 64 74Q50 86 35 76Q18 81 17 69Z"/>
+    <path d="M32 48v3m26-4v3m-17 5q4 6 9 0" fill="none"/>
+  </symbol>
+  <symbol id="bed" viewBox="0 0 96 96">
+    <path fill="#ffe1ab" d="M9 74Q7 51 15 34L18 9 37 22Q46 19 59 21L78 10 81 34Q95 59 86 77Q47 90 9 74Z"/>
+    <ellipse fill="#996345" cx="48" cy="59" rx="27" ry="21"/>
+    <ellipse fill="#f8b7ac" cx="48" cy="73" rx="24" ry="7"/>
+  </symbol>
+  <symbol id="frame" viewBox="0 0 96 96">
+    <rect fill="#fff7db" x="13" y="12" width="70" height="72" rx="5"/>
+    <path fill="#aed8de" d="M21 20H75V65H21Z"/>
+    <path fill="#ffe4ba" d="M22 64V37L33 44Q42 41 48 44L54 37V64Z"/>
+    <path fill="#fffdf6" d="M46 64Q42 56 50 50L51 37 61 43 72 38 74 64Z"/>
+    <path d="M32 54h1m9 0h1m12 0h1m9 0h1"/>
+    <use href="#heart" x="39" y="65" width="18" height="18"/>
+  </symbol>
+  <symbol id="easel" viewBox="0 0 96 96">
+    <path fill="#d8a679" d="M15 89L42 5H54L81 89H71L48 25 26 89Z"/>
+    <rect fill="#fdf2db" x="12" y="18" width="72" height="52" rx="4"/>
+    <path fill="#aaca88" d="M18 62L32 42 47 51 60 39 78 63Z"/>
+    <circle fill="#f3b380" cx="39" cy="33" r="8"/>
+  </symbol>
+  <symbol id="gram" viewBox="0 0 96 96">
+    <rect fill="#a6c89b" x="11" y="11" width="74" height="61" rx="13"/>
+    <path fill="#d4e1b8" d="M5 57L11 41H85L91 57V77Q91 85 82 85H13Q5 85 5 76Z"/>
+    <ellipse fill="#5a4545" cx="44" cy="50" rx="29" ry="11"/>
+    <ellipse fill="#ffb892" cx="44" cy="50" rx="10" ry="4"/>
+    <path d="M78 46L65 55H58M10 66H87M42 75h12" fill="none"/>
+    <circle cx="73" cy="75" r="4" fill="#e6ac71"/>
+  </symbol>
+  <symbol id="cart" viewBox="0 0 96 96">
+    <g fill="#d49167"><circle cx="28" cy="80" r="9"/><circle cx="68" cy="80" r="9"/></g>
+    <path fill="#faa795" d="M14 57H82V78H14Z"/>
+    <path d="M20 55V26H76V55M29 52V41H65V52" fill="#ffdf8f"/>
+    <path d="M8 22L22 7H74L88 22Q88 38 72 28Q61 40 48 28Q35 40 24 28Q8 39 8 22" fill="#fff5d7"/>
+    <path d="M14 54H82" stroke-width="6" stroke="#c88a66"/>
+  </symbol>
+  <symbol id="tank" viewBox="0 0 96 96">
+    <rect fill="#bbe0dd" x="8" y="21" width="80" height="57" rx="9"/>
+    <path d="M14 72Q37 58 52 69L84 61V78H14Z" fill="#ffe39f"/>
+    <path fill="#ff9576" d="M34 48Q44 30 60 43L72 38V57L59 51Q45 63 34 48Z"/>
+    <circle cx="45" cy="46" r="1"/><circle cx="25" cy="38" r="5" fill="#fff"/>
+    <path d="M9 20H87M9 79H87" stroke-width="10"/>
+  </symbol>
+  <symbol id="case" viewBox="0 0 96 96">
+    <path d="M37 28V8H59V28M30 76V88M67 76V88" fill="none" stroke-width="7"/>
+    <rect fill="#e9af7b" x="14" y="23" width="68" height="58" rx="10"/>
+    <path d="M26 24V80M70 24V80" stroke="#b67a57" stroke-width="6"/>
+    <use href="#star" x="24" y="28" width="35" height="35"/>
+    <use href="#heart" x="42" y="48" width="30" height="30"/>
+  </symbol>
+</svg>

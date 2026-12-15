@@ -1,0 +1,123 @@
+"""Private, opt-in Web Push. No message text or identities in the payload."""
+import base64
+import json
+import re
+import sqlite3
+import threading
+from urllib.parse import urlsplit
+
+try:
+    from pywebpush import Vapid, webpush, WebPushException
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    import requests
+except ImportError:
+    webpush = None
+
+
+def init(db):
+    db.execute('CREATE TABLE IF NOT EXISTS push_keys(id INTEGER PRIMARY KEY, pem BLOB)')
+    db.execute('CREATE TABLE IF NOT EXISTS subscriptions(endpoint TEXT PRIMARY KEY, role TEXT, record TEXT)')
+
+
+def keypair(db):
+    row = db.execute('SELECT pem FROM push_keys WHERE id=1').fetchone()
+    if not row:
+        key = Vapid()
+        key.generate_keys()
+        db.execute('INSERT OR IGNORE INTO push_keys VALUES(1,?)',(key.private_pem(),))
+        row = db.execute('SELECT pem FROM push_keys WHERE id=1').fetchone()
+    return Vapid.from_pem(row[0])
+
+
+def decode(text, size):
+    if not isinstance(text,str) or not re.fullmatch('[a-zA-Z0-9_-]+',text):
+        raise ValueError
+    data=base64.urlsafe_b64decode(text+'='*(-len(text)%4))
+    if len(data)!=size:
+        raise ValueError
+    return data
+
+
+def subscription(data):
+    endpoint=data['endpoint']
+    if not isinstance(endpoint,str) or len(endpoint)>2048 or not endpoint.isascii() or not endpoint.isprintable():
+        raise ValueError
+    parts=urlsplit(endpoint)
+    if (parts.scheme!='https' or not parts.path.startswith('/') or
+        parts.netloc not in {'web.push.apple.com','fcm.googleapis.com','updates.push.services.mozilla.com'}):
+        raise ValueError
+    auth,point=data['keys']['auth'],data['keys']['p256dh']
+    decode(auth,16)
+    ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(),decode(point,65))
+    return dict(endpoint=endpoint,keys=dict(auth=auth,p256dh=point))
+
+
+def request(handler, write):
+    role=handler.identity()
+    if not role:
+        return handler.reply(401)
+    if not webpush:
+        return handler.reply(503)
+    try:
+        with sqlite3.connect(handler.server.db) as db:
+            if not write:
+                point=keypair(db).public_key.public_bytes(serialization.Encoding.X962,
+                                                          serialization.PublicFormat.UncompressedPoint)
+                result={'publicKey':base64.urlsafe_b64encode(point).rstrip(b'=').decode()}
+            else:
+                size=int(handler.headers.get('Content-Length','0'))
+                if not 1<=size<=4096:
+                    return handler.reply(413)
+                data=json.loads(handler.rfile.read(size))
+                sub=subscription(data['subscription'])
+                if data['op']=='subscribe':
+                    db.execute('INSERT OR REPLACE INTO subscriptions VALUES(?,?,?)',
+                               (sub['endpoint'],role,json.dumps(sub)))
+                    db.execute('''DELETE FROM subscriptions WHERE role=? AND rowid NOT IN
+                        (SELECT rowid FROM subscriptions WHERE role=? ORDER BY rowid DESC LIMIT 5)''',(role,role))
+                elif data['op']=='unsubscribe':
+                    db.execute('DELETE FROM subscriptions WHERE role=? AND endpoint=?',(role,sub['endpoint']))
+                else:
+                    raise ValueError
+                result={'ok':True}
+    except (ValueError, TypeError, KeyError, RecursionError):
+        return handler.reply(400)
+    handler.reply(200,json.dumps(result).encode())
+
+
+def deliver(path, rows):
+    if not webpush or not rows:
+        return
+    with sqlite3.connect(path) as db:
+        key=keypair(db)
+    with requests.Session() as session:
+        session.max_redirects=0
+        for endpoint,record in rows:
+            try:
+                webpush(subscription(json.loads(record)),data='chat',vapid_private_key=key,
+                        vapid_claims={'sub':'mailto:etein111@users.noreply.github.com'},
+                        timeout=8,ttl=3600,requests_session=session)
+            except WebPushException as error:
+                if getattr(error.response,'status_code',None) in (404,410):
+                    with sqlite3.connect(path) as db:
+                        db.execute('DELETE FROM subscriptions WHERE endpoint=? AND record=?',(endpoint,record))
+            except (ValueError,requests.RequestException,OSError):
+                continue
+
+
+def notify(server, sender):
+    if not webpush:
+        return
+    try:
+        with sqlite3.connect(server.db,timeout=.2) as db:
+            rows=db.execute('SELECT endpoint,record FROM subscriptions WHERE role<>?',(sender,)).fetchall()
+    except sqlite3.Error:
+        return
+    if rows and server.push_slots.acquire(blocking=False):
+        def task():
+            try:
+                deliver(server.db,rows)
+            finally:
+                server.push_slots.release()
+        threading.Thread(target=task,daemon=True).start()

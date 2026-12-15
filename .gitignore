@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 .venv/
+.dev-data/
 .env
 .env.*
 !.env.example

@@ -27,6 +27,17 @@
 #pw-game .a-filter button {flex:1;font-size:13px;color:var(--p-muted);padding:0;min-height:38px}
 #pw-game .a-filter button[aria-pressed=true] {background:var(--p-ink);color:var(--p-bg);border-radius:22px}
 #pw-game .a-icon {display:block;flex:none;width:78px;aspect-ratio:1;background:url(arcade-art.svg) no-repeat;background-size:400% 400%}
+#pw-game .a-icon.tea {background-image:url(arcade-teatime.webp);background-size:400% 300%;border-radius:26%}
+#pw-game .a-challenge {background:var(--p-peach);padding:10px 12px;border-radius:15px;font-size:14px}
+#pw-game .a-challenge .a-tip {margin-top:3px;color:var(--p-ink)}
+#pw-game .tea-menu {display:grid;gap:9px;padding:12px;background:var(--p-bg);border-radius:18px}
+#pw-game .tea-menu .a-row {flex-wrap:wrap}
+#pw-game .tea-menu .a-choice {background:var(--p-paper);font-size:13px;flex:1 1 24%;min-height:44px}
+#pw-game .tea-menu .a-choice[aria-pressed=true]{background:var(--p-green)}
+#pw-game .a-reversi .tea-value{position:absolute;right:1px;bottom:0;font-size:10px;color:#ffefc5;z-index:2;text-shadow:0 1px 2px #51362a}
+#pw-game .a-reversi .ward{box-shadow:inset 0 0 0 3px #fed376}
+#pw-game .a-yard b{font-size:12px;color:var(--p-accent)}
+#pw-game .a-puzzle .a-cell.correct span{background:#d8e9ce}
 #pw-game .a-library {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #pw-game .a-tile {display:flex;align-items:stretch;flex-direction:column;background:var(--p-paper);border-radius:21px;text-align:left;box-shadow:0 3px 0 var(--shade);border:1px solid var(--p-line);padding:5px;overflow:hidden}
 #pw-game .a-illustration {border-radius:16px;position:relative;display:flex;align-items:center;justify-content:center;min-height:92px;isolation:isolate;background-color:#f7e5c9;background-image:radial-gradient(#fff9 1px,transparent 1.6px);background-size:12px 12px;overflow:hidden}
@@ -151,9 +162,16 @@
 @media(prefers-reduced-motion:no-preference){
   #pw-game .a-memory .up.last,#pw-game .turned .a-stone {animation:flip-tile .45s ease-out}
   #pw-game .a-four .last .a-stone {animation:drop-four .52s ease-in}
+  #pw-game .a-four .tea-tumble .a-stone {--drop:-118%!important;animation:drop-four .35s ease-in}
+  #pw-game .tea-bloom img {animation:play-pop .47s ease-out}
+  #pw-game .tea-slide {animation:tea-slide .23s ease-out}
+  #pw-game .tea-reveal {animation:play-pop .35s ease-out}
   #pw-game .a-gomoku .last .a-stone,#pw-game .a-finish,#pw-game .a-puzzle .last,#pw-game .a-promise p {animation:play-pop .32s ease-out}
   #pw-game .win .a-stone {animation:play-pop .55s 3 alternate}
 }
+@keyframes tea-slide {from{transform:var(--from)}}
+#pw-game .tea-reveal {background:var(--p-green);color:var(--p-ink);border-radius:10px;padding:8px}
+#pw-game .tea-menu .a-row:has(>:nth-child(10)) .a-choice {flex-basis:15%}
 @keyframes flip-tile {from{transform:perspective(300px) rotateY(95deg)}to{transform:perspective(300px) rotateY(0)}}
 @keyframes drop-four {0%{transform:translateY(var(--drop))}72%{transform:translateY(0)}86%{transform:translateY(-25%)}100%{transform:translateY(0)}}
 @keyframes play-pop {0%{opacity:0;transform:scale(.72)}70%{transform:scale(1.06)}100%{opacity:1;transform:none}}

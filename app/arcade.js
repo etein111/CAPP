@@ -6,8 +6,10 @@ function mountArcade(token,onState) {
   const storeKey='capp.arcade.v1';
   const offline=!token;
   let selectedKind,selectedMode,s,raw,pair,me,names,view='lobby',category='全部',handoff=false,confirmLeave=false;
-  let pending=false,reading=false,focusTable=false,cardSection='约定',lastRole;
+  let pending=false,reading=false,refreshQueued=false,focusTable=false,cardSection='约定',lastRole;
   const drafts={};
+  let plus=false;
+  const drawGame=ctx=>ctx.g.plus?Advanced.draw(ctx):draw[ctx.g.kind](ctx);
   const selectedGame=state=>state && Arcade.matches(state).find(g=>g.kind===selectedKind);
   const hasTurn=()=>Arcade.matches(s).some(g=>!g.result && (g.turn===me || g.turn===null && !g.ready[me]));
   function restore() {
@@ -71,16 +73,18 @@ function mountArcade(token,onState) {
     if(!area.hidden)render();
   }
   async function sync() {
-    if(offline || reading || pending || !pair || document.hidden)return;
+    if(offline || !pair || document.hidden)return;
+    if(reading||pending){refreshQueued=true;return;}
+    refreshQueued=false;
     reading=true;
     try {
       const result=await request();
       if(!pending)receive(result);
       if(notice.textContent.startsWith('连接暂时')||notice.textContent.startsWith('双人游乐场'))showNotice('');
-    }catch(e){showNotice(e.message);}finally{reading=false;}
+    }catch(e){showNotice(e.message);}finally{reading=false;if(refreshQueued&&!pending)sync();}
   }
   async function act(op,v,role=me) {
-    if(pending||!s)return;
+    if(pending||!s)return false;
     const g=selectedGame(s), cmd={rev:s.rev,id:g?.id,round:g?.round,op,v};
     pending=true;showNotice('');area.setAttribute('aria-busy','true');
     try {
@@ -99,8 +103,9 @@ function mountArcade(token,onState) {
       }
       receive(result);
       if(op==='card' && view==='book' && ['open','swap'].includes(v[1]))sound.effect('draw');
-    }catch(e){showNotice(e.message);}
-    finally{pending=false;area.removeAttribute('aria-busy');if(!notice.hidden)sync();}
+      return true;
+    }catch(e){showNotice(e.message);return false;}
+    finally{pending=false;area.removeAttribute('aria-busy');if(refreshQueued||!notice.hidden)sync();}
   }
   const types={prize:'赢家奖励',dare:'趣味惩罚',together:'双人约定'};
   const resolved=c=>['skip','done'].includes(c.status);
@@ -113,6 +118,7 @@ function mountArcade(token,onState) {
     const g=selectedGame(s);
     if(!g || g.result) {
       selectedMode=Arcade.modes[kind][0];
+      plus=!!Advanced.info[kind];
       go('intro');
     } else resume(g);
   }
@@ -126,6 +132,7 @@ function mountArcade(token,onState) {
     go('table');
   }
   function art(kind) {
+    if(Advanced.info[kind])return Advanced.art(kind);
     const n=el('i','a-icon');n.setAttribute('aria-hidden','true');
     const i=Object.keys(catalog).indexOf(kind);
     n.style.backgroundPosition=`${i%4*100/3}% ${Math.floor(i/4)*100/3}%`;return n;
@@ -160,7 +167,7 @@ function mountArcade(token,onState) {
       if(kind==='market')graphic.append(pet(0),pet(1));
       const text=el('div','a-tile-caption');
       const active=ongoing.has(kind);
-      text.append(el('strong','',title),el('span','',tag),el('small',active?'a-continue':'',active?'继续玩 ›':`${cat} · ${time} 分钟`));
+      text.append(el('strong','',title),el('span','',Advanced.info[kind]?.[0]||tag),el('small',active?'a-continue':'',active?'继续玩 ›':`${cat} · ${time} 分钟`));
       b.append(graphic,text);grid.append(b);
     }
     area.append(grid);
@@ -182,7 +189,10 @@ function mountArcade(token,onState) {
     if(!kind){view='lobby';lobby();return;}
     const [name,cat,tag,time,rule]=catalog[kind];
     const pane=el('div','a-pad a-intro');
-    pane.append(art(kind),el('h2','',name),line(`${cat} · ${time} 分钟 · ✦ ${Arcade.bonuses[kind]} 星星`),el('p','',rule));
+    pane.append(art(kind),el('h2','',name),line(`${cat} · ${time} 分钟 · ✦ ${Arcade.bonuses[kind]} 星星`));
+    if(Advanced.info[kind])pane.append(controls(['经典','进阶'],plus?'进阶':'经典',value=>{plus=value==='进阶';render();}));
+    pane.append(el('p','',plus?Advanced.info[kind][1]:rule));
+    if(plus)pane.append(challenge(kind));
     const match=selectedGame(s);
     if(match && !match.result) {
       pane.append(line('这局已经开始啦。'),button('继续玩',()=>resume(match),'a-primary'));
@@ -191,11 +201,17 @@ function mountArcade(token,onState) {
     const unit={market:'天',sketch:'幅',gomoku:'路',reversi:'路',memory:'列',boxes:'列',puzzle:'阶',code:'位',cafe:'天',snacks:'盘',four:'列'}[kind]||'轮';
     const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
     pane.append(controls(modes.map(n=>`${n} ${unit}`),`${selectedMode} ${unit}`,label=>{selectedMode=parseInt(label);render();}));
-    const hint=modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
-    pane.append(button(offline?'同屏开一局':'开局，等对方加入',()=>act('start',[kind,selectedMode],offline?Number(pair.me==='dog'):me),'a-primary'));
+    const hint=plus?Advanced.info[kind][0]:modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
+    pane.append(button(offline?'同屏开一局':'开局，等对方加入',()=>act('start',[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-primary'));
     if(match)pane.append(button('查看上一局',()=>resume(match),'a-plain'));
     pane.append(line(cat==='合作'?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
     area.append(back('玩法'),pane);
+  }
+  function challenge(kind){
+    const [title,detail]=ArcadePlus.goals[kind],badge=s.life?.honors?.[kind];
+    const wrap=el('div','a-challenge');
+    wrap.append(el('strong','',`${badge?'★':'☆'} ${title} · ${badge?'已达成 '+badge.times+' 次':'首次 +3 星'}`),line(detail));
+    return wrap;
   }
   function turnText(g) {
     if(g.result)return outcome(g.result.winner);
@@ -236,7 +252,8 @@ function mountArcade(token,onState) {
         row(button('继续玩',()=>{confirmLeave=false;render();},'a-plain'),button('确认结束',()=>act('leave',g.id),'a-primary')));
       area.append(alert);return;
     }
-    const rule=el('details','a-rules');rule.append(el('summary','','玩法说明'),el('p','',[rules,modeHint(g.kind,g.mode)].join(' ')));
+    const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.mode)].join(' ')));
+    if(g.plus)rule.append(challenge(g.kind));
     area.append(meeting(g));
     if(offline && handoff && !g.result) {
       const shield=el('div','a-pad a-intro');shield.append(pet(me),el('h3','',`请把手机交给${names[me]}`),line('别偷看哦，上一位的选择已藏好。'),
@@ -245,7 +262,8 @@ function mountArcade(token,onState) {
     if(g.result) {
       const result=el('div','a-finish');
       result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
-        row(button('再来一局',()=>act('start',[g.kind,g.mode]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
+        row(button('再来一局',()=>act('start',[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
+      if(g.result.honor)result.prepend(el('strong','',`★ ${g.result.honor}${g.result.firstBonus?' · 首次达成，含 3 颗奖励星':''}`));
       area.append(result);
     } else {
       const turn=row(el('strong','',turnText(g)),rule);turn.classList.add('a-turn');area.append(turn);
@@ -255,7 +273,7 @@ function mountArcade(token,onState) {
     const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
     const context={g,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
-    draw[g.kind](context);
+    drawGame(context);
     if(g.result && g.record)review(context);
     area.append(pad);
   }
@@ -270,7 +288,7 @@ function mountArcade(token,onState) {
     function seek(n){
       const frame=Arcade.replay(g,n);meter.value=n;prev.disabled=n===0;next.disabled=n===total;
       label.textContent=`第 ${n} / ${total} 手`;
-      stage.replaceChildren();draw[g.kind]({g:frame,pad:stage,names,playable:false});
+      stage.replaceChildren();drawGame({g:frame,pad:stage,names,playable:false});
       if(['boxes','reversi'].includes(g.kind))stage.append(line(`三花 ${frame.score[0]}　·　萨摩耶 ${frame.score[1]}`));
     }
     meter.oninput=()=>seek(Number(meter.value));
@@ -370,7 +388,7 @@ function mountArcade(token,onState) {
     if(offline && e.key===storeKey && pair) {raw=restore();receive(localView(),true);}
   });
   if(!offline) {
-    setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},1300);
+    setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},15000);
     document.addEventListener('visibilitychange',sync);
   }
   return {setPair,act,page(){

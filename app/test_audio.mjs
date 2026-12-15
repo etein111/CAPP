@@ -25,7 +25,7 @@ function setup() {
   const document={...element,getElementById:()=>({...element,querySelectorAll:()=>rows})};
   const context=vm.createContext({document,window:{...element,AudioContext},location:{protocol:'http:'},
     fetch:async url=>({ok:true,arrayBuffer:()=>url}),matchMedia:()=>({matches:false})});
-  for(const name of ['market','rules','tables','market-view','arcade-audio']) {
+  for(const name of ['market','extensions','living','rules','tables','market-view','arcade-audio']) {
     vm.runInContext(readFileSync(new URL(`./${name}.js`,import.meta.url),'utf8'),context,{filename:name+'.js'});
   }
   const [sound,rules]=vm.runInContext('[mountArcadeAudio(document),Arcade]',context);

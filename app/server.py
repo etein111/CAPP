@@ -4,6 +4,9 @@ import chat
 import memory
 import play
 import phone
+import deployment
+import maintenance
+import notifications
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json, mimetypes, os, secrets, sqlite3
 from pathlib import Path
@@ -18,6 +21,8 @@ POSES = {
 FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 for f in ('memory.css','memory.js','memory-graph.js','memory-index.js',
+          'extensions.js','advanced.js','arcade-teatime.webp',
+          'living.js','life.js','life.css','keepsakes.svg',
           'phone.js','phone.css','manifest.webmanifest','sw.js','offline.html',
           'icon-180.png','icon-192.png','icon-512.png'):
     FILES['/'+f]=APP/f
@@ -33,6 +38,9 @@ FILES['/home.png']=APP/'home.png'
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None):
+        if code==200 and self.command in ('PUT','POST') and self.path in (
+                '/api/messages','/api/play','/api/status','/api/memory'):
+            changed(self.server)
         self.send_response(code);self.send_header('Content-Type',mime)
         if code!=304:self.send_header('Content-Length',str(len(body)))
         if cookie:self.send_header('Set-Cookie',cookie)
@@ -44,6 +52,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers();self.wfile.write(body)
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=='/api/version':
+            return self.reply(200,json.dumps(dict(version=deployment.VERSION,dev=deployment.DEV)).encode())
+        if path=='/api/push':return notifications.request(self,False)
+        if path=='/api/changes':
+            if not self.identity():return self.reply(401)
+            cursor=self.headers.get('X-Cursor')
+            with self.server.signal:
+                self.server.signal.wait_for(lambda:self.server.cursor!=cursor,timeout=22)
+                current=self.server.cursor
+            try:
+                return self.reply(200,json.dumps(dict(cursor=current,version=deployment.VERSION)).encode())
+            except (BrokenPipeError,ConnectionResetError):
+                return  # Backgrounding Safari cancels a pending wait.
         if path=='/api/pair':
             if self.headers.get('Authorization')!='Bearer install':return self.reply(401)
             return self.reply(200,json.dumps({'me':phone.identify(self.headers,self.server.tokens)}).encode())
@@ -63,6 +84,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)
     def do_POST(self):
+        if self.path=='/api/push':return notifications.request(self,True)
         if self.path=='/api/pair':return phone.pair(self)
         if self.path=='/api/memory':return memory.request(self,True)
         if self.path=='/api/play':return play.request(self,True)
@@ -88,6 +110,7 @@ class Handler(BaseHTTPRequestHandler):
             with sqlite3.connect(self.server.db) as db:
                 if write:
                     result=chat.send(db,me,raw)
+                    created=db.total_changes>0
                 elif url.path=='/api/messages':
                     result=chat.history(db,url.query)
                 else:
@@ -98,6 +121,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200,row[0],'image/jpeg')
         except (ValueError, TypeError, RecursionError):
             return self.reply(400)
+        if write and created:
+            notifications.notify(self.server,me)
         self.reply(200,json.dumps(result).encode())
 
     def status(self,write):
@@ -120,23 +145,36 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,**pair}).encode())
     def log_message(self,*args):pass
 
-def create(host,port,dbfile):
+def changed(server):
+    with server.signal:
+        server.cursor=secrets.token_hex(8)
+        server.signal.notify_all()
+
+def create(host,port,dbfile,*,managed=False):
+    if managed:
+        maintenance.snapshot(dbfile,upgrade=True)
     server=ThreadingHTTPServer((host,port),Handler);server.db=dbfile
+    server.push_slots=threading.BoundedSemaphore(3)
+    server.signal=threading.Condition()
+    server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()
     with sqlite3.connect(dbfile) as db:
         chat.init(db)
         memory.init(db)
         play.init(db)
+        notifications.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS pets (role TEXT PRIMARY KEY, name TEXT, pose TEXT, token TEXT)')
         for p,n in [('cat','三花'),('dog','萨摩耶')]:
             db.execute('INSERT OR IGNORE INTO pets VALUES (?,?,?,?)',(p,n,POSES[p][0],secrets.token_urlsafe(32)))
         server.tokens=dict(db.execute('SELECT role,token FROM pets'))
+    if managed:
+        server.jobs=maintenance.start(server,lambda app:memory.hourly(app,changed))
     return server
 
 if __name__=='__main__':
-    parser=argparse.ArgumentParser();parser.add_argument('--host',default='127.0.0.1');parser.add_argument('--port',type=int,default=8787)
+    parser=argparse.ArgumentParser();parser.add_argument('--host',default='127.0.0.1');parser.add_argument('--port',type=int,default=deployment.PORT)
     args=parser.parse_args();os.umask(0o077)
-    folder=Path.home()/'.capp';folder.mkdir(mode=0o700,exist_ok=True);server=create(args.host,args.port,folder/'presence.sqlite3')
+    folder=deployment.DATA;folder.mkdir(mode=0o700,exist_ok=True);server=create(args.host,args.port,folder/'presence.sqlite3',managed=True)
     for role,token in server.tokens.items():print(('三花' if role=='cat' else '萨摩耶')+f'专属链接：http://{args.host}:{server.server_port}/#join={token}',flush=True)
     if not play.quickjs:print('双人游乐场需要 quickjs-ng；请按 README 使用 .venv/bin/python3.11 启动。',flush=True)
     server.serve_forever()

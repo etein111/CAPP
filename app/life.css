@@ -1,0 +1,77 @@
+.lf-icon {display:block;width:42px;aspect-ratio:1;flex-shrink:0;stroke:#945e42;stroke-width:3.8;stroke-linejoin:round;stroke-linecap:round;fill:none;overflow:visible}
+#life-dock {margin:5px 0 10px}
+#life-dock button,#life button {font:600 14px/1.45 system-ui;color:var(--p-ink);background:none;border:0;border-radius:14px;cursor:pointer}
+#life-dock .lf-today {display:flex;align-items:center;justify-content:space-between}
+#life-dock .lf-today button {min-height:38px;padding:3px 6px;color:var(--p-accent);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#life-dock .lf-today button:first-child {flex-shrink:0}
+#life-dock .lf-tools {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+#life-dock .lf-tools button {display:grid;justify-items:center;gap:1px;background:var(--p-paper);padding:4px 0 5px;font-size:12px;border:1px solid var(--p-line);box-shadow:0 2px 0 #9b755417}
+#life-dock .lf-tools .lf-icon {width:31px}
+#life-dock button:active,#life button:active {transform:scale(.96)}
+#life-dock #lf-mail:not([hidden]) {width:100%;display:flex;align-items:center;gap:8px;padding:6px 10px;margin-top:8px;background:var(--p-peach);font-weight:500;font-size:13px}
+#lf-mail span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#lf-mail .lf-icon {width:24px}
+#life {position:fixed;inset:auto 0 0;margin:0 auto;padding:0 14px max(18px,env(safe-area-inset-bottom));width:min(100%,490px);max-width:none;max-height:88vh;max-height:88dvh;border:none;border-radius:28px 28px 0 0;color:var(--p-ink);background:var(--p-bg);font:14px/1.55 system-ui;overflow-wrap:anywhere;overscroll-behavior:contain}
+#life::backdrop {background:#4326185c;backdrop-filter:blur(5px)}
+body:has(#life[open]) {overflow:hidden}
+#life .lf-head {position:sticky;top:0;z-index:5;background:var(--p-bg);padding:11px 2px 5px;display:flex;justify-content:space-between;align-items:center;font-size:20px}
+#life .lf-head button {color:var(--p-accent);background:none}
+#lf-status:not(:empty) {position:sticky;top:60px;color:var(--p-accent);padding:8px;background:var(--p-bg);z-index:4}
+#life .lf-card {padding:14px;background:var(--p-paper);border:1px solid var(--p-line);border-radius:21px;margin-block:10px}
+#life .a-row,#life .lf-choices {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#life .lf-choices {background:var(--p-paper);border-radius:17px;padding:4px;margin-bottom:10px}
+#life button {min-height:43px;background:var(--p-bg);padding:8px 12px;margin:2px;max-width:100%;touch-action:manipulation}
+#life .lf-choices button {flex:auto;padding:6px 9px;margin:0}
+#life button.lf-on {background:var(--p-green)}
+#life button:disabled {opacity:.62}
+#life .lf-card>.lf-on {background:var(--p-accent);color:var(--p-accent-ink)}
+#life h3 {font-size:17px;margin:4px 0;font-weight:650}
+#life small,#life .lf-note {color:var(--p-muted);font:500 13px/1.6 system-ui}
+#life .lf-note {margin:5px 0 8px}
+#life label {display:block;font-weight:600}
+#life :is(textarea,input,select) {display:block;min-height:46px;width:100%;max-width:100%;appearance:none;background:var(--p-bg);border:1px solid var(--p-line);font:16px system-ui;color:var(--p-ink);padding:10px;border-radius:15px;margin:6px 0 12px}
+#life .lf-grid,#life .lf-badges {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#life .lf-grid button,#life .lf-badges small {display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;font-size:12px}
+#life .lf-grid button:not(.lf-on) {background:var(--p-paper);border:1px solid var(--p-line)}
+#life .lf-grid .lf-icon {width:49px}
+#life .lf-badges small {opacity:.65;filter:grayscale(1);text-align:center}
+#life .lf-badges .earned {opacity:1;filter:none}
+#life .a-icon {width:42px;aspect-ratio:1;display:block;background:url(arcade-teatime.webp) no-repeat;background-size:400% 300%;border-radius:14px}
+#life .a-pet {width:72px}
+#life progress {display:block;accent-color:#86a47c;width:100%}
+#life summary {cursor:pointer;font-size:14px;line-height:44px;color:var(--p-accent);border-bottom:1px solid var(--p-line)}
+#life .lf-calendar {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;margin:12px 0}
+#life .lf-calendar button {position:relative;min-height:40px;margin:1px;padding:0;font-weight:500}
+#life .lf-calendar .marked:after {content:"";position:absolute;bottom:4px;left:calc(50% - 2px);width:5px;height:5px;border-radius:50%;background:var(--p-accent)}
+#life .lf-calendar .today {outline:1px solid var(--p-accent)}
+#life .lf-calendar+.a-row,#life .a-row:has(h3) {justify-content:space-between}
+@media(max-width:359px){#life .lf-card{padding:10px}#life button{padding:7px}#life .lf-choices button{padding:6px}}
+#pw-room .floorplan {transition:filter 1.2s}
+#pw-room[data-sky=night] .floorplan {filter:brightness(.69) saturate(.88) hue-rotate(-16deg)}
+#pw-room[data-sky=dusk] .floorplan {filter:sepia(.18) saturate(1.24) hue-rotate(-13deg)}
+#pw-room[data-sky=rain] .floorplan {filter:saturate(.8) brightness(.95)}
+#pw-room #lf-furniture {position:absolute;inset:0;pointer-events:none}
+#pw-room[data-sky=night] #lf-furniture {background:radial-gradient(circle at 45% 21%,#ffdc7f99,transparent 15%),radial-gradient(circle at 59% 49%,#ffeb9c99,transparent 16%),radial-gradient(circle at 18% 19%,#66639f96 2%,transparent 21%),linear-gradient(150deg,#41366570,#66579033)}
+#lf-furniture svg {position:absolute;transform:translate(-50%,-74%);filter:drop-shadow(0 2px 1px #603a233b)}
+#lf-furniture [data-item="2"] {filter:drop-shadow(0 0 10px #ffda74)}
+#pw-room .lf-flakes {position:absolute;inset:0;pointer-events:none;overflow:hidden;mask-image:linear-gradient(#0009,transparent 45%);z-index:1}
+#pw-room .lf-flakes i {display:none;position:absolute;top:-6%;width:5px;height:5px;background:white;border-radius:50%}
+#pw-room[data-drops=snow] .lf-flakes i {display:block;animation:lf-snow 5s linear infinite}
+#pw-room[data-drops=rain] .lf-flakes i {display:block;animation:lf-rain 1.3s linear infinite;width:2px;height:14px;background:#769cbb}
+#pw-room.is-still .lf-flakes {display:none}
+@keyframes lf-snow {to{transform:translate(28px,245px)}}
+@keyframes lf-rain {to{transform:translate(-40px,245px) rotate(12deg)}}
+#pw-room .lf-reaction {position:absolute;pointer-events:none;z-index:6;left:50%;top:-14%;width:44%;transform:translateX(-50%);animation:lf-arrive .5s both}
+#pw-room .lf-reaction .lf-icon {width:100%}
+#pw-room .lf-reaction[data-type="4"] {top:42%;width:75%}
+#pw-room .lf-reaction[data-type="0"] {top:32%;display:flex;justify-content:center;align-items:center;background:#fff4dfed;width:56%;aspect-ratio:1.7;border-radius:45%;box-shadow:0 8px 30px #794f332b}
+#pw-room .lf-reaction .a-pet {width:52%;margin-inline:-6%;animation:lf-cuddle .9s ease infinite alternate}
+#pw-room .lf-reaction .a-pet:last-child {animation-name:lf-reverse}
+#pw-room .lf-reaction[data-type="0"] .lf-icon {width:23%;position:absolute;top:1%;z-index:1}
+@keyframes lf-arrive {from{opacity:0;transform:translate(-50%,18%) scale(.4)}}
+@keyframes lf-cuddle {from{transform:translateX(-11%)}to{transform:rotate(9deg)}}
+@keyframes lf-reverse {from{transform:translateX(11%)}to{transform:rotate(-9deg)}}
+#pw-room.is-still .lf-reaction,#pw-room.is-still .lf-reaction .a-pet {animation:none}
+#pw-room .lf-worn .lf-wear {display:block;position:absolute;pointer-events:none;top:9%;left:33%;width:30%;height:18%;background:#ef9385;border:1px solid #a36245;transform:rotate(-9deg);border-radius:60% 60% 26% 26%}
+#pw-room .lf-worn.kitty .lf-wear:before {content:"";position:absolute;left:30%;top:-26%;height:36%;width:44%;border-radius:100%;background:#90b275}
+#pw-room .lf-worn.pup .lf-wear {background:#9bd6bc;top:55%;left:29%;width:43%;height:10%;border-radius:50%;transform:rotate(5deg)}

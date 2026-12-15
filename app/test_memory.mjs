@@ -3,8 +3,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-const {build,entry,topicId}=vm.runInNewContext(readFileSync(new URL('./memory-index.js',import.meta.url),'utf8')+';MemoryIndex');
+const {build,entry,topicId,find,preference}=vm.runInNewContext(readFileSync(new URL('./memory-index.js',import.meta.url),'utf8')+';MemoryIndex');
 const names={cat:{name:'三花'},dog:{name:'小白'}};
+test('remember only the requested speaker and avoid treating questions as preferences',()=>{
+  const a=entry({sender:'cat',text:'我喜欢吃烤鱼'});
+  const b=entry({sender:'dog',text:'我喜欢吃拉面'});
+  assert.equal(find([a,b],'她喜欢吃什么？','cat')[0],b);
+  assert.equal(find([a,b],'我喜欢吃什么？','cat')[0],a);
+  assert.equal(preference({text:'你喜欢吃面吗？'}),false);
+});
 
 test('shared topics use message counts and preserve both original sources',()=>{
   const a=entry({id:1,sender:'cat',text:'海边！海边！第一次看日落啦'});

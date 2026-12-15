@@ -3,6 +3,8 @@ import base64
 from concurrent.futures import ThreadPoolExecutor
 import json
 import threading
+import sqlite3
+from datetime import datetime,timedelta
 import unittest
 from unittest.mock import patch
 
@@ -19,6 +21,52 @@ class MemoryTest(unittest.TestCase):
 
     def memories(self, cmd=None, role='cat', expect=200):
         return self.call(role, '/api/memory', cmd, expect)
+
+    @patch.object(memory,'api_key',return_value='test-only-key')
+    def test_two_consents_cutoff_daily_job_and_pause(self,_):
+        yesterday=datetime.now(memory.ZONE)-timedelta(days=1)
+        self.call('cat',data=self.draft(1,'不要自动整理这条旧消息'))
+        self.memories({'op':'enable'})
+        with patch.object(memory,'complete') as model:
+            memory.hourly(self.app,lambda _:None)
+            model.assert_not_called()
+            self.memories({'op':'enable'},'dog')
+            self.call('dog',data=self.draft(2,'约好了去海边'))
+            with sqlite3.connect(self.path) as db:
+                db.execute('UPDATE messages SET sent_at=?',(int(yesterday.timestamp()*1000),))
+            model.side_effect=[{'notes':[]},{'ids':[2],'text':'约好一起去海边。'}]
+            for _ in range(2):
+                memory.hourly(self.app,lambda _:None)
+            self.assertEqual(model.call_count,2)
+            self.assertEqual([m['id'] for m in model.call_args_list[0].args[1]],[2])
+            self.assertEqual([m['id'] for m in model.call_args_list[1].args[1]['messages']],[2])
+            info=self.memories()
+            self.assertEqual(info['diaries'][yesterday.date().isoformat()]['ids'],[2])
+            self.assertEqual(info['pending'],1)
+            self.memories({'op':'pause'},'dog')
+            self.call('dog',data=self.draft(3,'等我回来'))
+            memory.hourly(self.app,lambda _:None)
+            self.assertEqual(model.call_count,2)
+
+    @patch.object(memory,'api_key',return_value='test-only-key')
+    def test_cited_answers_likes_and_exclusion(self,_):
+        today=datetime.now(memory.ZONE).date().isoformat()
+        self.call('cat',data=self.draft(1,'我喜欢海边的日落'))
+        self.call('dog',data=self.draft(2,'我喜欢信纸'))
+        self.call('dog',data=self.draft(3,'隐藏'))
+        self.memories({'op':'hide','id':3})
+        self.memories({'op':'like','id':2},'dog')
+        self.assertEqual(self.memories()['likes'],{'2':1})
+        question={'op':'ask','question':'我喜欢什么？','ids':[1,3]}
+        with patch.object(memory,'complete',return_value={'text':'错引','ids':[2]}):
+            self.memories(question,expect=502)
+        with patch.object(memory,'complete',return_value={'text':'海边的日落','ids':[1]}) as mock:
+            self.assertEqual(self.memories(question)['ids'],[1])
+            self.assertEqual([m['id'] for m in mock.call_args.args[1]['messages']],[1])
+            self.memories({'op':'diary','day':today})
+        self.assertIn(today,self.memories()['diaries'])
+        result=self.memories({'op':'hide','id':2})
+        self.assertEqual((result['likes'],result['diaries']),({},{}))
 
     def test_private_pages_marks_restart_and_no_key(self):
         self.memories(role='stranger', expect=401)

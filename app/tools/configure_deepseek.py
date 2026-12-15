@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import deployment
 
 
 def main():
@@ -12,7 +14,7 @@ def main():
     key = getpass('DeepSeek API Key（输入不显示，回车保存）：').strip()
     if not key or not key.isascii() or not key.isprintable() or ' ' in key:
         raise SystemExit('密钥为空或格式不正确，没有修改配置。')
-    folder = Path.home()/'.capp'
+    folder = deployment.DATA
     folder.mkdir(mode=0o700, exist_ok=True)
     with NamedTemporaryFile(mode='w', dir=folder, delete=False) as tmp:
         tmp.write(key+'\n')

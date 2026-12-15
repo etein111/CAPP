@@ -71,5 +71,21 @@ const MemoryIndex=(()=>{
     links.push(...[...edges.values()].sort((a,b)=>b.weight-a.weight));
     return {ranked,events,speakers,sources,nodes,links,more:candidates.length+relatedEvents.length>nodes.filter(n=>n.kind==='topic'||n.kind==='event').length};
   }
-  return {entry,build,topicId,eventId,moods};
+  const preference=r=>!/[?？]/.test(r.text)&&/(?:喜欢|爱吃|爱喝|偏爱|最爱|讨厌|不吃|不喝|不爱|过敏|忌口).{1,}/.test(r.text);
+  function find(rows,question,person){
+    const key=question.toLowerCase().replace(/[?？。！\s]/g,'');
+    const tokens=tokenize(key);
+    const pairs=new Set(Array.from({length:Math.max(0,key.length-1)},(_,i)=>key.slice(i,i+2)));
+    const role=/她|他|对方/.test(key)?(person==='cat'?'dog':'cat'):/^我(?!们)/.test(key)?person:null;
+    const likes=/喜欢|爱吃|爱喝|偏爱|忌口|讨厌/.test(key);
+    return rows.filter(r=>r.text&&(!role||r.sender===role)).map(r=>{
+      const text=[r.text,r.event,...r.topics].join(' ').toLowerCase();
+      let score=Number(likes&&preference(r))*3;
+      for(const t of tokens)if(text.includes(t))score+=4;
+      for(const s of pairs)if(text.includes(s))score++;
+      if(text.includes(key))score+=10;
+      return {r,score};
+    }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.r.sentAt-a.r.sentAt).slice(0,12).map(x=>x.r);
+  }
+  return {entry,build,topicId,eventId,moods,find,preference};
 })();

@@ -274,6 +274,9 @@ const Arcade = (() => {
       return `客人 ${demand} 位 · 售出 ${sold.join(' / ')} · 净赚 ${profit.join(' / ')}`;
     });
   games.market=Market.game;
+  const advanced=ArcadePlus.build({games,range,shuffle,pick,check,index,next,finish,compare,ray,
+    directions,flips,legal,sealed,questions,hands,borders,neighbors,slide,solved});
+  function engine(g){return g.plus?advanced[g.kind]:games[g.kind];}
   const modes={market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6],boxes:[3,4,5],
     puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8],snacks:[1,3],auction:[6,9],four:[7,9]};
   const pools={
@@ -298,8 +301,11 @@ const Arcade = (() => {
   function options(s,key) {return pools[key].concat(s.custom[key]);}
   function settle(s,g) {
     const w=g.result.winner;
-    const stars=w==='miss'?2:bonuses[g.kind];
+    const extra=g.plus?ArcadePlus.award(s,g):0;
+    if(extra)g.result.firstBonus=extra;
+    const stars=(w==='miss'?2:bonuses[g.kind])+extra;
     s.stars+=stars;g.result.stars=stars;
+    Living.progress(s,w==='miss'?1:g.plus?4:3,g.kind);
     s.stats[[0,1,'tie','team','miss'].indexOf(w)]++;
     s.history.unshift({id:g.id,kind:g.kind,winner:w,stars,why:g.result.why});
     s.history=s.history.slice(0,20);
@@ -333,9 +339,9 @@ const Arcade = (() => {
   const replayable=['gomoku','reversi','boxes','four'];
   function replay(game,n) {
     check(replayable.includes(game.kind) && index(n,game.record.length+1));
-    const g={kind:game.kind,first:game.first,mode:game.mode,turn:game.first,score:[0,0],result:null};
-    const engine=games[g.kind];engine.init(g);
-    for(const v of game.record.slice(0,n))engine.move(g,g.turn,v);
+    const g={kind:game.kind,first:game.first,mode:game.mode,plus:game.plus,turn:game.first,score:[0,0],result:null};
+    const rules=engine(g);rules.init(g);
+    for(const v of game.record.slice(0,n))rules.move(g,g.turn,v);
     return g;
   }
   // Keep the last played game in the original slot, including for pre-multi-game saves.
@@ -351,7 +357,8 @@ const Arcade = (() => {
     s.game=g;
   }
   function start(s,p,choice) {
-    const [kind,mode]=Array.isArray(choice)?choice:[choice];
+    const [kind,mode,plus=false]=Array.isArray(choice)?choice:[choice];
+    check(typeof plus==='boolean'&&(!plus||Object.hasOwn(advanced,kind)));
     check(typeof kind==='string' && Object.prototype.hasOwnProperty.call(games,kind));
     const previous=matches(s).find(game=>game.kind===kind);
     check(!previous || previous.result,'这款游戏已有进行中的对局，请直接继续。');
@@ -359,7 +366,8 @@ const Arcade = (() => {
     const first=previous?1-previous.first:p;
     const g={id:++s.serial,kind,mode:mode??modes[kind][0],first,turn:first,notes:[],score:[0,0],result:null};
     if(replayable.includes(kind))g.record=[];
-    games[kind].init(g);foreground(s,g);
+    if(plus)g.plus=true;
+    engine(g).init(g);foreground(s,g);
   }
   function change(s,p,cmd) {
     check(index(p,2) && cmd && typeof cmd==='object');
@@ -374,7 +382,7 @@ const Arcade = (() => {
       case 'move':
         check(g && !g.result && cmd.id===g.id,'这局已经结束了。');
         check(g.turn===null || g.turn===p,'轮到对方啦。');
-        games[g.kind].move(g,p,v);
+        engine(g).move(g,p,v);
         if(g.record)g.record.push(v);
         if (g.result) settle(s,g);
         foreground(s,g);
@@ -390,7 +398,11 @@ const Arcade = (() => {
         }
         break;
       }
-      case 'card': cardAction(s,p,v);break;
+      case 'life': Living.action(s,p,v,check);break;
+      case 'card':
+        cardAction(s,p,v);
+        if(s.cards.find(c=>c.id===v[0])?.status==='done')Living.progress(s,2);
+        break;
       case 'custom': {
         check(Array.isArray(v) && v.length===2 && Object.keys(pools).includes(v[0]));
         const pool=s.custom[v[0]];
@@ -408,7 +420,7 @@ const Arcade = (() => {
   function view(state,p) {
     const s=clone(state);
     for(const g of matches(s)) {
-      if(!g.result || g.kind==='market')games[g.kind].hide?.(g,p);
+      if(!g.result || g.kind==='market')engine(g).hide?.(g,p);
     }
     for (const c of s.cards) if (c.status==='sealed') delete c.text;
     return s;

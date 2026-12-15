@@ -11,9 +11,11 @@
         { name:'电影挑选权', icon:'🎬', desc:'下次一起看的电影，由持卡人来选。', type:'约定' },
         { name:'夸夸兑换券', icon:'💌', desc:'可以兑换对方的一段认真夸夸。', type:'约定' }
       ];
-      let arcade;
+      let arcade,life,pair;
       q('#pw-feed').disabled=q('#pw-draw').disabled=true;
       function render(state) {
+        life.paint(state,pair);
+        window.dispatchEvent(new CustomEvent('life-journal',{detail:state.life.wishes.filter(w=>w.done)}));
         qa('[data-stars]').forEach(el => { el.textContent = state.stars; });
         q('#pw-room').classList.toggle('pw-fed',state.fed);
         q('#pw-feed').textContent = state.fed ? '小点心准备好啦 ♡' : '给它们准备小点心';
@@ -42,8 +44,11 @@
       });
       const home=mountApartment(q('#pw-room'),{house:'apartment.webp',prop:key=>key+'.webp',resident:(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`},()=>{});
       q('#both-now').addEventListener('motionchange',e=>home.animate(e.detail));
-      phoneSession(device=>launchPresence((pair,token)=>{
+      phoneSession(device=>launchPresence((next,token)=>{
+        pair=next;
         home.setPair(pair);
+        life ||= mountLife(home,gifts,v=>arcade.act('life',v,Number(pair.me==='dog')));
+        life.pairChanged(pair);
         arcade ||= mountArcade(token,render);
         arcade.setPair(pair);
       },device));

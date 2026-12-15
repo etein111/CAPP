@@ -20,14 +20,15 @@ import segno
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import phone
 import server
+import deployment
 
-HOME_DIR = Path.home() / '.capp'
+HOME_DIR = deployment.DATA
 PHONE = HOME_DIR / 'phone'
 DB = HOME_DIR / 'presence.sqlite3'
 PANEL = PHONE / '手机配对.html'
 SOCKET = PHONE / 'node.sock'
 CLI = ['tailscale', '--socket=' + str(SOCKET)]
-HOST, PORT = '127.0.0.1', 8787
+HOST, PORT = '127.0.0.1', deployment.PORT
 
 
 def dashboard(origin, tokens):
@@ -68,9 +69,10 @@ def local_service(stack):
         client.request('GET','/api/pair',headers={'Authorization':'Bearer install'})
         response = client.getresponse()
         if response.status != 200 or response.read() != b'{"me": null}':
-            raise RuntimeError('8787 已被占用。请先退出旧的小窝服务，再双击手机测试。')
+            raise RuntimeError(f'{PORT} 已被占用。请先退出旧的小窝服务，再双击手机测试。')
     except ConnectionRefusedError:
-        app = server.create(HOST,PORT,DB)
+        app = server.create(HOST,PORT,DB,managed=True)
+        stack.callback(app.jobs.set)
         stack.callback(app.server_close)
         threading.Thread(target=app.serve_forever,daemon=True).start()
         stack.callback(app.shutdown)
@@ -134,7 +136,8 @@ def run(stack):
     else:
         raise RuntimeError('无法连接本机 Tailscale。')
     print('正在连接 Tailscale 私人网络…',flush=True)
-    login = begin(stack,['up','--accept-dns=false','--accept-routes=false','--hostname=capp-home'])
+    hostname = 'capp-preview' if deployment.DEV else 'capp-home'
+    login = begin(stack,['up','--accept-dns=false','--accept-routes=false','--hostname='+hostname])
     if login.wait():
         raise RuntimeError('Tailscale 未完成登录，请检查网络后重试。')
     node = status()

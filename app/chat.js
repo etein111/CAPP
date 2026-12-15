@@ -447,6 +447,6 @@ function mountChat(token) {
     else if (!token) {
       const role=me;store.incoming(other).then(n=>{if(role===me)showUnread(n);}).catch(()=>{});
     }
-  },2500);
+  },token?15000:2500);
   return {setPair};
 }

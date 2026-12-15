@@ -20,7 +20,38 @@ function localSession(){
 }
 function pairedSession(token){
   let render, current, serial=0, saving=false;
-  const session={canSwitch:false,connection:'连接中',listen(fn){render=fn;refresh();setInterval(refresh,3200);document.addEventListener('visibilitychange',refresh);},
+  let cursor='',watcher,timer;
+  async function watch(){
+    clearTimeout(timer);
+    watcher?.abort();
+    if(document.hidden)return;
+    const ctrl=watcher=new AbortController();
+    const expiry=setTimeout(()=>ctrl.abort(),29000);
+    let delay=0;
+    try{
+      const response=await fetch('/api/changes',{cache:'no-store',signal:ctrl.signal,
+        headers:{Authorization:'Bearer '+token,'X-Cursor':cursor}});
+      if(!response.ok)throw Error();
+      const next=await response.json();
+      if(watcher!==ctrl)return;
+      checkRelease(next.version);
+      cursor=next.cursor;
+    }catch{
+      delay=3200;
+    }finally{
+      clearTimeout(expiry);
+      if(watcher===ctrl&&!document.hidden){
+        await refresh();
+        if(watcher===ctrl)timer=setTimeout(watch,delay);
+      }
+    }
+  }
+  const session={canSwitch:false,connection:'连接中',listen(fn){
+    render=fn;watch();
+    for(const event of ['visibilitychange','online','pageshow']){
+      (event==='visibilitychange'?document:window).addEventListener(event,()=>{cursor='';watch();});
+    }
+  },
     async save(role,data){
       if (role!==current?.me) throw Error('role');
       saving=true;serial++;
@@ -44,7 +75,8 @@ function pairedSession(token){
   return session;
 }
 function launchPresence(onPair,token=''){
-  if(!token && location.protocol!=='file:'){
+  const demo=location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).has('preview');
+  if(!token && !demo && location.protocol!=='file:'){
     const invite=new URLSearchParams(location.hash.slice(1)).get('join');
     if(invite){token=invite;try{sessionStorage.setItem(deviceKey,token);localStorage.setItem(deviceKey,token);history.replaceState(null,'',location.pathname);}catch{}}
     else try{token=sessionStorage.getItem(deviceKey)||localStorage.getItem(deviceKey)||'';if(token)sessionStorage.setItem(deviceKey,token)}catch{}
@@ -52,10 +84,12 @@ function launchPresence(onPair,token=''){
   const store=token?pairedSession(token):localSession();
   document.getElementById('mode').textContent=token?'双人小窝':'本机体验';
   const chat=mountChat(token);
+  phoneTools(token);
   const listen=store.listen;
   store.listen=fn=>listen(pair=>{
     document.getElementById('connecting').hidden=true;document.getElementById('both-now').hidden=false;
     onPair(pair,token);chat.setPair(pair);fn(pair);
+    window.dispatchEvent(new Event('capp-ready'));
   });
   mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`);
 }

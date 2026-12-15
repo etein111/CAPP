@@ -14,3 +14,7 @@
 #phone [data-code] strong {display:block;white-space:nowrap;font:600 17px/1.8 ui-monospace,monospace;letter-spacing:1px;user-select:all}
 #pet-couple-world {padding-left:max(env(safe-area-inset-left),clamp(12px,4vw,22px));padding-right:max(env(safe-area-inset-right),clamp(12px,4vw,22px))}
 @media(max-width:359px){#pet-couple-world h1{font-size:20px}#install-help{font-size:12px}}
+#pet-couple-world footer button{color:var(--p-accent);background:none;border:0;font:inherit;min-height:40px}
+#pet-couple-world #release:disabled{opacity:1;color:inherit;min-height:0}
+#push-info:not(:empty){display:block;font-size:12px;margin-top:6px}
+#pet-couple-world>#release {display:block;width:100%;background:var(--p-peach);border:0;border-radius:15px;min-height:44px;color:var(--p-ink);margin:8px 0;padding:8px 10px}

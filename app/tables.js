@@ -105,7 +105,9 @@ const Tables = (() => {
       const r=Math.floor(i/n),c=i%n;
       if(r%2 && c%2) {
         const p=g.board[Math.floor(r/2)*w+Math.floor(c/2)], plot=el('div',`a-yard p${p}`);
-        if(p!==-1)plot.append(pet(p));grid.append(plot);
+        if(p!==-1)plot.append(pet(p));
+        else if(g.weights)plot.append(el('b','',g.weights[Math.floor(r/2)*w+Math.floor(c/2)]+'✿'));
+        grid.append(plot);
       } else if(r%2 || c%2) {
         const j=r%2?w*(w+1)+Math.floor(r/2)*(w+1)+c/2:r/2*w+Math.floor(c/2);
         const p=g.edges[j];
@@ -273,5 +275,5 @@ const Tables = (() => {
   }
   const draw={gomoku:boards,four:boards,reversi:boards,puzzle:boards,memory:boards,
     sketch,boxes,code,snacks,rps:sealed,quiz:sealed,auction:sealed,cafe:sealed};
-  return {catalog,draw,el,button,row,line,pet};
+  return {catalog,draw,el,button,row,line,pet,tiles};
 })();

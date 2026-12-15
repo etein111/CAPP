@@ -18,6 +18,12 @@
 #memory .mem-scroll {overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;scrollbar-width:thin;padding:13px clamp(10px,3.6vw,17px) max(24px,env(safe-area-inset-bottom))}
 #memory [data-alert]:not(:empty),#memory .mem-sample {display:block;text-align:center;padding:8px 10px;border-radius:14px;background:var(--p-peach);color:var(--berry);margin:0 0 10px;width:100%;font-size:13px}
 #memory .mem-main {overflow-wrap:anywhere}
+#memory .mem-tabs+.mem-pills {margin-top:8px}
+#memory .mem-tabs button {padding-inline:1px;font-size:13px}
+#memory .mem-date {font:500 16px system-ui;min-height:44px;min-width:0;border-radius:14px;padding:7px 10px;color:var(--p-ink);background:var(--p-bg);border:1px solid var(--p-line)}
+#memory .mem-story {padding:12px;background:var(--apricot);font-size:15px;line-height:1.95;border-radius:16px}
+#memory .mem-question {display:flex;gap:6px}
+#memory .mem-question input {flex:1}
 #memory .mem-tabs,#memory .mem-pills {display:flex;align-items:center;padding:4px;background:var(--p-paper);border:1px solid var(--p-line);border-radius:17px;gap:3px}
 #memory .mem-tabs button,#memory .mem-pills button {flex:1;border-radius:13px;min-height:38px;color:var(--dim);font-weight:600}
 #memory .mem-tabs button[aria-pressed=true] {color:var(--leaf);background:var(--p-green)}

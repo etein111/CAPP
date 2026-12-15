@@ -4,6 +4,8 @@
 <meta name="apple-mobile-web-app-title" content="我们的小窝">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" as="image" type="image/webp" href="arcade-teatime.webp">
+<link rel="stylesheet" href="life.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>我们的小窝</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="market.css"><link rel="stylesheet" href="memory.css"><link rel="stylesheet" href="phone.css"></head>
@@ -67,7 +69,17 @@
   </button>
 </nav>
 <p id="play-notice" role="status" hidden></p>
-<article id="pw-home"><div id="pw-room" class="home-map" aria-label="我们的小窝，一室一厅" role="group">
+<dialog id="life" aria-labelledby="life-title">
+  <div class="lf-head"><strong id="life-title">我们的日子</strong><button type="button" data-dismiss>完成</button></div>
+  <div id="lf-status" role="status"></div><div id="lf-body"></div>
+</dialog>
+<article id="pw-home">
+<section id="life-dock" hidden>
+  <div class="lf-today"><button data-life="天空"></button><button data-life="日历"></button></div>
+  <div class="lf-tools"></div>
+  <button id="lf-mail" hidden></button>
+</section>
+<div id="pw-room" class="home-map" aria-label="我们的小窝，一室一厅" role="group">
   <div class="home-viewport">
     <button id="chat-open" type="button" aria-haspopup="dialog" aria-controls="chat" disabled>
       <svg aria-hidden="true" viewBox="0 0 28 28"><path d="M6 20C-2 11 5 4 14 4s13 5 12 11c-1 6-8 9-15 7l-6 3z" fill="#f4b8a8" stroke="#844f42" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 18C4 12 12 8 14 12c3-4 10 0 0 6" fill="#fff9ed"/></svg>
@@ -75,6 +87,7 @@
     </button>
     <div class="home-diorama">
       <img class="floorplan" alt="一室一厅的小窝：卧室、客厅、厨房、卫生间和玄关" src="apartment.webp" width="1254" height="1254">
+      <div id="lf-furniture" aria-hidden="true"></div>
       <div class="residents" aria-hidden="true">
         <div class="house-actor kitty"><img class="desk" alt="" hidden><img class="pet-sprite" alt=""><img class="front" alt="" hidden><span class="tiny-love">♥</span></div>
         <div class="house-actor pup"><img class="desk" alt="" hidden><img class="pet-sprite" alt=""><img class="front" alt="" hidden><span class="tiny-love">♥</span></div>
@@ -137,7 +150,8 @@
   </dialog>
 </dialog>
 <dialog id="photo-view" aria-label="查看聊天图片"><button aria-label="关闭图片" autofocus>×</button><img alt="聊天图片大图"></dialog>
-<footer><span id="mode"></span> · 毛茸茸的小窝</footer></main>
+<footer><span id="mode"></span> · <button id="release" data-version="1.5.0" disabled>v1.5.0</button>
+<button id="push-opt" hidden></button><small id="push-info" role="status"></small></footer></main>
 <script src="status.js"></script>
 <script src="memory-index.js"></script>
 <script src="memory-graph.js"></script>
@@ -147,10 +161,14 @@
 <script src="session.js"></script>
 <script src="apartment.js"></script>
 <script src="market.js"></script>
+<script src="extensions.js"></script>
+<script src="living.js"></script>
 <script src="rules.js"></script>
 <script src="tables.js"></script>
+<script src="advanced.js"></script>
 <script src="shop-model.js"></script>
 <script src="market-view.js"></script>
 <script src="arcade-audio.js"></script>
 <script src="arcade.js"></script>
+<script src="life.js"></script>
 <script src="app.js"></script></body></html>
