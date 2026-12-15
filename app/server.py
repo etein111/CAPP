@@ -8,8 +8,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 APP=Path(__file__).resolve().parent
-POSES={'cat':('cat-work','cat-game','cat-idle'),'dog':('samoyed-calligraphy','samoyed-school','samoyed-idle')}
-FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+DAILY = ('sleep', 'eat', 'bath', 'toilet', 'cook')
+POSES = {
+    'cat': tuple('cat-' + s for s in ('work', 'game', 'idle', *DAILY)),
+    'dog': tuple('samoyed-' + s for s in ('calligraphy', 'school', 'idle', *DAILY)),
+}
+FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 for sheet in ('island', 'shops', 'tokens', 'postcards', 'rank1', 'rank3', 'rank4', 'rank5'):
     FILES[f'/market-art/{sheet}.webp']=APP/'market-art'/f'{sheet}.webp'
 for choices in POSES.values():

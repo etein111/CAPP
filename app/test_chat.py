@@ -30,7 +30,8 @@ class ChatTest(unittest.TestCase):
         c = http.client.HTTPConnection(*self.app.server_address, timeout=5)
         token = self.app.tokens.get(role, 'invalid')
         try:
-            c.request('GET' if data is None else 'POST', path,
+            method = 'PUT' if path == '/api/status' else 'POST'
+            c.request('GET' if data is None else method, path,
                       body=None if data is None else json.dumps(data),
                       headers={'Authorization': 'Bearer ' + token, 'Content-Type':'application/json'})
             reply = c.getresponse()
@@ -48,6 +49,20 @@ class ChatTest(unittest.TestCase):
     @staticmethod
     def draft(n, text='练字啦 🐾[拥抱]', image=None):
         return {'clientId': f'{n:032x}', 'text': text, 'image': image}
+
+    def test_daily_poses_are_scoped_to_each_pet_and_survive_restart(self):
+        status = '/api/status'
+        for activity in ('sleep', 'eat', 'bath', 'toilet', 'cook'):
+            for role, other, pet in [('cat', 'dog', 'cat'), ('dog', 'cat', 'samoyed')]:
+                record = {'name': '小团子', 'pose': f'{pet}-{activity}'}
+                self.call(role, status, record)
+                self.assertEqual(self.call(other, status)[role], record)
+                self.call(other, status, record, expect=400)
+        self.tearDown()
+        self.start_server()
+        restored = self.call('cat', status)
+        self.assertEqual(restored['cat']['pose'], 'cat-cook')
+        self.assertEqual(restored['dog']['pose'], 'samoyed-cook')
 
     def test_first_visit_retry_and_restart(self):
         self.assertEqual(self.call('cat'), {'items': [], 'more': False})

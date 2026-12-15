@@ -1,25 +1,32 @@
+const petProfiles = {
+  cat: [['cat-work','工作','正在工作'],['cat-game','玩游戏','正在玩游戏'],['cat-idle','空闲','空闲中']],
+  dog: [['samoyed-calligraphy','写字','正在写字'],['samoyed-school','上学','上学路上'],['samoyed-idle','空闲','空闲中']]
+};
+for (const [role, prefix] of [['cat','cat'],['dog','samoyed']]) {
+  for (const [pose, label, caption] of [
+    ['sleep','睡觉','睡得正香'], ['eat','吃饭','正在吃饭'], ['bath','洗澡','正在洗澡'],
+    ['toilet','上厕所','在上厕所'], ['cook','做饭','正在做饭']
+  ]) petProfiles[role].push([`${prefix}-${pose}`, label, caption]);
+}
+
 function mountStatus(root, store, source) {
-  const profiles = {
-    cat: [['cat-work','工作','正在工作'],['cat-game','玩游戏','正在玩游戏'],['cat-idle','空闲','空闲中']],
-    dog: [['samoyed-calligraphy','写字','正在写字'],['samoyed-school','上学','上学路上'],['samoyed-idle','空闲','空闲中']]
-  };
   const q = selector => root.querySelector(selector);
   const editor = q('.editor'), open = q('.edit-now'), switcher = q('[data-switch]');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const players = ['cat','dog'], names = {cat:'三花',dog:'萨摩耶'};
   let state, draft, paused = motion.matches, saving = false;
   function notify(text) { q('.notice').textContent = text; }
-  function applyImage(img,id) {
-    const key = id + (paused ? '-still' : '-loop');
+  function applyImage(img,id,still=paused) {
+    const key = id + (still ? '-still' : '-loop');
     if (img.dataset.motion === key) return;
     img.dataset.motion = key;
-    img.src = source(id,paused);
+    img.src = source(id,still);
     img.onerror = () => { img.onerror = null; img.src = source(id,true); };
   }
   function render() {
     players.forEach(p => {
       const card = q(`[data-person="${p}"]`), item = state[p];
-      const [id,,label] = profiles[p].find(v => v[0] === item.pose) || profiles[p][2];
+      const [id,,label] = petProfiles[p].find(v => v[0] === item.pose) || petProfiles[p][2];
       const own = p === state.me;
       card.querySelector('[data-name]').textContent = item.name;
       card.querySelector('.mine').hidden = !own;
@@ -34,7 +41,7 @@ function mountStatus(root, store, source) {
     q('[data-sync]').textContent = store.connection || '双人小窝';
     if (!editor.hidden) for (const b of q('.choices').children) {
       b.setAttribute('aria-pressed',String(b.dataset.pose === draft));
-      applyImage(b.querySelector('img'),b.dataset.pose);
+      applyImage(b.querySelector('img'),b.dataset.pose,paused || b.dataset.pose!==draft);
     }
   }
   function closeEditor() {
@@ -48,7 +55,8 @@ function mountStatus(root, store, source) {
     open.setAttribute('aria-expanded','true');notify('');
     q('[data-editor-title]').textContent = names[me]+' · 现在在做什么？';
     q('input').value = state[me].name;
-    for (const [pose,label] of profiles[me]) {
+    editor.dataset.role = me;
+    for (const [pose,label] of petProfiles[me]) {
       const b = document.createElement('button'), img = document.createElement('img'), span = document.createElement('span');
       b.type = 'button'; b.dataset.pose = pose; img.alt = '';span.textContent = label;
       b.append(img,span); b.onclick = () => { if (!saving) {draft = pose; render();} };

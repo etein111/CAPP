@@ -5,7 +5,7 @@ function mountApartment(root, art, updateRoom) {
     ['客厅',.228,.438,.552,'沙发上有两只靠垫，地毯上留着彼此的位置。'],
     ['卧室',.015,.006,.51,'格子被晒得暖暖的，床头给你留了一盏灯。'],
     ['厨房',.493,.002,.507,'锅里咕嘟咕嘟，今天想一起吃什么？'],
-    ['卫生间',.598,.365,.402,'小浴缸旁搭着一条干毛巾。'],
+    ['卫生间',.655,.367,.345,'小浴缸旁搭着一条干毛巾。'],
     ['玄关',0,.537,.463,'两双拖鞋都在门口，欢迎回家。']
   ];
   const spots=[[.30,.644,.38,.207],[.052,.133,.392,.263],[.558,.108,.37,.255],[.772,.46,.195,.223],[.036,.653,.215,.249]];
@@ -33,16 +33,40 @@ function mountApartment(root, art, updateRoom) {
   // The sprite feet sit at (50%, 80%) of the artist's 576 px canvas.
   // Props are registered to that canvas and painted behind / in front of the paws.
   const action={
-    'cat-work':[40.5,78.7,21.6,'work-desk',null,'在小木桌前敲键盘'],
-    'cat-game':[39.7,79,21.3,'game-desk','game-computer','戴着耳机，在电脑前玩游戏'],
-    'cat-idle':[40.4,79.2,23,null,null,'趴在地毯上甩尾巴'],
-    'samoyed-calligraphy':[59.8,77.2,21.5,'ink-desk',null,'在书案前练毛笔字'],
-    'samoyed-school':[17,87.1,17.8,null,null,'背起小书包，正从玄关出发'],
-    'samoyed-idle':[59,78.6,23,null,null,'坐在地毯上歪头眨眼']
+    'cat-work':{room:1,spot:[40.5,78.7,21.6],desk:'work-desk',text:'在小木桌前敲键盘'},
+    'cat-game':{room:1,spot:[39.7,79,21.3],desk:'game-desk',front:'game-computer',text:'戴着耳机，在电脑前玩游戏'},
+    'cat-idle':{room:1,spot:[40.4,79.2,23],text:'趴在地毯上甩尾巴'},
+    'samoyed-calligraphy':{room:1,spot:[59.8,77.2,21.5],desk:'ink-desk',text:'在书案前练毛笔字'},
+    'samoyed-school':{room:5,spot:[17,87.1,17.8],text:'背起小书包，正从玄关出发'},
+    'samoyed-idle':{room:1,spot:[59,78.6,23],text:'坐在地毯上歪头眨眼'}
   };
+  // On a shared bed, at the counter or in the bathroom, reserve two distinct footprints.
+  const bathroomSpots=[[81,59.5,15.4],[89.6,65.8,15.6]];
+  const daily={
+    sleep:{room:2,spot:[30.3,32.1,21.6],together:[[24.6,29.7,16.1],[35.4,32.7,16.1]],text:'窝在格子被里睡得正香'},
+    eat:{room:3,spot:[72.8,40.5,21],together:[[63.6,39,19.6],[77.7,40.4,19.6]],text:'捧着小碗吃煎蛋拌饭'},
+    cook:{room:3,spot:[63.6,37,21.8],together:[[61.7,36.5,19.5],[75.4,38.3,19.5]],text:'系着围裙搅拌小汤锅'},
+    bath:{room:4,spot:[81.2,59.9,16.5],together:bathroomSpots,text:'和小黄鸭一起泡澡'},
+    toilet:{room:4,spot:[86.1,63.1,17.2],together:bathroomSpots,text:'坐在马桶上看爪印小报'}
+  };
+  for (const [key,place] of Object.entries(daily)) {
+    action['cat-'+key]=action['samoyed-'+key]=place;
+  }
+  function placement(place,other,index){
+    if(place===other && place.together)return place.together[index];
+    if(place.room===other.room){
+      if(place===daily.cook)return [61.7,36.8,20.8];
+      if(place===daily.eat)return [76,40.4,20.2];
+      if(place===daily.bath)return place.together[0];
+      if(place===daily.toilet)return place.together[1];
+    }
+    return place.spot;
+  }
   let pair,stopped=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function showActor(node,pose){
-    const [left,top,size,desk,front]=action[pose];
+  function showActor(node,pose,[left,top,size]){
+    const {desk,front}=action[pose];
+    node.style.zIndex=Math.round(top*10);
+    node.style.setProperty('--love-y',pose.endsWith('-sleep')?'27%':'11%');
     Object.assign(node.style,{left:left+'%',top:top+'%',width:size+'%'});
     node.dataset.pose=pose;
     for(const [sel,source] of [['.desk',desk&&art.prop(desk)],['.pet-sprite',art.resident(pose,stopped)],['.front',front&&art.prop(front)]]){
@@ -53,22 +77,41 @@ function mountApartment(root, art, updateRoom) {
   function paint(){
     let caption=rooms[current][4];
     if (!pair) {q('.room-copy').textContent=caption;return;}
-    showActor(q('.kitty'),pair.cat.pose);showActor(q('.pup'),pair.dog.pose);
+    const cat=action[pair.cat.pose],dog=action[pair.dog.pose];
+    const bathroom=[cat,dog].filter(place=>place.room===4);
+    if(!bathroom.length)delete stage.dataset.occupied;
+    else if(bathroom.length===2)stage.dataset.occupied='both';
+    else stage.dataset.occupied=bathroom[0]===daily.bath?'bath':'toilet';
+    showActor(q('.kitty'),pair.cat.pose,placement(cat,dog,0));
+    showActor(q('.pup'),pair.dog.pose,placement(dog,cat,1));
     root.classList.toggle('is-still',stopped);
-    root.classList.toggle('at-door',pair.dog.pose==='samoyed-school');
-    const cat=pair.cat.name+action[pair.cat.pose][5];
-    const dog=pair.dog.name+action[pair.dog.pose][5];
-    const away=pair.dog.pose==='samoyed-school';
-    q('.floorplan').alt=`一室一厅的小窝。${cat}，${dog}。`;
-    if(current===1)caption=away?`${cat}。`:`${cat}，${dog}。`;
-    if(current===5 && away)caption=`${dog}。`;
+    const residents=[{room:cat.room,line:pair.cat.name+cat.text},{room:dog.room,line:pair.dog.name+dog.text}];
+    const describe=list=>list.map(p=>p.line).join('，')+'。';
+    q('.floorplan').alt='一室一厅的小窝。'+describe(residents);
+    Array.from(rail.children).forEach((button,i)=>{
+      button.classList.toggle('cat-here',cat.room===i);
+      button.classList.toggle('dog-here',dog.room===i);
+    });
+    const here=residents.filter(p=>p.room===current);
+    if(here.length)caption=describe(here);
+    if(cat===dog && (!current || here.length)){
+      const both=pair.cat.name+'和'+pair.dog.name;
+      if(cat===daily.sleep)caption=both+'挨着睡着了，连呼噜声都轻轻的。';
+      if(cat===daily.eat)caption=both+'一起开饭，碗里各有一颗煎蛋。';
+      if(cat===daily.cook)caption=both+'一起下厨，两锅汤都咕嘟咕嘟。';
+      if(cat===daily.bath)caption=both+'一起泡澡，小黄鸭碰了碰头。';
+      if(cat===daily.toilet)caption=both+'都在认真读今天的爪印小报。';
+    }
     if(q('.room-copy').textContent!==caption)q('.room-copy').textContent=caption;
   }
   function animate(paused){stopped=paused;paint()}
   function setPair(data){
     if(!Object.hasOwn(action,data?.cat?.pose) || !Object.hasOwn(action,data?.dog?.pose))return;
-    if(pair && ['cat','dog'].every(p=>pair[p].name===data[p].name && pair[p].pose===data[p].pose))return;
-    pair={cat:{...data.cat},dog:{...data.dog}};paint();
+    if(pair && pair.me===data.me && ['cat','dog'].every(p=>pair[p].name===data[p].name && pair[p].pose===data[p].pose))return;
+    const follow=current && pair && pair.me===data.me && pair[data.me]?.pose!==data[data.me]?.pose;
+    pair={me:data.me,cat:{...data.cat},dog:{...data.dog}};
+    if(follow)select(action[pair[data.me].pose].room,false);
+    else paint();
   }
   select(0,false);
   return {select,animate,setPair};

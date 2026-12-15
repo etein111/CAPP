@@ -1,12 +1,11 @@
 // Local preview and a paired session share the same UI. Only the server assigns a paired identity.
 const statusKey='capp.presence.v1', localRole='capp.preview.role', deviceKey='capp.pair.token';
 const defaultPair = {cat:{name:'三花',pose:'cat-work'}, dog:{name:'萨摩耶',pose:'samoyed-calligraphy'}};
-const allowed={cat:['cat-work','cat-game','cat-idle'],dog:['samoyed-calligraphy','samoyed-school','samoyed-idle']};
 function localPair(){
   const pair=structuredClone(defaultPair);
   for(const p of ['cat','dog']){
     try { const data=JSON.parse(localStorage.getItem(statusKey+'.'+p));
-      if (allowed[p].includes(data?.pose) && typeof data.name==='string' && data.name.trim()) pair[p]={pose:data.pose,name:data.name.trim().slice(0,8)};
+      if (petProfiles[p].some(([pose])=>pose===data?.pose) && typeof data.name==='string' && data.name.trim()) pair[p]={pose:data.pose,name:data.name.trim().slice(0,8)};
     }catch{}
   }
   return pair;
