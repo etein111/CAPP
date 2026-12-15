@@ -184,7 +184,7 @@ function mountArcade(token,onState) {
       if(['gomoku','reversi'].includes(g.kind))detail=(g.first===p?'黑子':'白子')+(g.kind==='reversi'?` · ${g.score[p]} 枚`:'');
       if(g.kind==='four')detail=p?'薄荷棋':'杏桃棋';
       if(g.kind==='snacks')detail=g.boost[p]?'可拿 4 块':'已用加量';
-      if(g.kind==='market')detail=`现金 ${g.cash[p]}\n净值 ${g.score[p]}`;
+      if(g.kind==='market')detail=`现金 ${g.cash[p]}\n净值 ${g.score[p]}${g.surge?.[p]?' · 租+50%':''}`;
       if(g.kind==='sketch')detail=g.drawer===p?'画手':'猜手';
       if(g.kind==='quiz')detail=`默契 ${g.score[0]} / ${g.count}`;
       if(g.kind==='puzzle'||g.kind==='code')detail=g.first===p?'先手':'后手';
@@ -200,6 +200,7 @@ function mountArcade(token,onState) {
     if(!g){view='lobby';lobby();return;}
     const [title,,,,rules]=catalog[g.kind];
     const header=back(title);area.append(header);
+    if(g.kind==='market')header.querySelector('h3').append(el('small','m-day',`第 ${Math.ceil(g.step/2)} / ${g.days} 天`));
     if(!g.result)header.append(button('结束',()=>{confirmLeave=!confirmLeave;render();},'a-plain'));
     if(confirmLeave&&!g.result) {
       const alert=el('div','a-warning');alert.append(line('结束后双方都无法继续本局，不结算奖惩。回游乐场可以保留进度。'),

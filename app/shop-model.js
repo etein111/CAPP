@@ -1,111 +1,89 @@
-// Orthographic shop diorama. Coordinates are (east, south, height); the
-// visible vertical faces are selected again for every angle of the camera.
-function shopModel(plot,initial,full=false){
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=full?760:400;
-  canvas.className='m-sculpture';canvas.tabIndex=0;canvas.role='img';
-  canvas.setAttribute('aria-label',`${plot.name}立体模型，左右拖动或用方向键旋转`);
-  const ctx=canvas.getContext('2d'),tau=Math.PI*2;
-  let angle=.59,level=Math.max(1,initial),night=false,down=null;
-  const palette=Market.colors[plot.d];
-  function tone(hex,amount){
-    const rgb=parseInt(hex.slice(1),16);
-    return `rgb(${[16,8,0].map(n=>Math.round(Math.min(255,((rgb>>n)&255)*amount))).join(',')})`;
+// A 2.5D turntable: the camera orbits a planted, tiered base. The painted
+// shop and visitors are camera-facing cutouts, sorted by their ground depth.
+const shopModel=(()=>{
+  'use strict';
+  const cache=new Map(),tau=Math.PI*2;
+  function texture(sheet){
+    if(!cache.has(sheet)){
+      const image=new Image();image.src=`market-art/${sheet}.webp`;
+      cache.set(sheet,image);
+    }
+    return cache.get(sheet);
   }
-  function render(){
-    const c=Math.cos(angle),s=Math.sin(angle),unit=canvas.width/(level>=4?245:213);
-    const proj=([x,y,z])=>[x*c-y*s,(x*s+y*c)*.46-z*.89];
-    ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);
-    ctx.translate(canvas.width/2,canvas.height*(level===5?.755:level===4?.7:.68));ctx.scale(unit,unit);
-    ctx.lineCap=ctx.lineJoin='round';ctx.strokeStyle=night?'#493c49':'#72513c';
-    function face(vertices,color,width=1.7){
-      ctx.beginPath();for(const v of vertices)ctx.lineTo(...proj(v));ctx.closePath();
-      ctx.fillStyle=color;ctx.fill();if(width){ctx.lineWidth=width;ctx.stroke();}
+  const themes={food:['#f89066','#ffdfa7'],garden:['#90b963','#eff4af'],craft:['#c18bce','#f3d3ea'],
+    voyage:['#59b9cb','#b6ecf1'],resort:['#65ac85','#e0eca0'],arts:['#e6889b','#f6c4b5']};
+  return function shopModel(plot,initial){
+    const canvas=document.createElement('canvas');canvas.width=936;canvas.height=720;
+    canvas.className='m-sculpture';canvas.tabIndex=0;canvas.role='img';
+    const ctx=canvas.getContext('2d'),[accent,ground]=themes[plot.industry];
+    let angle=.18,level,night=false,down=null,shop;
+    const visitors=texture('tokens');
+    function watch(image){
+      if(!image.complete)image.addEventListener('load',render,{once:true});
     }
-    function ball(v,r,color,aspect=1){
-      ctx.beginPath();ctx.ellipse(...proj(v),r,r*aspect,0,0,tau);ctx.fillStyle=color;ctx.fill();ctx.lineWidth=1.5;ctx.stroke();
+    function render(){
+      ctx.resetTransform();ctx.clearRect(0,0,936,720);ctx.translate(468,467);ctx.scale(2,2);
+      ctx.lineJoin='round';ctx.strokeStyle=night?'#493146':'#935941';ctx.lineWidth=1.25;
+      function oval(x,y,w,h,fill,stroke=true){
+        ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,tau);ctx.fillStyle=fill;ctx.fill();if(stroke)ctx.stroke();
+      }
+      function location(a,r=1){return [Math.cos(a+angle)*143*r,Math.sin(a+angle)*55*r];}
+      function paint(image,index,cols,x,y,size,shear=0){
+        if(!image.naturalWidth)return;
+        const tile=image.naturalWidth/cols;
+        ctx.save();ctx.translate(x,y);ctx.transform(1,0,shear,1,0,0);
+        ctx.drawImage(image,index%cols*tile,Math.floor(index/cols)*tile,tile,tile,-size/2,-size,size,size);
+        ctx.restore();
+      }
+      // The edge of the display has a rotating pattern of brass inlays.
+      oval(0,24,170,67,'#5a37252b',false);
+      oval(0,17,171,66,'#996046');oval(0,12,171,66,accent);
+      for(let j=0;j<30;j++){
+        const [x,y]=location(j*tau/30,1.18);
+        if(y>0)oval(x,y+9,2.4,2.4,'#ffe5a4',false);
+      }
+      oval(0,0,172,67,'#ffeac0');oval(0,0,164,62,night?'#588078':ground);
+      oval(0,0,143,53,night?'#4e5763':'#f7d7a6');
+      oval(0,0,130,47,night?'#857078':'#fff1d2',false);
+      const items=[];
+      function add(a,r,draw){const [x,y]=location(a,r);items.push({x,y,draw});}
+      function flower(x,y){
+        oval(x,y,11,4,'#3d443a31',false);
+        oval(x,y-7,10,9,night?'#407065':'#70ae6d');oval(x-4,y-11,8,7,night?'#628569':'#a1ce69');
+        oval(x-6,y-13,3,3,'#fff3c0',false);oval(x+2,y-9,3,3,accent,false);
+      }
+      function lamp(x,y){
+        oval(x,y,8,3,'#58372844',false);ctx.fillStyle='#87553b';ctx.fillRect(x-2,y-31,4,30);
+        ctx.save();if(night){ctx.shadowColor='#ffb633';ctx.shadowBlur=24;}
+        oval(x,y-33,8,10,night?'#fff591':'#fff1c2');ctx.restore();
+        oval(x,y-41,9,3,accent);oval(x,y-44,2,2,'#ffcf55');
+      }
+      for(let j=0;j<12;j++){
+        if(j===3||j===9)continue;
+        add(j*tau/12,1.02,j%3===0?lamp:flower);
+      }
+      for(const p of [0,1])add((p?.25:.75)*Math.PI,.86,(x,y)=>{
+        oval(x,y,26,7,'#5b392537',false);paint(visitors,8+p,4,x,y,60);
+      });
+      items.push({x:0,y:0,draw:()=>{
+        const size=155+level*10;
+        oval(0,14,size*.47,20,'#6037423b',false);
+        ctx.save();
+        if(night){ctx.shadowBlur=32;ctx.shadowColor='#ffdb79';}
+        paint(shop,plot.art,5,0,20,size,Math.sin(angle)*.075);
+        ctx.restore();
+      }});
+      for(const item of items.sort((a,b)=>a.y-b.y))item.draw(item.x,item.y);
     }
-    function block(x,y,z,w,d,h,color,bays){
-      const a=x-w/2,b=x+w/2,f=y+d/2,r=y-d/2,top=z+h;
-      for(const side of [0,1]){
-        const sign=Math.sign(side?c:s)||1;
-        if(Math.abs(side?c:s)<.002)continue;
-        const length=side?w:d;
-        const wall=(u,v)=>side?[x+u,y+sign*d/2,z+v]:[x+sign*w/2,y+u,z+v];
-        function inset(l,low,right,high,fill,stroke=1){
-          face([wall(l,low),wall(right,low),wall(right,high),wall(l,high)],fill,stroke);
-        }
-        inset(-length/2,0,length/2,h,tone(color,(side?.99:.84)*(night?.7:1)),1.9);
-        if(!bays)continue;
-        const k=side?3:2,space=length/k;
-        for(let j=0;j<k;j++){
-          const u=-length/2+space*(j+.5),door=j===1&&side&&sign>0&&z<10;
-          const l=u-space*.34,right=u+space*.34,base=door?0:h*.25;
-          inset(l-1.6,base-1,right+1.6,h*.86,'#fff4cd');
-          inset(l,base,right,h*.79,door?'#a07655':night?'#ffcf69':'#86c0c6');
-          inset(l+1,base+2,l+3,h*.70,night?'#fff2b3':'#cbf1e8',0);
-          if(door)ball(wall(right-2,7),1.6,'#f5cb74');
-          else {inset(u-.65,base,u+.65,h*.79,'#fff2d3',.4);inset(l-2,base-2,right+2,base,'#d08b62',.8);}
-        }
-      }
-      face([[a,r,top],[b,r,top],[b,f,top],[a,f,top]],tone(color,night?.91:1.08));
+    function setLevel(n){
+      level=Math.max(n,1);shop=texture(level===2?'shops':`rank${level}`);watch(shop);
+      canvas.setAttribute('aria-label',`${Market.title(plot,level)}，左右拖动或用方向键旋转展台`);render();
     }
-    function shrub(x,y,z,big){
-      block(x,y,z,12,12,10,'#c88259');block(x,y,z+9,15,15,4,'#e69c77');
-      if(big)block(x,y,z+12,4,4,15,'#a86c45');
-      const height=z+(big?32:18),size=big?14:9;
-      ball([x,y,height],size,night?'#568877':'#78ae63',1.12);
-      ball([x-2,y,height+size*.68],size*.73,night?'#649881':'#a6c96e');
-      ball([x+size*.45,y+size*.45,height+2],2.7,'#ffd580');
-    }
-    block(0,0,-10,129,111,9,'#c28859');block(0,0,-2,132,114,4,night?'#7c906d':'#aed588');
-    block(0,0,2,104,101,3,'#edc995');
-    const plants=[[-54,32,true],[54,-31,true],[51,34,false],[-53,-37,false]];
-    for(const [x,y,big] of plants)if(x*s+y*c<0)shrub(x,y,3,big);
-    const cream='#ffe8bd';
-    if(level===1){
-      block(0,0,5,82,62,25,cream,true);
-      for(const x of [-36,36])for(const y of [-27,27])block(x,y,30,4,4,18,'#c08f66');
-      block(0,0,46,98,76,8,palette);
-      for(let j=0;j<9;j++){
-        const x=-49+j*98/9,cloth=j%2?'#fff3cb':palette;
-        for(const sign of [-1,1]){
-          if(c*sign<-.55)continue;
-          face([[x,0,73],[x+98/9,0,73],[x+98/9,sign*39,54],[x,sign*39,54]],cloth,1.1);
-          face([[x,sign*39,54],[x+98/9,sign*39,54],[x+98/9,sign*39,42],[x,sign*39,42]],cloth,1.1);
-        }
-      }
-      const edge=s>0?49:-49;face([[edge,-39,54],[edge,39,54],[edge,0,73]],palette);
-    }else{
-      block(0,0,5,84,69,32,cream,true);block(0,0,37,92,77,6,palette);
-      const floors=level-2;
-      for(let k=0;k<floors;k++){
-        const z=43+27*k;
-        block(0,0,z,80,66,24,k%2?'#f9d6a2':cream,true);block(0,0,z+24,86,72,3,palette);
-      }
-      const base=43+27*floors;
-      block(0,0,base,94,80,5,'#bd8158');
-      const roof=base+5,peak=roof+(level>3?12:29);
-      for(const side of [-1,1]){
-        if(side*c>-.65)face([[-47,40*side,roof],[47,40*side,roof],[32,0,peak],[-32,0,peak]],tone(palette,side===1?1:1.06));
-        if(side*s>-.45)face([[47*side,-40,roof],[47*side,40,roof],[32*side,0,peak]],tone(palette,.86));
-      }
-      block(0,0,peak,68,5,4,palette);
-      if(level===3)block(-23,0,peak,12,12,15,'#d9936c');
-      if(level===4){block(0,0,peak,43,26,13,cream,true);block(0,0,peak+13,49,31,4,palette);}
-      if(level===5){
-        block(0,0,peak,8,8,19,'#956747');
-        const star=Array.from({length:10},(_,i)=>{
-          const a=i*tau/10,r=i%2?8:16;
-          return [r*Math.sin(a)*c,-r*Math.sin(a)*s,peak+25+r*Math.cos(a)];
-        });face(star,'#ffda67');
-      }
-    }
-    for(const [x,y,big] of plants)if(x*s+y*c>=0)shrub(x,y,3,big);
-  }
-  canvas.onpointerdown=e=>{down={id:e.pointerId,x:e.clientX,a:angle};canvas.setPointerCapture(e.pointerId);};
-  canvas.onpointermove=e=>{if(down?.id===e.pointerId){angle=down.a+(e.clientX-down.x)*tau/canvas.clientWidth;render();}};
-  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{down=null;};
-  canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();angle+=e.key==='ArrowRight'?.25:-.25;render();}};
-  render();
-  return {canvas,setLevel(n){level=n;render();},lights(toggle){night=toggle;render();}};
-}
+    canvas.onpointerdown=e=>{down={id:e.pointerId,x:e.clientX,a:angle};canvas.setPointerCapture(e.pointerId);};
+    canvas.onpointermove=e=>{if(down?.id===e.pointerId){angle=down.a+(e.clientX-down.x)*tau/canvas.clientWidth;render();}};
+    canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{down=null;};
+    canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();angle+=e.key==='ArrowRight'?.25:-.25;render();}};
+    watch(visitors);setLevel(initial);
+    return {canvas,setLevel,lights(enabled){night=enabled;render();}};
+  };
+})();

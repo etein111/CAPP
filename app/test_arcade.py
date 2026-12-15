@@ -227,7 +227,7 @@ class ArcadeTest(unittest.TestCase):
                 break
             p = g['turn']
             action = {'roll': 'roll', 'walk': sum(g['dice']), 'buy': 'auction',
-                      'auction': 'pass', 'rest': 'end', 'draw': 'draw', 'letter': 'resolve',
+                      'auction': 'pass', 'rest': 'end', 'draw': ['draw', 0], 'letter': ['resolve', 0],
                       'station': 'cash', 'debt': 'bankrupt'}[g['phase']]
             if g['phase'] == 'buy' and g['cash'][p] >= 650:
                 action = 'buy'
@@ -328,6 +328,139 @@ class ArcadeTest(unittest.TestCase):
         self.fixture(phase='walk', dice=[1, 2])
         self.move(1)
         self.assertEqual(self.g['cash'], [1588, 952])  # ceil(120 × 1.65 × 1.25)
+
+    def test_market_only_landing_draws_and_the_partner_decides(self):
+        self.start('market')
+        self.call(0, self.command('move', ['draw', 0]), 400)
+        self.fixture(phase='walk', dice=[4, 4], deck=[[3], [4, 21, 28]])
+        self.move(4)  # Pass over a wind card without drawing it.
+        self.assertEqual((self.g['phase'], self.g['drawn']), ('buy', 0))
+        self.call(0, self.command('move', 'draw'), 400)
+        self.move('buy')
+        self.fixture(phase='walk', dice=[4, 4])
+        self.move(8)
+        self.assertEqual(self.g['fan'], 3)
+        self.assertIsNone(self.g['card'])
+        self.assertNotIn('deck', self.call(0)['game'])
+        for bad in (['draw', -1], ['draw', 3], ['draw', 1.5], 'roll'):
+            self.call(1, self.command('move', bad), 400)
+        self.move(['draw', 1])
+        self.assertEqual((self.g['card'], self.g['turn'], self.g['actor']), (21, 0, 1))
+        self.call(1, self.command('move', ['resolve', 0]), 400)
+        for bad in ('resolve', ['draw', 0], ['resolve', 2], ['resolve', -1], 'roll'):
+            self.call(0, self.command('move', bad), 400)
+        choice = self.command('move', ['resolve', 1])
+        self.move(['resolve', 1])
+        self.call(0, choice, 409)
+        self.assertEqual(self.g['cash'], [1120, 1360])
+        self.assertEqual(self.g['album'][0]['by'], 0)
+        self.assertEqual((self.g['phase'], self.g['actor'], self.g['step']), ('roll', 0, 3))
+        self.assertEqual(self.g, self.call(1)['game'])
+
+    def test_market_piles_are_separate_secret_and_refill(self):
+        self.start('market')
+        decks = [set(), set()]
+        for cycle in range(17):
+            for side, pos in enumerate((3, 8)):
+                self.fixture(phase='walk', actor=0, turn=0, pos=[0, 0], dice=[1, 2] if side == 0 else [4, 4])
+                self.move(pos)
+                self.assertEqual(self.g['fan'], min(3, 16 - cycle % 16))
+                self.assertFalse({'deck', 'legacy'} & self.call(1)['game'].keys())
+                self.move(['draw', self.g['fan']-1])
+                card = self.g['card']
+                if cycle < 16:
+                    self.assertNotIn(card, decks[side])
+                    decks[side].add(card)
+                else:
+                    self.assertIn(card, decks[side])
+                self.move(['resolve', 0])
+        self.assertEqual(decks[0] | decks[1], set(range(32)))
+        self.assertEqual(len(self.g['album']), 34)
+
+    def test_market_rent_surge_waits_for_payment_and_debt(self):
+        self.start('market')
+        owners, levels = self.g['owner'], self.g['level']
+        owners[1], levels[1] = 0, 1
+        self.fixture(owner=owners, level=levels, phase='walk', dice=[4, 4], deck=[[], [22]], shield=[0, 1])
+        self.move(8)
+        self.move(['draw', 0])
+        self.move(['resolve', 0])
+        self.fixture(phase='walk', dice=[1, 1])
+        self.move(1)
+        self.assertEqual(self.g['shield'], [0, 0])
+        self.assertTrue(self.g['surge'][0])
+        self.fixture(phase='walk', dice=[1, 1], pos=[8, 0], turn=1, actor=1, cash=[1200, 35])
+        self.move(1)
+        self.assertEqual(self.g['debt']['amount'], 36)
+        self.assertEqual(self.g['surge'], [False, False])
+        self.move('bankrupt')
+        self.finished(0)
+
+    def test_market_reroll_and_event_construction(self):
+        self.start('market')
+        owners, levels = self.g['owner'], self.g['level']
+        owners[1], levels[1], owners[5], levels[5] = 0, 4, 0, 2
+        self.fixture(owner=owners, level=levels, phase='walk', dice=[1, 2], deck=[[26, 25], []])
+        self.move(3)
+        self.move(['draw', 0])
+        self.call(0, self.command('move', ['resolve', 2]), 400)  # No single-shop landmark.
+        self.move(['resolve', 1])
+        self.assertEqual((self.g['level'][1], self.g['level'][5]), (4, 3))
+        self.fixture(phase='walk', dice=[1, 2])
+        self.move(3)
+        self.move(['draw', 0])
+        self.move(['resolve', 0])
+        self.assertEqual(self.g['reroll'], [0, 1])
+        self.fixture(turn=1, actor=1)
+        self.move('roll')
+        self.move('reroll')
+        self.assertEqual((self.g['reroll'], self.g['rollNo'], self.g['phase']), ([0, 0], 2, 'walk'))
+        self.call(1, self.command('move', 'reroll'), 400)
+
+    def test_market_cross_district_partner_and_ramen_growth(self):
+        self.start('market')
+        owners, levels, liens = self.g['owner'], self.g['level'], self.g['lien']
+        # The bakery is in a different district, but is also a food business.
+        owners[4], levels[4], liens[4] = 0, 1, True
+        owners[24], levels[24] = 0, 4
+        self.fixture(owner=owners, level=levels, lien=liens)
+        self.call(0, self.command('move', ['build', 24]), 400)
+        self.move(['redeem', 4])
+        self.move(['build', 24])
+        self.assertIn('五星级拉面楼', self.g['notes'][0])
+        self.assertEqual(self.g['level'][24], 5)
+        before = self.g['cash'][0]
+        self.fixture(phase='walk', dice=[2, 2])
+        self.move(4)
+        self.assertEqual(self.g['cash'][0], before + 90)
+        self.move(['sell', 24])
+        self.assertIn('匠人拉面楼', self.g['notes'][0])
+        self.fixture(phase='walk', pos=[0, 0], dice=[2, 2])
+        before = self.g['cash'][0]
+        self.move(4)
+        self.assertEqual(self.g['cash'][0], before + 45)
+
+    def test_market_business_bonuses_and_craft_discount(self):
+        self.start('market')
+        owners, levels = self.g['owner'], self.g['level']
+        for i in [1, 5, 9, 11, 16]:  # Flowers, shells, surf, stationery, treehouse.
+            owners[i], levels[i] = 0, 3
+        self.fixture(owner=owners, level=levels, coupon=[55, 0])
+        self.move(['build', 1])  # Craft discount first: 60 - 8 leaves 52 to pay with coupons.
+        self.assertEqual((self.g['cash'][0], self.g['coupon'][0]), (1200, 3))
+        for pos, step, income in [(16, 4, 100 + 5*15 + 55), (6, 4, 35), (38, 2, 225)]:
+            self.fixture(turn=0, actor=0, phase='walk', dice=[1, step-1], pos=[pos, 0])
+            before = self.g['cash'][0]
+            self.move(step)
+            self.assertEqual(self.g['cash'][0], before + income)
+        self.fixture(turn=0, actor=0, phase='walk', pos=[0, 0], dice=[1, 2], deck=[[3], []])
+        before = self.g['cash'][0]
+        self.move(3)
+        self.assertEqual(self.g['cash'][0], before)
+        self.move(['draw', 0])
+        self.assertEqual(self.g['cash'][0], before + 15)
+        self.move(['resolve', 0])
+        self.assertEqual(self.g['cash'][0], before + 15 + 160)
 
     def sealed(self, a, b):
         self.move(a, 0)

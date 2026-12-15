@@ -9,7 +9,9 @@ from urllib.parse import urlsplit
 
 APP=Path(__file__).resolve().parent
 POSES={'cat':('cat-work','cat-game','cat-idle'),'dog':('samoyed-calligraphy','samoyed-school','samoyed-idle')}
-FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','promenade.svg','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+for sheet in ('island', 'shops', 'tokens', 'postcards', 'rank1', 'rank3', 'rank4', 'rank5'):
+    FILES[f'/market-art/{sheet}.webp']=APP/'market-art'/f'{sheet}.webp'
 for choices in POSES.values():
     for k in choices:
         FILES['/motion/'+k+'.webp']=APP/'motion'/(k+'.webp')

@@ -1,44 +1,41 @@
-// Painted vector models are assembled from the plot's district, type and level.
-// Geometry is reused for the map miniatures and the rotatable close-up.
+// Sprite indices correspond to the source sheets in design/paw-market.
 (()=>{
   'use strict';
   const {el,button,pet,line,row}=Tables;
-  const {map,districts,levels,colors,rent,owned,open,letters,district,upgrade,locked,refund,redeem}=Market;
+  const {map,districts,industries,title,colors,due:rent,owned,open,letters,district,upgrade,locked,refund,redeem}=Market;
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   const at=i=>i<11?[i,0]:i<21?[10,i-10]:i<31?[30-i,10]:[0,40-i];
   const pct=n=>`${(n+.5)*100/11}%`;
   const point=i=>({left:pct(at(i)[0]),top:pct(at(i)[1])});
-  const venues={
-    card:'<rect x="25" y="43" width="70" height="51" rx="9" fill="#fff2c9"/><path d="M26 49l34 27 34-27M31 89l21-20m17 0 20 20" fill="none"/><path d="M60 64c-15-17-30 4 0 18 30-14 15-35 0-18" fill="#ec826a"/>',
-    train:'<path d="M26 106l22-26m44 26L71 80m-39 20h56"/><rect x="29" y="22" width="62" height="69" rx="14" fill="#83c1b7"/><rect x="36" y="34" width="48" height="28" rx="5" fill="#f7fbdf"/><path d="M60 35v27m-7-45h14"/><circle cx="43" cy="76" r="6" fill="#ffce66"/><circle cx="76" cy="76" r="6" fill="#ffce66"/>',
-    fair:'<path d="M24 95l4-47h64l5 47Z" fill="#f3b66e"/><path d="M47 95l13-44 13 44M14 54L60 22l46 32Q59 65 14 54" fill="#ffedcb"/><path d="M36 56l24-34 24 34Z" fill="#e87965"/><path d="M60 23V6l22 6-22 7" fill="#d88968"/>',
-    gift:'<rect x="25" y="46" width="70" height="51" rx="7" fill="#ffdda5"/><rect x="19" y="40" width="82" height="18" rx="5" fill="#f1967f"/><path d="M54 97V39h12v58Z M60 39C14 39 29-3 60 39 91-3 106 39 60 39" fill="#df6856"/>',
-    tax:'<path d="M34 94V41m52 53V41M21 94h78M15 40l44-24 46 24Z" fill="#ef9e7f"/><path d="M48 90V45h24v45Z" fill="#b0cfd9"/><circle cx="60" cy="29" r="6" fill="#fbd264"/>',
-    home:'<path d="M24 94V53l36-35 37 35v41Z" fill="#fff1cf"/><path d="M13 54l47-46 47 46-9 9-38-38-39 38Z" fill="#dc7862"/><path d="M48 94V75a12 12 0 0 1 24 0v19" fill="#77b4ac"/><path d="M60 45c-11-12-23 4 0 15 23-11 11-27 0-15" fill="#e98479"/>'
-  };
-  function model(t,level,large=false){
-    const wrap=el('span','m-model'),color=colors[t.d]||'#eda167';
-    const size=large?2.3:4.4;
-    let body=venues[t.kind]||'';
+  function sprite(sheet,id){
+    const art=el('span',`m-sprite m-${sheet}`),cols=sheet==='shops'||sheet.startsWith('rank')?5:4;
+    art.style.backgroundPosition=`${id%cols*100/(cols-1)}% ${Math.floor(id/cols)*100/(cols-1)}%`;
+    art.setAttribute('aria-hidden','true');return art;
+  }
+  function model(t,level){
+    const wrap=el('span','m-model');
     if(t.kind==='shop'){
-      // An isometric plinth, repeated bays, coloured sunblind and district roof.
-      const h=level===0?0:[0,0,11,22,36,49][level];
-      const roof=61-h;
-      const awning=`<g transform="translate(0 ${-h})"><path d="M21 61l49 16 30-17-51-14Z" fill="${color}"/><path d="M21 61l-7 12 52 17 4-13Z" fill="${color}"/><path d="M70 77l-4 13 39-20-5-10Z" fill="${color}"/><path d="M26 77l5-12 9 3-5 12m13 4 4-12 9 3-5 12m23-4 3-12 9-5-2 12" fill="#fff3d8" stroke="none"/></g>`;
-      body=`<path d="M20 93l49 17 32-17V${roof}L51 ${roof-14} 20 ${roof}Z" fill="#fff1cb"/><path d="M69 110l32-17V${roof}L69 ${roof+16}Z" fill="#e7b478"/>
-        <path d="M27 95V78l16 6v17m10 3V88l10 4v15m14-6V87l15-8v14Z" fill="#80b8bd"/><path d="M34 81v12m48-9v8" stroke="#fff4dc"/>`;
-      for(let dy=0;dy<h-5;dy+=12)body+=`<path d="M26 ${66-dy}l37 12v7L26 ${73-dy}Z M74 ${79-dy}l21-12v7L74 ${86-dy}Z" fill="#9bd3cb"/><path d="M38 ${71-dy}v6m12-2v6m34-7v5"/>`;
-      if(level>1)body+=`<g transform="translate(0 ${-h})"><path d="M15 59l17-19 49 13-12 25Z" fill="${color}"/><path d="M32 40l30-11 46 13-27 11Z" fill="#ffe9ba"/><path d="M69 78l12-25 27-11-5 19Z" fill="${color}"/><path d="M28 54l7-8 36 10" fill="none" stroke="#ffffff" opacity=".55"/></g>`;
-      else body+=awning;
-      if(level===0)body+=`<path d="M43 49V24h33v26Z" fill="#fff7df"/><path d="M52 36h15m-7-7v15" stroke="#799955"/>`;
-      if(level===1)body+=`<ellipse cx="58" cy="44" rx="20" ry="14" fill="#fff8d9"/><path d="M53 46l6-6 6 6" fill="none"/>`;
-      if(level===3)body+='<path d="M44 22V6l16 5-16 7" fill="#df725a"/>';
-      if(level===5)body+='<path d="M61-46l6 13 15 2-11 10 2 14-12-7-13 7 2-14-11-10 15-2Z" fill="#ffd456"/>';
-    }
-    // Only bundled geometric constants and numeric level data enter this SVG.
-    const top=level>=4?level===5?-51:-14:0;
-    wrap.innerHTML=`<svg aria-hidden="true" viewBox="-2 ${top} 124 ${120-top}" xmlns="http://www.w3.org/2000/svg"><g stroke="#79523d" stroke-width="${size}" stroke-linejoin="round" stroke-linecap="round"><ellipse cx="60" cy="98" rx="53" ry="16" fill="#75563a" opacity=".2" stroke="none"/>${body}</g></svg>`;
+      wrap.append(sprite(level && level!==2?`rank${level}`:'shops',t.art));
+    }else if(t.kind==='home')wrap.append(sprite('shops',24));
+    else wrap.append(sprite('tokens',{card:Market.eventType(t.i),train:2,fair:3,gift:t.i===17?7:4,tax:t.i===7?5:6}[t.kind]));
     return wrap;
+  }
+  function nextEvent(pos,type){
+    for(let n=1;n<=map.length;n++){
+      const t=map[(pos+n)%map.length];
+      if(t.kind==='card' && Market.eventType(t.i)===type)return {t,n};
+    }
+  }
+  function payoff(g,t,p){
+    if(t.kind==='card')return Market.benefit(g,p,'arts')?`抽卡 +${Market.benefit(g,p,'arts')}`:'停下抽卡';
+    if(t.kind==='shop'){
+      if(g.owner[t.i]===-1)return `售价 ${t.price}`;
+      if(g.lien[t.i]||g.shield[p]&&g.owner[t.i]!==p)return '免租';
+      if(g.owner[t.i]===p){const n=t.industry==='food'?Market.benefit(g,p,'food'):0;return n?`招牌菜 +${n}`:'免租';}
+      return `付租 ${rent(g,t.i)}`;
+    }
+    const bonus=k=>Market.benefit(g,p,k);
+    return {home:`补给 +${200+bonus('voyage')}`,gift:'免租券 +1',fair:`收入 ${100+15*open(g,p).length+bonus('garden')}`,train:bonus('resort')?`接待费 +${bonus('resort')}`:'车站补给',tax:`支出 ${t.i===7?75:95}`}[t.kind];
   }
   function die(n){
     const die=el('span','m-die');die.setAttribute('aria-label',`${n} 点`);
@@ -54,19 +51,26 @@
     const traveling=ui.trip!==g.trip&&!reduce();
     const rolling=ui.roll!==g.rollNo&&!reduce();
     const fresh=ui.step!==g.step||ui.phase!==g.phase||ui.trip!==g.trip;
-    if(fresh){ui.focus=g.phase==='roll' && g.travel?g.pos[g.travel.p]:here;ui.panel=g.phase==='debt'?'assets':'map';}
+    if(fresh){ui.focus=here;ui.panel=g.phase==='debt'?'assets':'map';}
     Object.assign(ui,{trip:g.trip,roll:g.rollNo,step:g.step,phase:g.phase});
     const canManage=playable&&['roll','buy','rest','debt'].includes(g.phase);
+    const event=g.phase==='draw'||g.phase==='letter';
+    if(event)ui.zoom=false;
     const area=el('div','m-window'),island=el('div','m-island'),park=el('div','m-park');
-    const date=el('b','m-day',`第 ${Math.ceil(g.step/2)} / ${g.days} 天`);
-    const inspect=el('div','m-preview'),caption=el('div','m-caption');
+    const inspect=button('',()=>{select(ui.focus);revealPanel();},'m-preview'),caption=el('span','m-caption');
     const dice=el('div',`m-dice${rolling?' rolling':''}`);
-    for(const number of g.dice.length?g.dice:[1,6])dice.append(die(number));
-    park.append(date,inspect,caption,dice);island.append(park);area.append(island);
+    if(g.phase==='walk')for(const number of g.dice)dice.append(die(number));
+    const set=el('div','m-display');
+    for(let j=0;j<5;j++){const glint=el('span',`m-shine shine${j}`,'✦');glint.setAttribute('aria-hidden','true');park.append(glint);}
+    const mascots=el('span','m-mascots');mascots.append(pet(0),pet(1));
+    inspect.hidden=g.phase==='walk';inspect.append(set,mascots,caption);park.append(inspect,dice);island.append(park);area.append(island);
     const panel=el('div','m-panel'),actions=el('div','m-actions');
     const act=(title,v,cls='a-primary',blocked=false)=>button(title,()=>move(v),cls,!playable||blocked);
     const alt=(title,v,blocked)=>act(title,v,'a-choice',blocked);
-    const zoom=button(ui.zoom?'全景':'放大地图',()=>{ui.zoom=!ui.zoom;setZoom();},'a-plain');
+    const zoom=button(ui.zoom?'全景':'放大地图',()=>{ui.zoom=!ui.zoom;setZoom();},'a-plain',event);
+    function revealPanel(){
+      requestAnimationFrame(()=>panel.scrollIntoView({behavior:reduce()?'instant':'smooth',block:'nearest'}));
+    }
     function center(i){
       if(!ui.zoom)return;
       const [x,y]=at(i);
@@ -78,59 +82,70 @@
     function select(i,detail=true){
       const t=map[i],owner=g.owner[i],lv=g.level[i];ui.focus=i;
       buttons.forEach((b,j)=>b.classList.toggle('selected',i===j));
-      const previewModel=t.kind==='shop'?shopModel(t,lv):null;
-      inspect.replaceChildren(previewModel?.canvas||model(t,lv,true));
-      caption.replaceChildren(el('strong','',t.name),el('small','',t.kind==='shop'?`${districts[t.d]} · ${g.lien[i]?'抵押中':levels[lv]} · ${lv?'租 '+rent(g,i):'价 '+t.price}`:'沿岛漫游 · '+(i+1)+' 号'));
+      set.replaceChildren(model(t,lv));
+      inspect.setAttribute('aria-label',`查看${title(t,lv)}详情`);
+      const status=t.kind==='shop'?`${districts[t.d]} · ${g.lien[i]?'抵押中':lv?lv+' 级 · 租 '+rent(g,i):'待售 '+t.price}`:payoff(g,t,p);
+      caption.replaceChildren(el('strong','',title(t,lv)+' ›'),el('small','',status));
       if(!detail)return;
       ui.panel='detail';panel.replaceChildren();
-      const head=row(el('strong','',`${i+1} · ${t.name}`),button('收起',()=>{ui.panel='map';panel.replaceChildren();},'a-plain'));
+      const head=row(el('strong','',`${i+1} · ${t.name}`),button('收起',()=>{ui.panel='map';panel.replaceChildren();select(here,false);},'a-plain'));
       panel.append(head);
       if(t.kind!=='shop'){panel.append(line(t.desc));return;}
-      const models=el('div','m-tiers'),display=el('div','m-showroom');
-      const exhibit=shopModel(t,lv,true),lighting=button('看夜景',()=>{
+      const models=el('div','m-tiers'),display=el('div','m-showroom'),industry=industries[t.industry];
+      const exhibit=shopModel(t,lv),lighting=button('看夜景',()=>{
         const dark=display.classList.toggle('dusk');exhibit.lights(dark);lighting.textContent=dark?'看白天':'看夜景';
       },'a-plain');
-      const summary=el('strong','',levels[lv]+' · '+t.name);
-      display.append(exhibit.canvas,summary,lighting,el('span','','左右拖动旋转'));
+      const summary=el('strong'),perk=el('div','m-perk');
+      display.append(exhibit.canvas,summary,lighting,el('span','','左右拖动旋转展台'));
       function switchLevel(l){
-        previewModel.setLevel(l);exhibit.setLevel(l);summary.textContent=levels[l]+' · '+t.name;
-        caption.textContent=`${t.name} · ${levels[l]}预览`;
-        Array.from(models.children).forEach((b,j)=>b.classList.toggle('live',j===l-1));
+        set.replaceChildren(model(t,l));exhibit.setLevel(l);
+        summary.textContent=`${l} 级 · ${title(t,l)}`;
+        caption.replaceChildren(el('strong','',title(t,l)),el('small','',`${l} 级预览 · 租 ${rent({...g,lien:[]},i,l)}`));
+        Array.from(models.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===l-1)));
       }
       for(let l=1;l<=5;l++){
-        const preview=button('',()=>switchLevel(l),l===lv?'live':'');
-        preview.append(model(t,l,true),el('small','',levels[l]),el('b','',rent({...g,lien:[]},i,l)));models.append(preview);
+        const preview=button('',()=>switchLevel(l));
+        preview.setAttribute('aria-pressed',String(l===(lv||1)));
+        preview.setAttribute('aria-label',`预览${l}级${title(t,l)}，租金${rent({...g,lien:[]},i,l)}`);
+        preview.append(el('small','',`${l} 级`),model(t,l),el('span','',title(t,l)),el('b','',rent({...g,lien:[]},i,l)));models.append(preview);
       }
-      panel.append(line(`${districts[t.d]} · ${owner===-1?'待售':names[owner]+'经营'} · 原价 ${t.price} · 每级 ${t.build}`),models,line('点建筑预览 · 下方是含当前街区加成的营业租金'));
-      if(owner===-1){panel.append(display);return;}
+      summary.textContent=`${lv||1} 级 · ${title(t,lv||1)}`;
+      perk.append(el('b','',industry.name),el('span','',`${industry.benefit}。三级起 ${industry.rate} 枚，五级 ${industry.rate*2} 枚。${t.industry==='craft'?'折后价至少比降级收入多 1 枚。':''}`));
+      const partner=owner===-1?null:Market.partners(g,i)[0];
+      panel.append(line(`${districts[t.d]} · ${owner===-1?'待售':names[owner]+'经营'} · 原价 ${t.price} · 每级 ${t.build}`),
+        models,line('点选等级看外观 · 数字为营业时的租金'),display,perk);
+      if(lv<5)panel.append(line(partner?`五级搭档：${title(partner,g.level[partner.i])}`:`升到${title(t,5)}，需再有一家同街区或同行业的店营业。`));
+      if(owner===-1)return;
       panel.append(line(g.lien[i]?`抵押停业中 · 赎回价 ${redeem(i)}`:`同区营业 ${district(g,i)}/3 家 · 租金加成 ${[0,0,25,60][district(g,i)]}%`));
-      if(!canManage||owner!==me){panel.append(display);return;}
+      if(!canManage||owner!==me)return;
       const ops=row(),debt=g.phase==='debt';
       if(g.lien[i])ops.append(act(`赎回 −${redeem(i)}`,['redeem',i],'a-primary',debt||g.cash[me]<redeem(i)));
       else{
         const cost=upgrade(g,me,i);
-        if(!debt && lv<5)ops.append(act(`升级 −${cost}`,['build',i],'a-primary',g.built||locked(g,i)||g.cash[me]<cost));
+        if(!debt && lv<5)ops.append(act(`升至${title(t,lv+1)} −${cost}`,['build',i],'a-primary',g.built||locked(g,i)||g.cash[me]<cost));
         ops.append(lv>1?alt(`降级 +${refund(i)}`,['sell',i]):alt(`抵押 +${t.loan}`,['loan',i]));
-        if(locked(g,i))panel.append(line('地标需要同区至少两家店同时营业。'));
         if(g.built)panel.append(line('本回合已建设，下回合可再升一级。'));
       }
-      panel.append(ops,display);
+      panel.insertBefore(ops,display);
     }
 
     const routes=g.phase==='walk'?[g.dice[0]+g.dice[1],...new Set(g.ticket[p]?g.dice:[])]:[];
     for(const t of map){
       const {i}=t,[x,y]=at(i),owner=g.owner[i],lv=g.level[i];
-      const b=button('',()=>select(i),`m-tile p${owner}`);
+      const b=button('',()=>{select(i);if(ui.zoom||g.phase==='walk')revealPanel();},`m-tile p${owner} ${t.kind}`);
+      if(event)b.disabled=true;
+      if(t.kind==='card')b.classList.add(Market.eventType(i)?'star':'wind');
       b.style.gridArea=`${y+1}/${x+1}`;b.style.setProperty('--district',colors[t.d]||'#f6c779');
-      b.setAttribute('aria-label',`${i+1} 号 ${t.name} ${lv?names[owner]+levels[lv]:t.kind==='shop'?'待售':''}`);
+      b.setAttribute('aria-label',`${i+1} 号 ${t.name} ${lv?names[owner]+' · '+title(t,lv):t.kind==='shop'?'待售':''}`);
       b.append(model(t,lv),el('span','m-zoom-name',t.name));
       if(lv)b.append(el('b','m-level',g.lien[i]?'押':lv));
       if(g.lien[i])b.classList.add('closed');
-      if(routes.some(n=>(here+n)%40===i))b.classList.add('route');
+      const steps=routes.find(n=>(here+n)%40===i);
+      if(steps){b.classList.add('route');b.append(el('span','m-steps',steps));}
       island.append(b);buttons.push(b);
     }
     for(const side of [0,1]){
-      const pawn=el('div',`m-pawn p${side}`),actor=pet(side);
+      const pawn=el('div',`m-pawn p${side}`),actor=sprite('tokens',10+side);
       pawn.append(actor);Object.assign(pawn.style,point(g.pos[side]));
       if(g.pos[0]===g.pos[1])pawn.classList.add('paired');
       if(at(g.pos[side])[0]===10)pawn.classList.add('right');
@@ -138,23 +153,45 @@
       if(traveling && g.travel.p===side){
         const {from,steps}=g.travel,count=Math.abs(steps),keys=[];
         for(let k=0;k<=count;k++)keys.push(point((from+k*Math.sign(steps)+40)%40));
-        const duration=160*count;
-        pawn.style.zIndex=6;pad.classList.add('m-busy');
+        const duration=Math.min(2600,175*count);
+        // While the piece walks, do not show an event or accept the next move.
+        if(ui.zoom){ui.zoom=false;setZoom();}
+        pawn.style.zIndex=6;pad.classList.add('m-busy','m-walking');actions.inert=park.inert=true;
         pawn.animate(keys,{duration,easing:'linear'}).finished.then(()=>{
-          pawn.style.zIndex='';pad.classList.remove('m-busy');center(g.pos[side]);
+          pawn.style.zIndex='';pad.classList.remove('m-busy','m-walking');actions.inert=park.inert=false;center(g.pos[side]);
         });
-        actor.animate([{transform:'translateY(0)'},{transform:'translateY(-32%) rotate(-9deg)'},{transform:'translateY(0)'}],{iterations:count,duration:160});
+        actor.animate([{transform:'translateY(0)'},{transform:'translateY(-32%) rotate(-9deg)'},{transform:'translateY(0)'}],{iterations:count,duration:duration/count});
       }
+    }
+    function directory(){
+      ui.panel='directory';panel.replaceChildren(el('strong','','商街图鉴 · 6 个行业 / 24 家店'));
+      const picker=el('div','m-categories'),grid=el('div','m-catalogue');
+      const info=el('div','m-perk');
+      function list(kind){
+        ui.category=kind;
+        const industry=industries[kind];
+        for(const b of picker.children)b.setAttribute('aria-pressed',String(b.textContent===industry.name));
+        info.replaceChildren(el('b','',`我的加成 ${Market.benefit(g,me,kind)}`),el('span','',`${industry.benefit}。三级起 ${industry.rate} 枚，五级翻倍。`));
+        grid.replaceChildren();
+        for(const t of map.filter(t=>t.industry===kind)){
+          const lv=g.level[t.i],b=button('',()=>{select(t.i);center(t.i);revealPanel();},'a-choice');
+          const copy=el('span');copy.append(el('small','',`${t.i+1} 号 · ${districts[t.d]}`),el('b','',title(t,lv)),
+            el('small','',`${lv?names[g.owner[t.i]]+' · '+(g.lien[t.i]?'抵押中':lv+' 级'):'待售 '+t.price}`),el('small','',`满级 · ${title(t,5)}`));
+          b.append(model(t,lv||1),copy);grid.append(b);
+        }
+      }
+      for(const [kind,industry] of Object.entries(industries))picker.append(button(industry.name,()=>list(kind),'a-choice'));
+      panel.append(picker,info,grid);list(ui.category||map[ui.focus]?.industry||'food');
     }
     function assets(){
       ui.panel='assets';panel.replaceChildren();
       for(const side of [me,1-me]){
         const shops=owned(g,side);
-        panel.append(el('b','',`${names[side]} · ${shops.length} 家店`),line(`慢行券 ${g.ticket[side]}　免租券 ${g.shield[side]}　建设券 ${g.coupon[side]}`));
+        panel.append(el('b','',`${names[side]} · ${shops.length} 家店`),line(`慢行券 ${g.ticket[side]}　免租券 ${g.shield[side]}　建设券 ${g.coupon[side]}　重掷券 ${g.reroll[side]}${g.surge[side]?' · 下次收租 +50%':''}`));
         const list=el('div','m-list');
         for(const t of shops){
           const b=button('',()=>{select(t.i);center(t.i);},'a-choice');
-          b.append(model(t,g.level[t.i]),el('span','',t.name),el('small','',g.lien[t.i]?'抵押中':`${levels[g.level[t.i]]} · 租 ${rent(g,t.i)}`));list.append(b);
+          b.append(model(t,g.level[t.i]),el('span','',title(t,g.level[t.i])),el('small','',g.lien[t.i]?'抵押中':`${g.level[t.i]} 级 · 租 ${rent(g,t.i)}`));list.append(b);
         }
         panel.append(list);
       }
@@ -165,7 +202,7 @@
       ui.panel='offer';panel.replaceChildren(el('b','','和对方换店或买卖'));
       function menu(side,title){
         const node=el('select','a-field');node.setAttribute('aria-label',title);node.append(new Option(`${title} · 不含店铺`,''));
-        for(const t of open(g,side))node.append(new Option(`${title} · ${t.name} ${levels[g.level[t.i]]}（${Market.value(g,t.i)}）`,t.i));
+        for(const t of open(g,side))node.append(new Option(`${title} · ${Market.title(t,g.level[t.i])} ${g.level[t.i]} 级（${Market.value(g,t.i)}）`,t.i));
         panel.append(node);return node;
       }
       const give=menu(me,'送出'),take=menu(1-me,'换回');
@@ -181,24 +218,74 @@
       for(const entry of g.notes)panel.append(line(entry));
       if(!g.notes.length)panel.append(line('还没有交易，先出发吧。'));
     }
-    function toggle(fn){if(panel.childElementCount && ui.panel===fn.name){ui.panel='map';panel.replaceChildren();}else fn();}
-    const tabs=row(button('资产与交易',()=>toggle(assets),'a-plain'),zoom,button('手账',()=>toggle(ledger),'a-plain'));
+    function showEvent(){
+      const type=Market.eventType(here),stage=el('div',`m-event ${type?'star':'wind'}`);
+      stage.setAttribute('aria-live','polite');
+      const title=el('div','m-ribbon',`${here+1} 号 · ${shop.name}`);
+      if(g.phase==='draw'){
+        const fan=el('div','m-fan');
+        for(let k=0;k<g.fan;k++){
+          const back=act('', ['draw',k], 'm-back');
+          back.setAttribute('aria-label',`翻开第 ${k+1} 张${shop.name}事件卡`);
+          back.style.setProperty('--tilt',`${(k-(g.fan-1)/2)*10}deg`);
+          back.style.setProperty('--delay',`${k*80}ms`);
+          back.append(el('span','m-foil','✦'),sprite('tokens',type),el('span','m-foil','✧'));
+          fan.append(back);
+        }
+        stage.append(title,fan,el('b','m-instruction',playable?'点一张牌，翻开奇遇':`等${names[p]}翻牌`));
+        actions.append(el('strong','',`${names[p]}停在${shop.name}`),line(type?'星邮卡 · 双人奇遇、经营奖励与星夜巴士':'风来信 · 路线变化、街区生意与意外开销'));
+      }else{
+        const [name,text]=letters[g.card],face=el('div','m-face');
+        face.append(sprite('postcards',g.card%16),el('strong','',name));stage.append(title,face);
+        if(Market.asksPartner(g.card))actions.append(el('b','m-ask',`这张卡由${names[g.turn]}决定`));
+        actions.append(el('div','m-question',text));
+        const choices=Market.options(g),r=el('div','m-decisions');
+        choices.forEach(({label},n)=>r.append(act(label,['resolve',n],n?'a-choice':'a-primary')));
+        actions.append(r);
+      }
+      park.append(stage);inspect.hidden=true;
+    }
+    function album(){
+      ui.panel='album';panel.replaceChildren(el('strong','',`岛上奇遇 · 本局已结算 ${g.album.length} 张`));
+      if(!g.album.length)panel.append(line('棋子停在金色问号或蓝色星月格，就会翻开一次奇遇。经过时不抽卡。'));
+      for(const {id,p,by,i,day,label} of g.album){
+        const item=el('div','m-entry'),copy=el('div');
+        copy.append(el('small','',`第 ${day} 天 · ${map[i].name} · ${names[p]}${by===p?'':' / '+names[by]+'选'}`),el('strong','',letters[id][0]),line(label));
+        item.append(sprite('postcards',id%16),copy);panel.append(item);
+      }
+    }
+    function toggle(fn){
+      if(panel.childElementCount && ui.panel===fn.name){ui.panel='map';panel.replaceChildren();}
+      else{fn();revealPanel();}
+    }
+    const tabs=row(button('资产交易',()=>toggle(assets),'a-plain'),button('行业图鉴',()=>toggle(directory),'a-plain'),zoom,button(`奇遇簿 ${g.album.length}`,()=>toggle(album),'a-plain'),button('手账',()=>toggle(ledger),'a-plain'));
     tabs.classList.add('m-tabs');
     const shop=map[here];
     const heading=title=>actions.append(el('strong','',title));
     switch(g.phase){
-      case 'roll':
-        actions.append(row(el('strong','',`${map[here].name} · 慢行券 ${g.ticket[p]}`),act('掷骰子','roll')));break;
+      case 'roll':{
+        const tag=el('div','m-location');tag.append(el('b','',`${here+1} 号 · ${title(shop,g.level[here])}`),el('small','',`慢行券 ${g.ticket[p]} · 重掷券 ${g.reroll[p]}`));
+        const roll=act('掷骰子','roll','a-primary m-roll');roll.prepend(die(5));roll.setAttribute('aria-label','掷骰子');
+        actions.append(row(tag,roll));
+        const ahead=el('div','m-ahead');
+        ahead.append(el('span','','停下抽卡'));
+        for(const type of [0,1]){
+          const {t,n}=nextEvent(here,type);
+          const link=button(`${t.name} · ${n} 步`,()=>{select(t.i);center(t.i);},'m-guide');
+          link.prepend(sprite('tokens',type));ahead.append(link);
+        }
+        actions.append(ahead);break;
+      }
       case 'walk':{
-        heading(`掷出 ${g.dice.join(' + ')} · 选落脚点`);
         const r=row();routes.forEach((n,k)=>{
           const destination=map[(here+n)%40],b=act(`${n} 步 · ${destination.name}`,n,k?'a-choice':'a-primary');
-          b.append(el('small','',k?'慢行券 −1':'正常前进'));r.append(b);
-        });actions.append(r);break;
+          b.append(el('small','',payoff(g,destination,p)),el('small','',k?'用慢行券 ×1':'正常前进'));r.append(b);
+        });actions.append(r);
+        if(g.reroll[p])actions.append(alt(`重掷两颗骰子 · 剩 ${g.reroll[p]} 张`,'reroll'));break;
       }
-      case 'rest':heading(`${shop.name} · 本次免租`);actions.append(act('结束回合','end'));break;
+      case 'rest':heading(`${title(shop,g.level[here])} · 本次免租`);actions.append(act('结束回合','end'));break;
       case 'buy':
-        heading(`${districts[shop.d]} · ${shop.name}　底租 ${rent(g,here,1)}`);
+        heading(`${industries[shop.industry].name} · ${title(shop,1)}　底租 ${rent(g,here,1)}`);
         actions.append(row(act(`买下 −${shop.price}`,'buy','a-primary',g.cash[p]<shop.price),alt('交给对方起拍','auction')));break;
       case 'auction':{
         const min=g.bid.price+10;
@@ -206,11 +293,7 @@
         actions.append(row(act(`出 ${min}`,['bid',min],'a-primary',g.cash[g.turn]<min),alt(`出 ${min+40}`,['bid',min+40],g.cash[g.turn]<min+40),alt('弃拍','pass')));break;
       }
       case 'station':heading(`抵达${shop.name}`);actions.append(row(alt('慢行券 −60','ticket',g.ticket[p]===3||g.cash[p]<60),act('领旅费 +40','cash')));break;
-      case 'draw':actions.append(act('抽一封岛上来信','draw','a-primary m-back'));break;
-      case 'letter':{
-        const [name,text]=letters[g.card],mail=el('div','m-mail');
-        mail.append(el('h3','',name),el('div','',text),act('收下并结算','resolve'));actions.append(mail);break;
-      }
+      case 'draw':case 'letter':showEvent();break;
       case 'debt':{
         const {amount,reason}=g.debt,max=Market.liquid(g,p);
         heading(`${reason} · 待付 ${amount}　现金 ${g.cash[p]}`);
@@ -219,17 +302,17 @@
         else actions.append(line(`还差 ${amount-g.cash[p]} 枚，点资产里的店铺降级或抵押。`));break;
       }
       case 'offer':{
-        const {give,take,extra}=g.trade,describe=i=>i===null?'无店铺':`${map[i].name}（${levels[g.level[i]]}）`;
+        const {give,take,extra}=g.trade,describe=i=>i===null?'无店铺':`${title(map[i],g.level[i])}（${g.level[i]} 级）`;
         heading(`${names[p]} 提出交易`);
         actions.append(line(`${names[p]} 给出：${describe(give)}${extra>0?' + '+extra+' 枚':''}`),line(`希望换回：${describe(take)}${extra<0?' + '+(-extra)+' 枚':''}`),row(alt('婉拒','no'),act('接受交易','yes')));break;
       }
     }
     pad.append(area,actions,tabs,panel);
     if(!g.result && g.notes.length)pad.append(el('div','m-log',g.notes.slice(0,2).join('　·　')));
-    pad.append(line('杏桃是猫，薄荷是狗 · 点地块查看详情'));
+
     const detail=ui.panel==='detail';select(ui.focus??target,detail);
-    if(ui.panel==='assets')assets();else if(ui.panel==='ledger')ledger();else if(ui.panel==='offer'&&g.phase==='roll'&&playable)offer();
-    if(rolling){pad.classList.add('m-busy');setTimeout(()=>pad.classList.remove('m-busy'),620);}
+    if(ui.panel==='assets')assets();else if(ui.panel==='directory')directory();else if(ui.panel==='ledger')ledger();else if(ui.panel==='album')album();else if(ui.panel==='offer'&&g.phase==='roll'&&playable)offer();
+    if(rolling){pad.classList.add('m-busy');actions.inert=true;setTimeout(()=>{pad.classList.remove('m-busy');actions.inert=false;},620);}
     requestAnimationFrame(setZoom);
   };
 })();
