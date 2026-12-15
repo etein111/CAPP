@@ -43,9 +43,8 @@ function pairedSession(token){
   }
   return session;
 }
-function launchPresence(onPair){
-  let token='';
-  if(location.protocol!=='file:'){
+function launchPresence(onPair,token=''){
+  if(!token && location.protocol!=='file:'){
     const invite=new URLSearchParams(location.hash.slice(1)).get('join');
     if(invite){token=invite;try{sessionStorage.setItem(deviceKey,token);localStorage.setItem(deviceKey,token);history.replaceState(null,'',location.pathname);}catch{}}
     else try{token=sessionStorage.getItem(deviceKey)||localStorage.getItem(deviceKey)||'';if(token)sessionStorage.setItem(deviceKey,token)}catch{}

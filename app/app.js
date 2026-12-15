@@ -42,9 +42,9 @@
       });
       const home=mountApartment(q('#pw-room'),{house:'apartment.webp',prop:key=>key+'.webp',resident:(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`},()=>{});
       q('#both-now').addEventListener('motionchange',e=>home.animate(e.detail));
-      launchPresence((pair,token)=>{
+      phoneSession(device=>launchPresence((pair,token)=>{
         home.setPair(pair);
         arcade ||= mountArcade(token,render);
         arcade.setPair(pair);
-      });
+      },device));
     })();

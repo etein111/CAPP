@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="apricot" x2="0" y2="1">
+      <stop stop-color="#ffead1"/><stop offset="1" stop-color="#f6a294"/>
+    </linearGradient>
+    <path id="cat" d="M-111-38Q-116-141-93-137Q-77-136-40-97Q-7-105 39-97Q89-143 100-137Q115-126 111-43C169 65 85 97 0 97S-170 69-111-38Z"/>
+    <clipPath id="mark"><use href="#cat"/></clipPath>
+    <g id="cheeks" fill="#ffb4ac" stroke="none">
+      <ellipse cx="-74" cy="38" rx="21" ry="12"/><ellipse cx="74" cy="38" rx="21" ry="12"/>
+      <g fill="#54382d"><ellipse cx="-46" cy="7" rx="10.5" ry="14"/><ellipse cx="46" cy="7" rx="10.5" ry="14"/></g>
+    </g>
+  </defs>
+  <path fill="url(#apricot)" d="M0 0H512V512H0Z"/>
+  <path fill="#ffdfbc" d="M0 429Q201 351 512 435V512H0Z"/>
+  <path fill="#eb716d" d="M256 138C136 76 226 18 256 74C286 18 376 76 256 138Z"/>
+  <path fill="#fff9e8" d="M131 56q1 31 26 32q-26 2-26 32q-4-30-26-32q22-4 26-32M395 73q2 21 18 24q-18 3-18 23q-2-21-18-23q16-3 18-24"/>
+  <g stroke="#604134" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+    <g transform="translate(354 282)rotate(9)scale(.96)">
+      <path fill="#fffdfa" d="M-103-55Q-112-136-86-139Q-72-140-34-104Q0-113 40-104Q93-164 103-124Q111-103 103-61Q129-42 119-24Q143-14 129 14Q146 43 112 57Q103 91 57 90Q35 107 0 99Q-35 107-57 90Q-103 91-112 57Q-147 43-129 14Q-143-14-119-24Q-131-44-103-55Z"/>
+      <path fill="#ffc1b9" stroke="none" d="M-85-79L-87-115L-58-93ZM85-79L87-115L58-93Z"/>
+      <use href="#cheeks"/>
+      <ellipse cx="0" cy="19" rx="15" ry="11" fill="#54382d" stroke="none"/>
+      <path fill="none" stroke-width="7" d="M0 28V38M-25 34Q-17 52 0 38Q17 52 25 34"/>
+    </g>
+    <g transform="translate(156 300)rotate(-8)scale(.96)">
+      <use href="#cat" fill="#fffaf0" stroke="none"/>
+      <g clip-path="url(#mark)" stroke="none">
+        <path fill="#edaa59" d="M-135-20Q-14-28-8-139V-155H-135Z"/>
+        <path fill="#755347" d="M135-22Q31-34 22-110V-155H135Z"/>
+      </g>
+      <use href="#cat" fill="none"/>
+      <path fill="#ffc0b6" stroke="none" d="M-91-70L-92-114L-61-86ZM92-72L92-114L60-88Z"/>
+      <use href="#cheeks"/>
+      <path fill="#db8780" stroke="none" d="M-11 18Q0 13 11 18Q9 30 0 31Q-10 27-11 18Z"/>
+      <path fill="none" stroke-width="7" d="M-19 36Q-12 50 0 36Q12 50 19 36M-104 23l-27-6M-103 44l-24 6M104 23l27-6M104 44l24 6"/>
+    </g>
+  </g>
+</svg>
