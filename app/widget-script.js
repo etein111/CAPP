@@ -6,7 +6,8 @@ const identity = 'capp.widget.' + ticket.slice(0, 16);
 const fm = FileManager.local();
 const snapshot = fm.joinPath(fm.libraryDirectory(), identity + '.json');
 const labels = {idle:'空闲中', work:'正在工作', game:'正在玩游戏', calligraphy:'正在写字', school:'上学路上',
-  sleep:'睡得正香', eat:'正在吃饭', bath:'正在洗澡', toilet:'在上厕所', cook:'正在做饭'};
+  sleep:'睡得正香', eat:'正在吃饭', bath:'正在洗澡', toilet:'在上厕所', cook:'正在做饭',
+  outing:'和朋友出去玩', hotpot:'正在吃火锅', lesson:'正在上课'};
 const small = config.widgetFamily === 'small';
 const w = new ListWidget();
 w.setPadding(10, 12, 10, 12);

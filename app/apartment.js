@@ -3,12 +3,12 @@ function mountApartment(root,art){
   const q=s=>root.querySelector(s),stage=q('.home-diorama'),rail=q('.room-rail'),copy=q('.room-copy');
   const map=q('.room-map'),title=q('.room-title'),signs=q('.room-signs'),furniture=q('#lf-furniture');
   const actors=[q('.kitty'),q('.pup')],roles=['cat','dog'];
-  const activity={work:0,game:0,calligraphy:0,idle:0,sleep:1,cook:2,eat:2,school:3,bath:4,toilet:4};
+  const activity={work:0,game:0,calligraphy:0,idle:0,lesson:0,hotpot:2,outing:3,sleep:1,cook:2,eat:2,school:3,bath:4,toilet:4};
   const desks={work:'work-desk',game:'game-desk',calligraphy:'ink-desk'};
   // IDs retain the order of the original four furniture slots. The bathroom is off the hall.
   const doors=[[[3,'↙ 玄关'],[2,'↖ 厨房']],[[2,'↓ 厨房'],[4,'↘ 卫生间']],
     [[3,'↓ 玄关'],[0,'客厅 →'],[4,'↑ 卫生间']],[[2,'↖ 开放厨房'],[0,'客厅 →']],[[2,'↓ 厨房'],[1,'↑ 卧室']]];
-  const actions=[['work','game','calligraphy'],['sleep'],['cook','eat'],['school'],['bath','toilet']];
+  const actions=[['work','game','calligraphy','lesson'],['sleep'],['cook','eat','hotpot'],['school','outing'],['bath','toilet']];
   const labels=Object.fromEntries(petActivities.map(([a,n])=>[a,n]));
   let pair,store,current=3,me=0,state,save,shop,draft,baseline,selected,tab,drag,busy=false,saving=false;
   let stopped=matchMedia('(prefers-reduced-motion: reduce)').matches;

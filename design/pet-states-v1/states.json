@@ -405,6 +405,138 @@
         "width": 315,
         "height": 436
       }
+    },
+    {
+      "id": "cat-outing",
+      "label": "三花 · 和朋友出去玩",
+      "image": "cat-outing.png",
+      "contentBounds": {
+        "x": 50,
+        "y": 68,
+        "width": 459,
+        "height": 394
+      }
+    },
+    {
+      "id": "cat-hotpot",
+      "label": "三花 · 吃火锅",
+      "image": "cat-hotpot.png",
+      "contentBounds": {
+        "x": 66,
+        "y": 37,
+        "width": 442,
+        "height": 431
+      }
+    },
+    {
+      "id": "cat-lesson",
+      "label": "三花 · 上课",
+      "image": "cat-lesson.png",
+      "contentBounds": {
+        "x": 53,
+        "y": 49,
+        "width": 474,
+        "height": 417
+      }
+    },
+    {
+      "id": "samoyed-outing",
+      "label": "萨摩耶 · 和朋友出去玩",
+      "image": "samoyed-outing.png",
+      "contentBounds": {
+        "x": 50,
+        "y": 88,
+        "width": 459,
+        "height": 374
+      }
+    },
+    {
+      "id": "samoyed-hotpot",
+      "label": "萨摩耶 · 吃火锅",
+      "image": "samoyed-hotpot.png",
+      "contentBounds": {
+        "x": 66,
+        "y": 55,
+        "width": 442,
+        "height": 413
+      }
+    },
+    {
+      "id": "samoyed-lesson",
+      "label": "萨摩耶 · 上课",
+      "image": "samoyed-lesson.png",
+      "contentBounds": {
+        "x": 53,
+        "y": 66,
+        "width": 474,
+        "height": 400
+      }
+    },
+    {
+      "id": "tusong-outing",
+      "label": "土松 · 和朋友出去玩",
+      "image": "tusong-outing.png",
+      "contentBounds": {
+        "x": 50,
+        "y": 97,
+        "width": 459,
+        "height": 365
+      }
+    },
+    {
+      "id": "tusong-hotpot",
+      "label": "土松 · 吃火锅",
+      "image": "tusong-hotpot.png",
+      "contentBounds": {
+        "x": 66,
+        "y": 59,
+        "width": 442,
+        "height": 409
+      }
+    },
+    {
+      "id": "tusong-lesson",
+      "label": "土松 · 上课",
+      "image": "tusong-lesson.png",
+      "contentBounds": {
+        "x": 53,
+        "y": 73,
+        "width": 474,
+        "height": 393
+      }
+    },
+    {
+      "id": "pig-outing",
+      "label": "猪猪 · 和朋友出去玩",
+      "image": "pig-outing.png",
+      "contentBounds": {
+        "x": 50,
+        "y": 93,
+        "width": 459,
+        "height": 369
+      }
+    },
+    {
+      "id": "pig-hotpot",
+      "label": "猪猪 · 吃火锅",
+      "image": "pig-hotpot.png",
+      "contentBounds": {
+        "x": 66,
+        "y": 60,
+        "width": 442,
+        "height": 408
+      }
+    },
+    {
+      "id": "pig-lesson",
+      "label": "猪猪 · 上课",
+      "image": "pig-lesson.png",
+      "contentBounds": {
+        "x": 53,
+        "y": 74,
+        "width": 474,
+        "height": 392
+      }
     }
   ]
 }

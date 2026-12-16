@@ -202,6 +202,12 @@ function mountLife(home,gifts,save){
     const a=pair.cat.pose.split('-')[1],b=pair.dog.pose.split('-')[1];
     if(a==='sleep'&&b==='sleep')return '一起睡着了，晚安留在枕头边。';
     if(a==='idle'&&b==='idle')return '都空闲，来一个隔空抱抱吧。';
+    if(a==='hotpot'&&b==='hotpot')return '隔着两口锅，也想把第一颗丸子夹给你。';
+    if(a==='lesson'&&b==='lesson')return '偷偷传张小纸条，约好下课见。';
+    if(a==='outing'&&b==='outing')return '各自拍一张今天最喜欢的风景，回来交换吧。';
+    if((me?a:b)==='outing')return '等你玩回来，想听听今天的趣事。';
+    if((me?a:b)==='lesson')return '给下课的你留一句悄悄话。';
+    if((me?a:b)==='hotpot')return '今天吃的是什么锅底呀？';
     if(a==='work'&&['school','calligraphy'].includes(b))return '一起专注，咖啡放在手边。';
     if(a==='cook'&&b==='eat'||b==='cook'&&a==='eat')return '一个掌勺，一个尝味，刚刚好。';
     return pair[me?'cat':'dog'].pose.endsWith('sleep')?'对方已经睡着，留张醒来看得到的便签吧。':'从这里送去一点想念。';

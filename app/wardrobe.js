@@ -40,6 +40,15 @@ const Wardrobe=(()=>{
     rig[pet+'-bath']=[177,70,12,.65,...rig['cat-bath'].slice(4)];
     rig[pet+'-toilet']=[118,46,0,.86,103,152,'M70 140Q97 158 137 140L136 165Q106 180 70 164Z'];
   }
+  // Shared body contours leave the camera, chopsticks and book in front.
+  for(const [pet,dx,dy,angle] of [['cat',0,-5,1],['samoyed',-6,0,-8],['tusong',-2,4,-5],['pig',0,-1,0]]){
+    rig[pet+'-outing']=[111+dx,69+dy,angle-6,.83,142,171,
+      'M72 156Q109 174 156 158L152 184L157 203L141 206L144 182L127 172L86 169L77 184L78 200L71 197Z'];
+    rig[pet+'-hotpot']=[148+dx,52+dy,angle+4,.84,154,156,
+      'M93 141Q145 161 195 142L185 160L166 166L130 164L128 146L109 148Z'];
+    rig[pet+'-lesson']=[142+dx,58+dy,angle-3,.84,144,162,
+      'M106 149Q142 166 191 146L184 166Q162 167 145 173Q128 168 112 168Z'];
+  }
   const palettes=[null,['#ff98a2','#ffdfcc','#90c98d'],['#7fc9e7','#d7f6ff','#ff866a'],['#b6a1ed','#ffedce','#ffca5e'],['#85d9bd','#dcf6d8','#ffcd54']];
   const ink='#654336',cream='#fff9e9';
   function costume(c,id,[head,body,fx],t=0,onlyFx=false,landmarks){

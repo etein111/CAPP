@@ -52,7 +52,7 @@ class ChatTest(unittest.TestCase):
 
     def test_daily_poses_are_scoped_to_each_pet_and_survive_restart(self):
         status = '/api/status'
-        for activity in ('sleep', 'eat', 'bath', 'toilet', 'cook'):
+        for activity in ('sleep', 'eat', 'bath', 'toilet', 'cook', 'outing', 'hotpot', 'lesson'):
             for role, other, pet in [('cat', 'dog', 'cat'), ('dog', 'cat', 'samoyed')]:
                 record = {'name': '小团子', 'pose': f'{pet}-{activity}'}
                 self.call(role, status, record)
@@ -61,15 +61,15 @@ class ChatTest(unittest.TestCase):
         self.tearDown()
         self.start_server()
         restored = self.call('cat', status)
-        self.assertEqual(restored['cat']['pose'], 'cat-cook')
-        self.assertEqual(restored['dog']['pose'], 'samoyed-cook')
+        self.assertEqual(restored['cat']['pose'], 'cat-lesson')
+        self.assertEqual(restored['dog']['pose'], 'samoyed-lesson')
 
     def test_shared_characters_do_not_swap_or_merge_players(self):
         status = '/api/status'
         tokens = self.app.tokens.copy()
         for look in ('pig', 'tusong'):
             for action in ('work', 'game', 'calligraphy', 'school', 'idle',
-                           'sleep', 'eat', 'bath', 'toilet', 'cook'):
+                           'sleep', 'eat', 'bath', 'toilet', 'cook', 'outing', 'hotpot', 'lesson'):
                 pose = f'{look}-{action}'
                 for role, name in [('cat', '芝麻'), ('dog', '米粒')]:
                     record = {'name': name, 'pose': pose}
@@ -86,7 +86,7 @@ class ChatTest(unittest.TestCase):
         both = self.call('dog', status)
         self.assertEqual(both['me'], 'dog')
         self.assertEqual(both['cat'], {'name': '芝麻', 'pose': 'pig-work'})
-        self.assertEqual(both['dog'], {'name': '米粒', 'pose': 'tusong-cook'})
+        self.assertEqual(both['dog'], {'name': '米粒', 'pose': 'tusong-lesson'})
 
     def test_first_visit_retry_and_restart(self):
         self.assertEqual(self.call('cat'), {'items': [], 'more': False})

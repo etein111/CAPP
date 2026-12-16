@@ -12,6 +12,14 @@ SOURCE = Path(os.getenv('CAPP_ART', ROOT.parent / 'design' / 'pet-states-v1'))
 OUT = ROOT / 'motion'
 # Each frame is 83 ms; the last frame wraps into the first without a duplicate.
 POSES = {
+    'cat-outing': (40, [(186,243),(272,235)]), 'cat-hotpot': (42, [(242,199),(328,207)]),
+    'cat-lesson': (46, [(244,217),(330,214)]),
+    'samoyed-outing': (42, [(208,217),(278,200)]), 'samoyed-hotpot': (45, [(268,177),(340,173)]),
+    'samoyed-lesson': (48, [(267,192),(338,178)]),
+    'tusong-outing': (38, [(206,239),(292,223)]), 'tusong-hotpot': (40, [(262,198),(349,198)]),
+    'tusong-lesson': (44, [(264,214),(350,202)]),
+    'pig-outing': (44, [(166,219),(298,205)]), 'pig-hotpot': (46, [(227,172),(359,181)]),
+    'pig-lesson': (50, [(225,192),(358,184)]),
     'cat-work': (36, [(280,295),(363,290)]), 'cat-game': (36, [(258,259),(344,255)]),
     'cat-idle': (48, [(221,304),(316,306)]), 'samoyed-calligraphy': (42, [(245,250),(328,259)]),
     'samoyed-school': (36, [(330,148),(388,126)]), 'samoyed-idle': (48, [(246,192),(322,163)]),
@@ -67,7 +75,33 @@ def remap(key,x,y,t):
         dx[:]-=m*angle*(y-cy);dy[:]+=m*angle*(x-cx)
     pet,pose=key.split('-')
     pig=pet=='pig'
-    if key=='pig-idle':
+    if pose=='outing':
+        step=sin(2*a)
+        # Offset the two skips and swing the camera with a slight delay.
+        move(227,270,198,300,3*step,-14*step**2)
+        move(434,331,101,180,3*cos(2*a),-18*cos(2*a)**2)
+        turn(224,303,.045*step,soft(225,198,208,162))
+        move(113,316,42,58,7*sin(4*a),-9*step**2)
+        move(225,378,64,46,8*sin(2*a-.5),3*step)
+        move(185,430,50,40,12*step,-8*step)
+        move(298,423,49,45,-12*step,9*step)
+    elif pose=='hotpot':
+        bite=(1-cos(a))*.5
+        move(286,173,210,130,-9*bite,13*bite)
+        # Lift both the chopsticks and slice together, leaving the pot still.
+        move(176,287,135,51,19*bite,-23*bite)
+        move(232,307,53,36,9*bite,-10*bite)
+        move(410,307,50,36,0,4*sin(3*a))
+        move(479,292,34,65,5*sin(2*a),10*cos(2*a))
+    elif pose=='lesson':
+        wave=max(0,sin(a))
+        turn(281,289,.052*sin(a),soft(271,176,165,144))
+        move(275,200,151,117,0,6*sin(2*a))
+        move(121,263,68,81,10*wave*sin(5*a),-24*wave)
+        write=max(0,-sin(a))
+        move(397,332,54,54,12*write*sin(6*a),-5*write*cos(6*a))
+        move(414,263,31,56,7*write*sin(6*a),0)
+    elif key=='pig-idle':
         # A puzzled sway, then one small wave. Keep the shorts and feet planted.
         turn(289,323,.075*sin(a),soft(287,175,231,188))
         move(289,205,185,168,0,-6*cos(2*a))

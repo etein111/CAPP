@@ -214,7 +214,7 @@ const ThemeSkins=(()=>{
     function actionCloth(id,i,[,,,,x,y,path]){
       const [base,trim,accent]=colors[i];
       const shapePath=new Path2D(path);
-      if(!/-(sleep|toilet|bath|cook)$/.test(id)){
+      if(!/-(sleep|toilet|bath|cook|hotpot|lesson)$/.test(id)){
         // Composite the complete accessory behind the pet, not each stroke in reverse.
         const accessory=document.createElement('canvas');accessory.width=accessory.height=288;
         const rear=studio(accessory.getContext('2d'));
@@ -281,5 +281,5 @@ const ThemeSkins=(()=>{
     if(!full(id,body))return [x,y];
     const [a,b,s]=heads[id.split('-')[0]];return [144+(x-a)*s,115+(y-b)*s];
   }
-  return {details,base,layers,eye,full};
+  return {details,base,layers,eye,full,headProfile:pet=>heads[pet]};
 })();

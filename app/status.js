@@ -4,7 +4,8 @@ const petActivities = [
   ['work','工作','正在工作'], ['game','玩游戏','正在玩游戏'],
   ['calligraphy','写字','正在写字'], ['school','上学','上学路上'],
   ['idle','空闲','空闲中'], ['sleep','睡觉','睡得正香'], ['eat','吃饭','正在吃饭'],
-  ['bath','洗澡','正在洗澡'], ['toilet','上厕所','在上厕所'], ['cook','做饭','正在做饭']
+  ['bath','洗澡','正在洗澡'], ['toilet','上厕所','在上厕所'], ['cook','做饭','正在做饭'],
+  ['outing','朋友出游','和朋友出去玩'], ['hotpot','吃火锅','正在吃火锅'], ['lesson','上课','正在上课']
 ];
 const petProfiles = Object.fromEntries(Object.keys(petNames).map(look=>{
   const actions=petActivities.filter(([act])=>{
@@ -85,7 +86,8 @@ function mountStatus(root, store, source) {
     draft=poses.find(([id])=>id===`${look}-${activity}`)?.[0] || `${look}-idle`;
     if (suggestedName) q('input').value=petNames[look];
     q('.choices').replaceChildren();
-    q('.choices').classList.toggle('ten',poses.length===10);
+    // Keep the three shared outings and activities together in the final row.
+    q('.choices').classList.toggle('wide-set',poses.length===13);
     for (const [pose,label] of poses) {
       const b=document.createElement('button'), img=new Image(), span=document.createElement('span');
       b.type='button';b.dataset.pose=pose;img.alt='';span.textContent=label;
