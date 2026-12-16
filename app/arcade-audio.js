@@ -187,6 +187,11 @@ function mountArcadeAudio(area) {
       case 'lock':tap(0,342,.18);tap(.052,656,.22);break;
       case 'pair':bells([659,784,1047]);break;
       case 'reveal':bells([494,740]);break;
+      case 'debit':bells([784,523],.09);break;
+      case 'whistle':tone(0,466,.38,.13,660);tone(.17,587,.36,.1,784);break;
+      case 'festival':bells([523,659,784,1047,988,784],.105);break;
+      case 'drizzle':rustle(0,2300,.48,.23);tone(.1,740,.16,.1,540);tone(.33,880,.22,.1,660);break;
+      case 'shutter':tap(.32,440,.23);rustle(.34,4400,.12,.36);tap(.41,335,.2);break;
       case 'coin':bells([988,1319],.075);break;
       case 'build':for(const t of [.23,.50,.77])tap(t,260,.27);tone(.93,659,.24,.15);tone(1.05,988,.42,.15);break;
       case 'dice':[0,.047,.105,.18,.24,.346,.48,.56].forEach((at,i)=>tap(at,i%2?650:410,.19));break;
@@ -194,18 +199,21 @@ function mountArcadeAudio(area) {
     }
   }
   function market(prev,g,reduce) {
-    const moved=prev.trip!==g.trip;
-    const count=moved?Math.abs(g.travel.steps):0;
+    const motion=g.motion;
+    if(!motion||motion.id!==(prev.motion?.id||0)+1)return 0;
+    const count=prev.trip!==g.trip?Math.abs(g.travel.steps):0;
+    const lead=!reduce&&motion.event&&(motion.event==='travel'||!motion.items?.length)?1.18:0;
     const duration=reduce?0:Tables.travelDuration(count)/1000;
+    const pause=!reduce&&motion.home?1.12:0,landing=lead+duration+pause;
     if(prev.rollNo!==g.rollNo)effect('dice');
-    if(duration)for(let i=1;i<=count;i++)effect('step',duration*i/count,i);
+    if(duration)for(let i=1;i<=count;i++)effect('step',lead+duration*i/count+(g.travel.from+i>Market.map.length?pause:0),i);
     if(g.phase==='letter'&&prev.phase!=='letter')effect('draw');
-    else if(g.phase==='draw'&&moved)effect('reveal',duration);
-    else if(g.receipt?.kind==='rent'){effect('coin',duration);if(!reduce)effect('coin',duration+.5);}
-    else if(g.level.some((n,i)=>n>prev.level[i]))effect(reduce?'lock':'build');
-    else if(g.cash.some((n,i)=>n!==prev.cash[i])||g.owner.some((n,i)=>n!==prev.owner[i]))effect('coin',duration);
-    else if(!moved&&prev.rollNo===g.rollNo)effect('lock');
-    return duration;
+    else if(g.phase==='draw'&&count)effect('reveal',landing);
+    else if(g.receipt?.kind==='build')effect(reduce?'lock':'build',landing);
+    else if(g.receipt?.kind==='shield')effect('reveal',landing);
+    else if(reduce&&motion.entries.length)effect('coin');
+    else if(!count&&prev.rollNo===g.rollNo&&!motion.event&&!motion.entries.length)effect('lock');
+    return landing;
   }
   function change(prev,g,player) {
     if(prev?.id!==g.id){effect('start');return;}
@@ -220,6 +228,14 @@ function mountArcadeAudio(area) {
       case 'four':delay=reduce?0:.375;effect('drop',delay);break;
       case 'boxes':effect('brush');if(scored)effect('pair',.07);break;
       case 'market':delay=market(prev,g,reduce);break;
+      case 'mine':
+        if(g.last && prev.casts!==g.casts){
+          const {down,total}=Mine.timing(g.last);
+          delay=reduce?0:total/1000;
+          effect('slide');effect('lock',reduce?0:down/1000);
+          if(g.last.points)effect(g.last.points>=250?'pair':'coin',delay);
+        }else effect(g.phase==='dig'?'start':g.turn===prev.turn?'coin':'lock');
+        break;
       case 'memory':effect('paper');if(scored)effect('pair',.1);break;
       case 'snacks':effect('snack',0,g.took);break;
       case 'puzzle':effect('slide');break;

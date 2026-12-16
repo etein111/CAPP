@@ -274,17 +274,18 @@ const Arcade = (() => {
       return `客人 ${demand} 位 · 售出 ${sold.join(' / ')} · 净赚 ${profit.join(' / ')}`;
     });
   games.market=Market.game;
+  games.mine=Mine.game(check);
   const advanced=ArcadePlus.build({games,range,shuffle,pick,check,index,next,finish,compare,ray,
     directions,flips,legal,sealed,questions,hands,borders,neighbors,slide,solved});
-  function engine(g){return g.plus?advanced[g.kind]:games[g.kind];}
-  const modes={market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6],boxes:[3,4,5],
+  function engine(g){return g.kind==='market'?Market.forGame(g).game:g.plus?advanced[g.kind]:games[g.kind];}
+  const modes={mine:[3,5,8,103,105,108],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6],boxes:[3,4,5],
     puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8],snacks:[1,3],auction:[6,9],four:[7,9]};
   const pools={
     prize:['今晚一起看的电影由你挑。','点播一首对方哼的歌。','下次见面的第一份甜点由你选。','收一条只夸你的语音。','给下一次视频约会选个主题。','获得一张睡前故事点播券。'],
     dare:['用自家宠物的口吻说晚安。','模仿对方宠物，发一张表情照。','给两只编一个 20 秒的故事。','用三个小细节夸夸对方。','画一幅 30 秒小肖像送给对方。','给对方录一段清晨叫醒铃声。'],
     together:['互发一张今天看到的天空。','一起选出下次约会的第一站。','各分享一首最近循环的歌。','交换一个还没告诉对方的小愿望。','各用三个词形容第一次见面。']
   };
-  const bonuses={market:10,sketch:8,gomoku:8,reversi:8,cafe:8,boxes:8,auction:6,quiz:6,memory:6,code:6,four:6,puzzle:8,snacks:4,rps:4};
+  const bonuses={mine:12,market:10,sketch:8,gomoku:8,reversi:8,cafe:8,boxes:8,auction:6,quiz:6,memory:6,code:6,four:6,puzzle:8,snacks:4,rps:4};
   function fresh() {
     return {rev:0,stars:15,fed:false,collection:[],draws:0,lastGift:-1,boxNote:'',game:null,serial:0,
       cards:[],history:[],stats:[0,0,0,0,0],custom:{prize:[],dare:[],together:[]}};
@@ -307,7 +308,7 @@ const Arcade = (() => {
     s.stars+=stars;g.result.stars=stars;
     Living.progress(s,w==='miss'?1:g.plus?4:3,g.kind);
     s.stats[[0,1,'tie','team','miss'].indexOf(w)]++;
-    s.history.unshift({id:g.id,kind:g.kind,winner:w,stars,why:g.result.why});
+    s.history.unshift({id:g.id,kind:g.kind,winner:w,stars,why:g.kind==='market'?Market.forGame(g).world.name+' · '+g.result.why:g.result.why});
     s.history=s.history.slice(0,20);
     const issue=(type,owner)=>{
       const text=pick(options(s,type));
@@ -349,26 +350,30 @@ const Arcade = (() => {
   function matches(s) {
     return [s.game,...Object.values(s.saved||{})].filter(Boolean);
   }
+  // Each destination keeps a separate board. Keep the original key for legacy games.
+  function slot(g){return g.kind==='market' && g.world && g.world!=='island'?'market:'+g.world:g.kind;}
   function foreground(s,g) {
     if(s.game===g)return;
     s.saved ||= {};
-    if(s.game && s.game.kind!==g.kind)s.saved[s.game.kind]=s.game;
-    delete s.saved[g.kind];
+    if(s.game && slot(s.game)!==slot(g))s.saved[slot(s.game)]=s.game;
+    delete s.saved[slot(g)];
     s.game=g;
   }
   function choiceFor(choice) {
-    const [kind,mode,plus=false]=Array.isArray(choice)?choice:[choice];
+    const [kind,mode,plus=false,world]=Array.isArray(choice)?choice:[choice];
     check(typeof plus==='boolean'&&(!plus||Object.hasOwn(advanced,kind)));
     check(typeof kind==='string' && Object.prototype.hasOwnProperty.call(games,kind));
     check(mode===undefined || modes[kind].includes(mode));
-    return [kind,mode??modes[kind][0],plus];
+    check(world===undefined || (kind==='market' && Market.worlds.some(w=>w.id===world)),'地图不存在。');
+    return [kind,mode??modes[kind][0],plus,kind==='market'?(world??'island'):undefined];
   }
   function start(s,p,choice) {
-    const [kind,mode,plus]=choiceFor(choice);
-    const previous=matches(s).find(game=>game.kind===kind);
+    const [kind,mode,plus,world]=choiceFor(choice);
+    const previous=matches(s).find(game=>slot(game)===slot({kind,world}));
     check(!previous || previous.result,'这款游戏已有进行中的对局，请直接继续。');
     const first=previous?1-previous.first:p;
     const g={id:++s.serial,kind,mode:mode??modes[kind][0],first,turn:first,notes:[],score:[0,0],result:null};
+    if(kind==='market')g.world=world??'island';
     if(replayable.includes(kind))g.record=[];
     if(plus)g.plus=true;
     engine(g).init(g);foreground(s,g);
@@ -383,10 +388,10 @@ const Arcade = (() => {
     check(rev===s.rev || merge,'局面刚更新，请确认后再试。');
     switch (op) {
       case 'invite': {
-        const [kind,mode,plus]=choiceFor(v),match=matches(s).find(m=>m.kind===kind&&!m.result);
+        const [kind,mode,plus,world]=choiceFor(v),match=matches(s).find(m=>slot(m)===slot({kind,world})&&!m.result);
         check(!match||match.mode===mode&&!!match.plus===plus,'请从正在玩的对局邀请对方。');
         check(s.invite?.status!=='pending'||s.invite.from===p,'先回应对方的邀请吧。');
-        s.invite={id:s.rev+1,from:p,kind,mode,plus,match:match?.id||null,status:'pending'};
+        s.invite={id:s.rev+1,from:p,kind,mode,plus,world,match:match?.id||null,status:'pending'};
         break;
       }
       case 'accept':case 'decline':case 'cancelInvite': {
@@ -397,7 +402,7 @@ const Arcade = (() => {
           if(card.match){
             const target=matches(s).find(m=>m.id===card.match&&!m.result);
             check(target,'这局已经结束了。');foreground(s,target);
-          }else start(s,card.from,[card.kind,card.mode,card.plus]);
+          }else start(s,card.from,[card.kind,card.mode,card.plus,card.world]);
           card.match=s.game.id;card.status='accepted';
         }else card.status=op==='decline'?'declined':'cancelled';
         break;
@@ -413,7 +418,7 @@ const Arcade = (() => {
         break;
       case 'leave': {
         check(g && !g.result && v===g.id);
-        if(g!==s.game)delete s.saved[g.kind];
+        if(g!==s.game)delete s.saved[slot(g)];
         else {
           s.game=null;
           const remaining=matches(s).reverse();
@@ -441,7 +446,7 @@ const Arcade = (() => {
     }
     const card=s.invite;
     if(card&&['pending','accepted'].includes(card.status)){
-      const active=matches(s).find(m=>m.kind===card.kind&&!m.result);
+      const active=matches(s).find(m=>slot(m)===slot(card)&&!m.result);
       if(card.match?active?.id!==card.match:active)delete s.invite;
     }
     s.rev++;return s;

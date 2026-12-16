@@ -285,7 +285,7 @@ function mountLife(home,gifts,save){
       else chip.prepend(icon(kind==='market'?'case':'star'));
       grid.append(chip);
     }
-    card(heading(`游乐场印章 · ${l.won.length}/14`),note('从这一版开始，每玩完一种游戏就盖一枚章。'),grid);
+    card(heading(`游乐场印章 · ${l.won.length}/${Object.keys(Tables.catalog).length}`),note('从这一版开始，每玩完一种游戏就盖一枚章。'),grid);
     const trophies=card(heading(`进阶挑战 · ${Object.keys(l.honors||{}).length}/12`),note('两个人一起收集，每个挑战第一次达成多得 3 星。'));
     for(const [kind,[name,condition]] of Object.entries(ArcadePlus.goals)){
       const badge=l.honors?.[kind],info=el('details');

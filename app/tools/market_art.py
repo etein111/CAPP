@@ -26,6 +26,11 @@ def sheet(source, target, xs, ys, size, cuts=None):
     out.save(DEST / target, quality=88, method=6)
 
 
+sheet('world-shops.png', 'world-shops.webp', [0, 250, 503, 754, 1011, 1262],
+      [0, 248, 488, 726, 977, 1246], 240,
+      {2: [0, 245, 492, 754, 1011, 1262]})
+Image.open(SOURCE / 'world-atlas.png').save(DEST / 'atlas.webp', quality=91, method=6)
+
 sheet('shops-rank1.png', 'rank1.webp', [0, 253, 505, 758, 1010, 1263],
       [0, 250, 503, 752, 997, 1246], 240, {1: [0, 258, 505, 758, 1010, 1263]})
 sheet('shops-rank3.png', 'rank3.webp', [0, 254, 502, 752, 1003, 1254],

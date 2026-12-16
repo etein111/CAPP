@@ -1,0 +1,63 @@
+#pw-game .mn-icon {display:inline-block;flex:none;width:32px;aspect-ratio:1;background:url(mine-art/items.webp) no-repeat;background-size:400% 400%;pointer-events:none}
+#pw-game .a-icon.mn-icon {width:76px;filter:drop-shadow(0 4px 2px #6a3f3433)}
+#pw-game .tile-mine .a-illustration {background:url(mine-art/valley.webp) center top / cover}
+#pw-game .tile-mine .mn-icon {width:70px;rotate:-10deg;filter:drop-shadow(0 3px 3px #4f211d88)}
+#pw-game .a-pad[data-kind=mine] {padding:9px;gap:7px;overflow:hidden}
+.mn-head,.mn-log>div,#pw-game .mn-buy,.mn-guide>div:not(.a-tip),.mn-banner,.mn-tools {display:flex;align-items:center;gap:7px}
+.mn-head,.mn-log>div {justify-content:space-between;padding:0 4px;font-size:13px}
+.mn-head b {color:var(--moss)}
+.mn-track {height:6px;border-radius:8px;background:var(--tan);overflow:hidden}
+.mn-track i {display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#efa244,#ffce56)}
+.mn-board {width:min(100%,44svh);margin:auto;position:relative;aspect-ratio:4/5;isolation:isolate;overflow:hidden;border-radius:15px;color:#fff5c1;background:#472338;container-type:inline-size}
+#pw-game button.mn-scene,#pw-game button.mn-scene:not(:disabled):active {display:block;position:absolute;inset:0;width:100%;height:100%;padding:0;overflow:hidden;transform:none;isolation:isolate;touch-action:manipulation}
+.mn-scene::before {content:'';position:absolute;inset:0;background:url(mine-art/valley.webp) center/cover;z-index:-1;filter:hue-rotate(var(--tint,0deg))}
+.mn-board[data-layer='2'] {--tint:-38deg}
+.mn-board[data-layer='3'] {--tint:32deg}
+.mn-board[data-layer='4'] {--tint:-68deg}
+.mn-board[data-layer='5'] {--tint:-115deg}
+.mn-board[data-layer='6'] {--tint:13deg}
+.mn-board[data-layer='7'] {--tint:94deg}
+.mn-board[data-layer='8'] {--tint:-86deg}
+.mn-scene>* {position:absolute;pointer-events:none}
+#pw-game .mn-miner {width:16%;top:4.4%;left:26%;filter:drop-shadow(0 2px 1px #33102e44)}
+#pw-game .mn-miner.miner-1 {left:58%}
+#pw-game .mn-miner .a-pet {display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain}
+#pw-game .mn-miner i {position:absolute;top:-15%;left:19%;width:64%;rotate:-9deg}
+#pw-game .miner-1 i {rotate:9deg}
+.mn-board[data-player='0'] .miner-0,.mn-board[data-player='1'] .miner-1 {animation:mn-hop 1.6s ease-in-out infinite;transform-origin:center bottom}
+#pw-game .mn-winch {width:15%;top:4.9%;left:42.5%;z-index:4}
+.mn-rig {inset:0;width:100%;height:100%;z-index:3;filter:drop-shadow(0 2px 1px #220f1d70)}
+.mn-ore {transform:translate(-50%,-50%);filter:drop-shadow(0 3px 1px #260d2488)}
+.mn-rich {filter:drop-shadow(0 0 4px #ffd34799)}
+.mn-rich::after,.ore-3::after,.ore-4::after {content:'✦';position:absolute;top:-20%;right:-5%;font-size:3.8cqw;color:#fff8bb;animation:mn-glint 1.8s ease-in-out infinite alternate}
+.ore-9 {animation:mn-hop 1.25s ease-in-out infinite}
+.mn-perks,.mn-key {bottom:1.3%;left:3%;padding:1px 7px 1px 3px;border-radius:30px;background:#321626cd;display:flex;align-items:center;gap:3px;font-size:3.4cqw}
+.mn-key {right:3%;left:auto}
+#pw-game .mn-perks i,#pw-game .mn-key i {width:6cqw}
+.mn-flash {left:0;top:28%;width:100%;font-size:9cqw;font-weight:900;color:#fff4ae;text-shadow:0 2px 0 #bd6327,0 0 12px #f58b22;animation:mn-flash 1s both;z-index:5}
+#pw-game .mn-tools {gap:5px}
+#pw-game .mn-tools button {flex:1;padding:0;font-size:12px;background:var(--tan);min-height:46px;touch-action:manipulation}
+#pw-game .mn-tools .mn-tool {display:flex;align-items:center;justify-content:center;gap:2px}
+#pw-game .mn-tool .mn-icon {width:clamp(17px,6vw,25px)}
+#pw-game .mn-tool[aria-pressed=true] {outline:2px solid var(--moss);background:var(--p-green)}
+#pw-game .mn-tool:disabled {opacity:.55}
+#pw-game .mn-tools .mn-cast {flex:1.55;background:linear-gradient(#ffe094,#ffb645);color:#693720;font-size:17px;box-shadow:inset 0 -3px #e49937}
+#pw-game .mn-tools .mn-toggle {flex:.78;color:var(--moss);background:var(--p-green)}
+#pw-game input.mn-aim {accent-color:var(--moss);min-height:29px;width:100%;padding:0;margin:0}
+.mn-feedback {font-size:12px;line-height:1.6;color:var(--clay);font-weight:600}
+.mn-guide {text-align:left;font-size:12px}
+.mn-guide summary {padding:8px;cursor:pointer;text-align:center}
+.mn-guide>div {padding:4px 0}
+.mn-guide strong {min-width:67px}
+.mn-camp,.mn-log {display:grid;gap:9px}
+.mn-banner {color:#fff7da;background:linear-gradient(#361d3259,#381b32aa),url(mine-art/valley.webp) top center/cover;border-radius:13px;padding:13px 7px;justify-content:center;font-size:13px;text-shadow:0 1px 3px #421a2b}
+.mn-banner span {font-size:11px}
+#pw-game .mn-buy {padding:7px;text-align:left;background:var(--p-bg);font-size:13px}
+#pw-game .mn-buy b {margin-left:auto;flex:none;padding:6px 9px;background:#ffcf6f;color:#6c3520;border-radius:14px}
+#pw-game .mn-buy:disabled b {background:var(--tan);color:var(--p-muted)}
+#pw-game .mn-buy .a-tip {font-size:11px;font-weight:400}
+.mn-log>div {background:var(--tan);border-radius:10px;padding:7px}
+@keyframes mn-hop {50% {translate:0 -4%;rotate:3deg}}
+@keyframes mn-glint {0%,20% {scale:.2;opacity:.4}100% {scale:1;rotate:70deg}}
+@keyframes mn-flash {from {transform:translateY(10px) scale(.6)}30% {transform:scale(1.12)}to {transform:translateY(-25px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#pw-game .mn-board * ,#pw-game .mn-board *::after {animation:none}}

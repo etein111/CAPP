@@ -266,6 +266,139 @@ class ArcadeTest(unittest.TestCase):
             db.execute('UPDATE arcade SET state=?', (json.dumps(raw),))
         self.state = self.call(0)
 
+    def test_mine_cast_validation_and_coop(self):
+        self.start(['mine', 3])
+        first = self.command('move', [0, -1])
+        self.call(1, first, 400)
+        for bad in [[73, -1], [0, 2], [0, False], [1.5, 0], [0, 0, 999], 'ready', 3]:
+            self.call(0, self.command('move', bad), 400)
+        self.assertEqual(self.call(1)['game'], self.g)
+        self.move([0, -1])
+        self.call(0, first, 409)
+        # Aim down a known seam; both clients must agree through each camp.
+        for stage in range(1, 4):
+            self.assertEqual(self.g['round'], stage)
+            self.assertEqual(self.call(1)['game'], self.g)
+            self.fixture(rocks=[dict(id=i, k=3, x=200, y=160+60*i) for i in range(5)])
+            for _ in range(5):
+                self.move([0, -1])
+            if stage < 3:
+                self.move('ready')
+                self.move('ready')
+        self.finished('team')
+
+    def test_mine_contact_tools_key_and_relay(self):
+        self.start('mine')
+        def field(*items):
+            return [dict(id=i, k=k, x=x, y=y) for i, (k, x, y) in enumerate(items)]
+        self.fixture(rocks=field((3, 200, 360), (2, 200, 170), (0, 130, 340)))
+        self.move([0, 1])
+        self.assertEqual(self.g['score'], [260, 0])
+        self.move([0, -1])
+        self.assertEqual(self.g['score'], [260, 10])
+        self.call(0, self.command('move', [0, 1]), 400)
+        self.fixture(rocks=field((6, 200, 290), (7, 100, 180), (4, 100, 250), (0, 300, 200)))
+        self.move([0, -1])
+        self.assertTrue(self.g['last']['locked'])
+        self.assertEqual(len(self.g['rocks']), 4)
+        self.move([-45, 0])
+        self.assertEqual([r['k'] for r in self.g['last']['taken']], [7, 4])
+        self.assertEqual(self.g['double'], [True, False])
+        self.move([0, -1])
+        self.assertEqual(self.g['last']['points'], 840)
+        self.assertEqual(self.g['double'], [False, False])
+        self.assertEqual(self.call(1)['game'], self.g)
+
+    def test_mine_camp_and_race(self):
+        self.start(['mine', 103])
+        self.fixture(left=[1, 0], coins=[5, 12], rocks=[dict(id=0, k=1, x=200, y=330)])
+        self.move([72, -1])
+        self.assertEqual(self.g['phase'], 'camp')
+        self.call(0, self.command('move', 2), 400)
+        self.move(2)
+        self.move(4)
+        self.assertEqual(self.g['coins'][1], 0)
+        self.call(1, self.command('move', 0), 400)
+        self.move('ready')
+        self.move(3)
+        self.move('ready')
+        self.assertEqual(self.g['turn'], 1)
+        self.assertEqual(self.g['left'], [5, 6])
+        self.assertEqual(self.g['gear'][1][2:], [1, 0, 0])
+        self.assertEqual(self.g['gear'][0][3], 1)
+        self.fixture(rocks=[dict(id=0, k=1, x=200, y=330)])
+        self.move([0, -1])
+        self.assertEqual(self.g['last']['points'], 280)
+        self.move('ready')
+        self.move('ready')
+        self.fixture(rocks=[dict(id=0, k=1, x=200, y=330)])
+        for _ in range(10):
+            self.move([72, -1])
+        self.finished(1)
+
+    def test_mine_out_of_hooks(self):
+        self.start('mine')
+        self.fixture(rocks=[dict(id=0, k=1, x=200, y=330)])
+        for _ in range(10):
+            self.move([72, -1])
+        self.finished('miss')
+        self.assertEqual(self.g['result']['stars'], 2)
+
+    def test_market_worlds_keep_separate_turns_and_decks(self):
+        self.start('market')
+        old = self.move('roll')
+        for invalid in [['market', 12, False, 'unknown'], ['market', 24, False, []],
+                        ['gomoku', 13, False, 'sea']]:
+            self.call(1, self.command('start', invalid), 400)
+        sea = self.send('start', ['market', 12, False, 'sea'], 1)
+        self.fixture(phase='walk', dice=[2, 3], deck=[[16], []])
+        self.move(5)
+        self.move('draw')
+        self.start(['market', 40, False, 'space'])
+        self.call(0, self.command('start', ['market', 24, False, 'sea']), 400)
+        other = self.call(1)
+        self.assertEqual(other['saved']['market'], old)
+        paused = other['saved']['market:sea']
+        self.assertEqual((paused['id'], paused['card'], paused['turn']), (sea['id'], 16, 1))
+        self.assertNotIn('deck', paused)
+        cmd = dict(id=paused['id'], rev=other['rev'], op='move', v=['resolve', 1])
+        self.call(0, cmd, 400)
+        self.state = self.call(1, cmd)
+        self.assertEqual((self.g['world'], self.g['pos'][1], self.g['shield'][1]), ('sea', 17, 1))
+        self.assertEqual(self.g['album'][0]['label'], '前进 12 格 · 海星滩')
+        self.assertEqual(self.state['saved']['market:space']['days'], 40)
+        self.assertEqual(self.call(0), self.state)
+        self.send('leave', self.g['id'])
+        self.assertEqual(self.g['world'], 'space')
+        self.assertEqual(self.state['saved']['market'], old)
+
+    def test_market_world_stations_and_card_landings(self):
+        self.start(['market', 12, False, 'space'])
+        self.fixture(phase='walk', pos=[28, 0], dice=[1, 1], deck=[[], [30, 3]])
+        self.move(2)
+        self.assertEqual(self.g['phase'], 'station')
+        self.move('special')
+        self.assertEqual((self.g['phase'], self.g['pos'][0]), ('draw', 34))
+        self.move('draw')
+        self.move(['resolve', 1])  # Next Galactic Post passes home and draws again.
+        self.assertEqual((self.g['phase'], self.g['pos'][0], self.g['cash'][0]), ('draw', 4, 1400))
+        self.move('draw')
+        self.assertEqual(self.g['card'], 3)
+        self.start(['market', 12, False, 'sea'])
+        self.fixture(phase='station', pos=[10, 0], shield=[2, 0])
+        self.move('special')
+        self.assertEqual((self.g['cash'][0], self.g['shield'][0]), (1340, 2))
+        self.start(['market', 12, False, 'grove'])
+        self.fixture(phase='station', pos=[30, 0], coupon=[70, 0])
+        self.move('special')
+        self.assertEqual(self.g['coupon'], [100, 0])
+        self.fixture(phase='walk', dice=[2, 3], deck=[[19], []])
+        self.move(5)
+        self.move('draw')
+        self.move(['resolve', 1])
+        self.assertEqual((self.g['reroll'], self.g['coupon']), ([0, 1], [100, 60]))
+        self.assertEqual([x['key'] for x in self.g['motion']['items']], ['coupon', 'reroll'])
+
     def test_market(self):
         self.start(['market', 40])
         self.assertEqual(len(self.g['level']), 40)
@@ -315,6 +448,8 @@ class ArcadeTest(unittest.TestCase):
         self.call(1, self.command('move', 'yes'), 400)
         self.move('yes')
         self.assertEqual(self.g['cash'], [1260, 1050])
+        self.assertEqual(self.g['motion']['trade'], [4])
+        self.assertEqual(self.g['motion']['entries'][0]['delta'], [150, -150])
         self.assertEqual(self.g['owner'][4], 1)
         self.move(['loan', 4])
         self.assertEqual(self.g['score'][1], 1183)
@@ -337,6 +472,7 @@ class ArcadeTest(unittest.TestCase):
         self.assertEqual(self.g['debt']['amount'], 104)
         self.assertNotIn('receipt', self.g)
         self.assertEqual(self.g['cash'], [12, 700])
+        self.assertEqual(self.g['motion']['entries'], [])
         for bad in ['pay', 'bankrupt', 'roll', ['loan', 1]]:
             self.call(0, self.command('move', bad), 400)
         self.move(['sell', 1])
@@ -407,6 +543,7 @@ class ArcadeTest(unittest.TestCase):
         self.move(['resolve', 1])
         self.call(0, choice, 409)
         self.assertEqual(self.g['cash'], [1120, 1360])
+        self.assertEqual(self.g['motion']['entries'][0]['delta'], [60, 160])
         self.assertEqual(self.g['album'][0]['by'], 0)
         self.assertEqual((self.g['phase'], self.g['actor'], self.g['step']), ('roll', 0, 3))
         self.assertEqual(self.g, self.call(1)['game'])
@@ -438,9 +575,31 @@ class ArcadeTest(unittest.TestCase):
         self.fixture(owner=owners, level=levels, pos=[39, 0], phase='walk', dice=[1, 1], surge=[False, True])
         self.move(2)
         self.assertEqual(self.g['cash'], [1364, 1236])
+        motion = self.g['motion']
+        self.assertEqual(motion['home'], 1)
+        self.assertEqual([e['delta'] for e in motion['entries']], [[200, 0], [-36, 36]])
+        self.assertEqual(self.call(1)['game']['motion'], motion)
         self.assertEqual(self.g['receipt'], dict(kind='rent', i=1, p=0, to=1, amount=36))
         self.move('roll')
         self.assertNotIn('receipt', self.g)
+
+    def test_market_ticket_spend_replenish_and_caps(self):
+        self.start('market')
+        self.fixture(phase='walk', pos=[39, 1], ticket=[3, 2], dice=[1, 4])
+        self.move(1)
+        self.assertEqual(self.g['ticket'], [3, 2])
+        self.assertEqual(self.g['motion']['items'], [dict(key='ticket', p=0, amount=1, home=True)])
+        self.fixture(phase='letter', card=12, pos=[0, 8])
+        self.move('resolve')
+        self.assertEqual(self.g['ticket'], [3, 3])
+        self.assertEqual([i['amount'] for i in self.g['motion']['items']], [0, 1])
+        self.fixture(phase='letter', card=10, pos=[3, 8], coupon=[85, 0])
+        self.move('resolve')
+        self.assertEqual(self.g['coupon'], [100, 0])
+        self.assertEqual(self.g['motion']['items'][0]['amount'], 15)
+        self.move('roll')
+        self.assertEqual(self.g['motion']['items'], [])
+        self.assertEqual(self.g['motion']['entries'], [])
 
     def test_market_rent_surge_waits_for_payment_and_debt(self):
         self.start('market')
@@ -688,6 +847,23 @@ class ArcadeTest(unittest.TestCase):
             self.sealed(i, i)
         self.finished('tie')
         self.assertEqual(self.state['cards'][0]['type'], 'together')
+
+    def test_market_invite_tracks_one_world_even_if_another_is_active(self):
+        self.start('market')
+        island = self.move('roll')
+        self.send('invite', ['market', 12, False, 'space'])
+        ticket = self.state['invite']['id']
+        self.assertIsNone(self.state['invite']['match'])
+        self.assertEqual(self.call(1)['invite']['world'], 'space')
+        self.start(['market', 12, False, 'sea'])
+        space = self.send('accept', ticket, p=1)
+        self.assertEqual(space['world'], 'space')
+        self.assertEqual(self.state['saved']['market'], island)
+        self.send('invite', ['market', 24, False, 'island'], p=1)
+        self.assertEqual(self.state['invite']['match'], island['id'])
+        self.assertEqual(self.send('accept', self.state['invite']['id']), island)
+        self.assertEqual(self.state['saved']['market:space'], space)
+        self.call(0, self.command('invite', ['market', 24, False, 'unknown']), 400)
 
     def test_invite_requires_peer_and_resumes_exact_table(self):
         self.start('gomoku')

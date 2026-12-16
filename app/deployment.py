@@ -15,4 +15,4 @@ def development():
 DEV = development()
 DATA = ROOT / '.dev-data' if DEV else Path.home()/'.capp'
 PORT = 8797 if DEV else 8787
-VERSION = '1.7.6'
+VERSION = '1.8.2'
