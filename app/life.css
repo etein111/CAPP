@@ -92,3 +92,12 @@ canvas.dressed {display:block;pointer-events:none;aspect-ratio:1}
 #life .tone-4 {background:linear-gradient(135deg,#f77778 50%,#91d6bc 50%)}
 #life .closet-controls .lf-note {text-align:center;margin:12px 0}
 #life button.closet-save {margin:0;width:100%;background:var(--p-accent);color:var(--p-accent-ink);font-size:16px}
+#life .closet-stage[data-theme="5"],#life .theme-card[data-theme="5"] {background-color:#ffe2d3}
+#life .closet-stage[data-theme="6"],#life .theme-card[data-theme="6"] {background-color:#dde2ef}
+#life .closet-stage[data-theme="7"],#life .theme-card[data-theme="7"] {background-color:#d6efdc}
+#life .closet-stage[data-theme="8"],#life .theme-card[data-theme="8"] {background-color:#e2d9ff}
+#life .closet-grid button.theme-card {color:#56392e;padding:0 0 6px}
+#life .theme-card canvas {display:block;width:100%;height:auto;margin:0 auto -3px;pointer-events:none}
+#life .theme-card[aria-pressed=true] {box-shadow:inset 0 0 0 2px #fff8e8}
+#life .closet-stage:has(canvas.dressed):is([data-theme="5"],[data-theme="6"],[data-theme="7"],[data-theme="8"])::before {bottom:18%}
+@media(max-height:735px){#life .closet-stage :is(img,canvas){width:min(100%,26vh)}#life .theme-card canvas{max-width:60px}}

@@ -27,7 +27,7 @@ FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 for f in ('memory.css','memory.js','memory-graph.js','memory-index.js',
           'extensions.js','advanced.js','arcade-teatime.webp',
-          'rooms.png','room-items.png','rooms.css','living.js','wardrobe.js','life.js','life.css','keepsakes.svg',
+          'rooms.png','room-items.png','rooms.css','living.js','theme-skins.js','wardrobe.js','life.js','life.css','keepsakes.svg',
           'phone.js','phone.css','manifest.webmanifest','sw.js','offline.html',
           'icon-180.png','icon-192.png','icon-512.png'):
     FILES['/'+f]=APP/f

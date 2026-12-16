@@ -67,6 +67,7 @@ function mountLife(home,gifts,save){
     const pose=pair[pair.me].pose,profiles=petProfiles[pose.split('-')[0]];
     if(!fitting||!dirty)fitting={pieces:Living.look(l,me),pose:fitting?.pose||pose,slot:fitting?.slot||0};
     if(!profiles.some(([id])=>id===fitting.pose))fitting.pose=pose;
+    const pet=pose.split('-')[0];
     const f=fitting,view=el('div','closet-stage'),img=new Image(),label=el('strong');
     const controls=el('div','closet-controls');
     const shift=n=>{
@@ -77,7 +78,9 @@ function mountLife(home,gifts,save){
     back.setAttribute('aria-label','上一个动作');next.setAttribute('aria-label','下一个动作');
     img.alt='';view.append(back,img,next,label);body.append(view,controls);
     function preview(){
-      label.textContent='试穿 · '+profiles.find(a=>a[0]===f.pose)[1];
+      const full=ThemeSkins.full(f.pose,f.pieces[1]);
+      label.textContent=full?'全身展示 · 空闲':'试穿 · '+profiles.find(a=>a[0]===f.pose)[1];
+      view.dataset.theme=f.pieces[1];
       img.src=`motion/${f.pose}.webp`;
       Wardrobe.preview(img,f.pose,f.pieces);
     }
@@ -87,19 +90,26 @@ function mountLife(home,gifts,save){
       const grid=el('div','closet-grid');controls.replaceChildren(tabs,grid);
       const items=[...Living.outfits];
       if(f.slot===me+1&&state.collection.includes(me))items[4]=me?'薄荷围巾':'草莓帽';
-      items.forEach((name,i)=>{
-        if(!name)return;
+      for(const i of [...items.keys()].sort((a,b)=>Number(b>=5)-Number(a>=5))){
+        const name=ThemeSkins.details[i]?.[f.slot]||items[i];
+        if(!name)continue;
         const on=f.slot?f.pieces[f.slot-1]===i:f.pieces.every(k=>k===i);
         const b=btn(i?name:(f.slot?'取下':'原装'),()=>{
           if(f.slot)f.pieces[f.slot-1]=i;else f.pieces.fill(i);
+          if(i>=5&&(!f.slot||f.slot===2))f.pose=pet+'-idle';
           update();
         },on);
-        b.setAttribute('aria-pressed',String(on));b.prepend(el('i','swatch tone-'+i));grid.append(b);
-      });
+        b.setAttribute('aria-pressed',String(on));
+        if(i>=5){
+          b.classList.add('theme-card');b.dataset.theme=i;
+          b.prepend(Wardrobe.sample(pet,i));
+        }else b.prepend(el('i','swatch tone-'+i));
+        grid.append(b);
+      }
       const matched=f.pieces[0]&&f.pieces[0]===f.pieces[1]&&Living.look(l,1-me).slice(0,2).every(i=>i===f.pieces[0]);
       const save=btn('穿去小窝',()=>act(['dress',me,...f.pieces],()=>dialog.close()),true);
       save.classList.add('closet-save');
-      controls.append(note(matched?'♡ 和对方穿成一对啦！':'切换动作只做预览，穿搭会跟随你的状态。'),save);
+      controls.append(note(matched?'♡ 和对方穿成一对啦！':(ThemeSkins.details[f.pieces[1]]?.[4]||'切换动作只做预览，穿搭会跟随你的状态。')),save);
     }
     options();preview();
   }

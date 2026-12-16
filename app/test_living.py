@@ -93,6 +93,16 @@ class Household(unittest.TestCase):
         self.action('cat','dress',0,0,0,0)
         self.assertEqual(self.call('dog','/api/play')['life']['looks'],[[0,0,0],[2,2,0]])
 
+    def test_theme_outfits_mix_and_reset(self):
+        self.action('dog','dress',1,6,7,8)
+        self.action('cat','dress',0,5,5,5)
+        self.action('cat','dress',1,5,6,7,expect=400)
+        self.action('dog','dress',1,7,4,6,expect=400)
+        self.action('cat','dress',0,1000,5,5,expect=400)
+        self.assertEqual(self.call('dog','/api/play')['life']['looks'],[[5,5,5],[6,7,8]])
+        self.action('cat','dress',0,0,0,0)
+        self.assertEqual(self.call('dog','/api/play')['life']['looks'],[[0,0,0],[6,7,8]])
+
     def test_calendar_and_wishes(self):
         self.action('cat','event',None,'见面',0,'2026-02-29','08:00',expect=400)
         self.action('cat','event',None,'生日',3,'2028-02-29','24:00',expect=400)

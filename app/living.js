@@ -1,7 +1,7 @@
 // One household ledger. Date.now runs in the trusted engine for paired homes.
 const Living=(()=>{
   // Stable IDs: [headpiece, clothing, sparkle]. 4 is the original blind-box gift.
-  const outfits=['原装','莓果奶霜','海盐水手','月光兔兔',null];
+  const outfits=['原装','莓果奶霜','海盐水手','月光兔兔',null,'棒球小子','高街套装','恐龙睡衣','星月魔法师'];
   function look(l,p){
     const a=[...(l.looks?.[p]||[0,0,0])];
     if(l.worn[p])a[p]=4;
