@@ -27,10 +27,14 @@ FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 for f in ('memory.css','memory.js','memory-graph.js','memory-index.js',
           'extensions.js','advanced.js','arcade-teatime.webp',
-          'rooms.png','room-items.png','rooms.css','living.js','theme-skins.js','wardrobe.js','life.js','life.css','keepsakes.svg',
+          'home-world.png','rooms.png','room-items.png','rooms.css','living.js','theme-skins.js','wardrobe.js','life.js','life.css','keepsakes.svg',
           'phone.js','phone.css','manifest.webmanifest','sw.js','offline.html',
           'icon-180.png','icon-192.png','icon-512.png'):
     FILES['/'+f]=APP/f
+for sky in ('day','rain','snow','dusk','night'):
+    for suffix in ('','-thumb'):
+        name=f'{sky}{suffix}.webp'
+        FILES['/weather/'+name]=APP/'weather'/name
 for track in ('afternoon', 'window', 'market'):
     FILES[f'/music/{track}.m4a']=APP/'music'/f'{track}.m4a'
 for sheet in ('island', 'shops', 'tokens', 'postcards', 'rank1', 'rank3', 'rank4', 'rank5'):

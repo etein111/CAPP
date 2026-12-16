@@ -113,21 +113,68 @@ function mountLife(home,gifts,save){
     }
     options();preview();
   }
+  const themes=[['','跟随北京时间'],['day','樱花小院'],['rain','绣球听雨'],['snow','暖冬可可'],['dusk','枫糖黄昏'],['night','月亮与萤火']];
+  const skyButton=q('[data-life="天空"]'),plan=room.querySelector('.floorplan');
+  function automatic(now){
+    const local=new Date(now+28800000),hour=local.getUTCHours();
+    if(hour<6||hour>=20)return 5;
+    if(hour>=17)return 4;
+    return [1,1,2,1,2,1,3][local.getUTCDay()];
+  }
   function sky(){
-    card(heading('今天想要什么天气？'),
-      note('跟随北京时间变化，也可以为两个人选一片特别的天空。这里是小窝的想象天气。'),
-      choose(weather,l.weather,i=>act(['weather',i],()=>dialog.close())));
+    const grid=el('div','sky-choices');
+    weather.forEach((name,i)=>{
+      const b=btn('',()=>act(['weather',i],()=>dialog.close()),l.weather===i);
+      b.setAttribute('aria-pressed',String(l.weather===i));
+      const preview=el('span','sky-preview');
+      for(const key of i?[themes[i][0]]:['day','dusk','night']){
+        const img=new Image();img.alt='';img.src=`weather/${key}-thumb.webp`;preview.append(img);
+      }
+      b.append(preview,el('b','',name),el('small','',themes[i][1]));grid.append(b);
+    });
+    card(heading('给小窝换一片天空'),note('选好后，两个人的房间和庭院会一起变换。'),grid);
+  }
+  // Anchor the moving details to the glass and garden in the 1024 × 1536 artwork.
+  const panes=[[224,67,139,49],[69,488,65,59],[305,488,49,49],[246,858,74,63],[660,851,133,73],[678,24,317,711]];
+  function outside(){
+    const layer=el('div','sky-outside');
+    for(const [x,y,w,h] of panes){
+      const pane=el('i');
+      Object.assign(pane.style,{left:x/1024*100+'%',top:y/1536*100+'%',width:w/1024*100+'%',height:h/1536*100+'%'});
+      layer.append(pane);
+    }
+    return layer;
+  }
+  const glass=outside();plan.append(glass);
+  let pending;
+  async function changeScene(key){
+    if(key===pending?.key)return;
+    pending=null;
+    if(key===room.dataset.sky)return;
+    const img=new Image();img.alt='';img.src=`weather/${key}.webp`;
+    pending={img,key};
+    try{await img.decode()}
+    catch{
+      if(pending?.img!==img)return;
+      pending=null;
+      if(!room.dataset.sky)plan.style.background='url(home-world.png) center/cover';
+      skyButton.textContent='重选天气 ›';return;
+    }
+    if(pending?.img!==img)return;
+    pending=null;
+    const old=plan.querySelector('img:last-of-type');
+    plan.insertBefore(img,glass);plan.style.background='';
+    room.dataset.sky=key;room.style.setProperty('--garden',`url("${img.src}")`);
+    if(old&&!room.classList.contains('is-still')){
+      const fade=img.animate([{opacity:0},{opacity:1}],{duration:530,easing:'ease-in-out'});
+      fade.onfinish=()=>old.remove();
+    }else old?.remove();
   }
   function ambient(){
     if(!l)return;
-    const now=Date.now(),hour=new Date(now+28800000).getUTCHours();
-    const auto=[1,1,2,1,2,1,3][new Date(now+28800000).getUTCDay()];
-    const type=l.weather||auto,night=type===5||(!l.weather&&(hour<6||hour>=20));
-    const dusk=type===4||(!l.weather&&hour>=17&&hour<20);
-    room.dataset.sky=night?'night':dusk?'dusk':type===2?'rain':'day';
-    room.dataset.drops=type===2?'rain':type===3?'snow':'';
-    q('[data-life="天空"]').textContent=(night?'☾ ':dusk?'☼ ':type===2?'☂ ':type===3?'❄ ':'☀ ')+
-      (night?'星夜':dusk?'晚霞':weather[type])+' ›';
+    const now=Date.now(),type=l.weather||automatic(now);
+    skyButton.textContent=['','☀ ','☂ ','❄ ','☼ ','☾ '][type]+weather[type]+' ›';
+    changeScene(themes[type][0]);
     const future=l.events.map(e=>({...e,ts:timestamp(e.date,e.time)})).filter(e=>e.ts>=now).sort((a,b)=>a.ts-b.ts);
     const next=future.find(e=>!e.category)||future[0];
     const diff=next?.ts-now,mins=Math.ceil(diff/60000);
@@ -135,11 +182,6 @@ function mountLife(home,gifts,save){
       `${Math.floor(mins/60)} 时 ${mins%60} 分`;
     q('[data-life="日历"]').textContent=next?`距${next.category?next.title:'见面'} ${left} ›`:'约好下次见面 ›';
   }
-  const flakes=el('div','lf-flakes');flakes.setAttribute('aria-hidden','true');
-  for(let i=0;i<30;i++){
-    const f=el('i');f.style.left=(i*31%101)+'%';f.style.animationDelay=(-i*.43)+'s';flakes.append(f);
-  }
-  room.querySelector('.home-viewport').append(flakes);
   setInterval(ambient,30000);
   document.addEventListener('visibilitychange',ambient);
   function animate(m){
