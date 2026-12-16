@@ -136,6 +136,28 @@ class PhoneTest(unittest.TestCase):
                 self.assertIn(url.encode(), entry)
                 self.call('/' + url)
 
+    @patch.object(deployment, 'DEV', False)
+    def test_static_cache_variants(self):
+        import gzip
+        url = '/status.js?v=' + deployment.VERSION
+        plain, headers = self.call(url)
+        self.assertIn('immutable', headers['Cache-Control'])
+        self.assertNotIn('immutable', self.call('/status.js?v=old')[1]['Cache-Control'])
+        self.assertIn('no-store', self.call('/api/version')[1]['Cache-Control'])
+        self.assertEqual('no-cache', self.call('/sw.js')[1]['Cache-Control'])
+        for accept, zipped in [('br, gzip', True), ('gzip;q=0', False)]:
+            c = http.client.HTTPConnection(*self.app.server_address, timeout=4)
+            try:
+                c.request('GET', url, headers={'Accept-Encoding': accept})
+                res = c.getresponse()
+                body = res.read()
+                self.assertEqual(res.getheader('Vary'), 'Accept-Encoding')
+                self.assertEqual(res.getheader('Content-Encoding') == 'gzip', zipped)
+                self.assertEqual(gzip.decompress(body) if zipped else body, plain)
+                self.assertEqual(res.getheader('ETag') != headers['ETag'], zipped)
+            finally:
+                c.close()
+
     def test_widget_expiry_replacement_and_independent_revocation(self):
         first=self.redeem(self.ticket('cat'))
         other=self.redeem(self.ticket('dog'))

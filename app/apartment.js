@@ -125,7 +125,8 @@ function mountApartment(root,art){
     Object.assign(node.style,dest,{width:px(size),zIndex:Math.round(y)*2+1});
     for(const [sel,src] of [['.desk',desk&&art.prop(desk)],['.pet-sprite',art.resident(pose,stopped)],['.front',act==='game'&&art.prop('game-computer')]]){
       const img=node.querySelector(sel);img.hidden=!src;
-      if(src&&img.getAttribute('src')!==src)img.src=src;
+      if(sel==='.pet-sprite')showPet(img,src,art.resident(pose,true));
+      else if(src&&img.getAttribute('src')!==src)img.src=src;
     }
     const moved=prev&&prev.some((n,j)=>n!==point[j]);
     if(moved||draft||stopped){walks[p].forEach(a=>a.cancel());walks[p]=[]}

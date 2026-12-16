@@ -54,7 +54,7 @@
 #pw-game .tile-market .a-illustration .a-icon {width:88px;margin-top:-28px}
 #pw-game .tile-market .a-pet {position:absolute;bottom:5px;width:42%;height:56%;left:0;filter:drop-shadow(0 3px 0 #66432818)}
 #pw-game .tile-market .a-pet:last-child {left:auto;right:0}
-#pw-game .tile-market .a-pet:last-child:not([src$="pig-idle.png"]) {transform:scaleX(-1)}
+#pw-game .tile-market .a-pet:last-child:not([src$="pig-idle.webp"]) {transform:scaleX(-1)}
 #pw-game .tile-market strong {font-size:20px}
 #pw-game .a-resume {display:flex;align-items:center;text-align:left;width:100%;gap:8px;background:var(--p-green);padding:9px 12px}
 #pw-game .a-resume .a-icon,#pw-game .a-history .a-icon {width:44px;flex:none}
@@ -185,7 +185,7 @@
 
 #pw-game .a-scene {position:relative;display:flex;justify-content:center;align-items:flex-end;gap:6%;padding:0 0 7px;height:95px;border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at 50% 115%,#c3d9a2 0 50%,transparent 51%),linear-gradient(#ffebcb,#fcdfd8)}
 #pw-game .a-scene .a-pet {width:74px;height:74px;filter:drop-shadow(0 3px 0 #67433124)}
-#pw-game .a-scene .a-pet:nth-of-type(2):not([src$="pig-idle.png"]) {transform:scaleX(-1)}
+#pw-game .a-scene .a-pet:nth-of-type(2):not([src$="pig-idle.webp"]) {transform:scaleX(-1)}
 #pw-game .a-scene .a-icon {width:64px;align-self:center}
 #pw-game .scene-auction {background:radial-gradient(ellipse at 50% 0,#fff5d4 0 51%,transparent 52%),#dab3a8}
 #pw-game .scene-cafe {background:linear-gradient(transparent 76%,#d2986d 76%),repeating-linear-gradient(90deg,#f7ddc4 0 18px,#ffebd1 18px 36px);padding-bottom:12px;height:103px}

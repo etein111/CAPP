@@ -46,7 +46,7 @@
         for(const link of qa('[data-page]')) link.setAttribute('aria-pressed',String(link===b));
         arcade?.page();
       });
-      const home=mountApartment(q('#pw-room'),{prop:key=>key+'.webp',resident:(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`});
+      const home=mountApartment(q('#pw-room'),{prop:key=>key+'.webp',resident:(id,still)=>still?`light/${id}.webp`:`motion/${id}.webp`});
       q('#both-now').addEventListener('motionchange',e=>home.animate(e.detail));
       phoneSession(device=>launchPresence((next,token,store)=>{
         pair=next;

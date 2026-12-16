@@ -205,7 +205,7 @@ function widgetGuide(token) {
     q('.wg-people').replaceChildren(...roles.map(role=>{
       const {pose,name}=pair[role], box=document.createElement('div'), img=new Image();
       const who=document.createElement('strong'), what=document.createElement('span');
-      box.className=role;box.dataset.person=role;img.dataset.motion=pose+'-still';img.alt='';img.src=`../design/pet-states-v1/${pose}.png`;
+      box.className=role;box.dataset.person=role;img.dataset.motion=pose+'-still';img.alt='';img.src=`light/${pose}.webp`;
       who.textContent=name;what.textContent=petProfiles[pose.split('-')[0]].find(([id])=>id===pose)[2];
       box.append(img,who,what);return box;
     }));

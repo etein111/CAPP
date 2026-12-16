@@ -41,7 +41,7 @@
 [data-light="1"] .room-light {background:radial-gradient(circle at 30% 15%,#fffbbb6b,transparent 45%),#ffb32e26}
 [data-light="2"] .room-light {background:linear-gradient(128deg,#b7dcfd44,#44357e66);mix-blend-mode:multiply}
 [data-light="3"] .room-light {background:linear-gradient(55deg,#ef446638,#ffeed32a)}
-.room-item {display:block;flex:none;background:url(room-items.png) no-repeat;background-size:400% 300%;aspect-ratio:9/8;width:52px;filter:var(--scene-tone,brightness(1)) drop-shadow(0 2px 1px #673e2244)}
+.room-item {display:block;flex:none;background:url(light/room-items.webp) no-repeat;background-size:400% 300%;aspect-ratio:9/8;width:52px;filter:var(--scene-tone,brightness(1)) drop-shadow(0 2px 1px #673e2244)}
 #lf-furniture .room-item {position:absolute}
 #lf-furniture .room-item.picked {filter:drop-shadow(0 0 3px white) drop-shadow(0 0 5px #ec6035)}
 #pw-room.renovating .home-diorama {touch-action:none;cursor:grab}

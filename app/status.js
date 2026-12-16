@@ -24,7 +24,7 @@ const petAvatars = {};
 function updatePetAvatars(pair) {
   for (const role of ['cat','dog']) {
     const look=pair[role].pose.split('-')[0];
-    const url=`../design/pet-states-v1/${look}-idle.png`;
+    const url=`light/${look}-idle.webp`;
     if(petAvatars[role]===url)continue;
     petAvatars[role]=url;
     document.querySelectorAll(`img[data-avatar="${role}"]`).forEach(img=>{img.src=url;});
@@ -36,6 +36,31 @@ function petAvatar(role) {
   return img;
 }
 
+// Show the pose immediately. Both copies (portrait and room) share a request.
+const petLoops = new Map();
+function showPet(img, url, preview) {
+  if (img.dataset.requested === url) return;
+  img.dataset.requested = url;
+  img.src = preview;
+  if (url === preview) return;
+  if (!petLoops.has(url)) {
+    const loop = new Image();
+    loop.fetchPriority = 'low';
+    const ready = new Promise(resolve => {
+      loop.onload = () => resolve(true);
+      loop.onerror = () => resolve(false);
+    });
+    petLoops.set(url, ready);
+    ready.then(() => petLoops.delete(url));
+    loop.src = url;
+  }
+  petLoops.get(url).then(loaded => {
+    if (img.dataset.requested !== url) return;
+    if (loaded) img.src = url;
+    else delete img.dataset.requested;
+  });
+}
+
 function mountStatus(root, store, source) {
   const q = selector => root.querySelector(selector);
   const editor = q('.editor'), open = q('.edit-now'), switcher = q('[data-switch]');
@@ -45,11 +70,10 @@ function mountStatus(root, store, source) {
   function notify(text) { q('.notice').textContent = text; }
   function applyImage(img,id,still=paused) {
     const key = id + (still ? '-still' : '-loop');
-    if (img.dataset.motion === key) return;
+    if (img.dataset.motion === key && img.dataset.requested) return;
     img.dataset.motion = key;
     if(typeof Wardrobe!=='undefined')queueMicrotask(Wardrobe.refresh);
-    img.src = source(id,still);
-    img.onerror = () => { img.onerror = null; img.src = source(id,true); };
+    showPet(img,source(id,still),source(id,true));
   }
   function render() {
     players.forEach(p => {

@@ -158,13 +158,14 @@ function mountLife(home,gifts,save,markReleases){
     if(key===pending?.key)return;
     pending=null;
     if(key===room.dataset.sky)return;
+    if(!room.dataset.sky)plan.style.background=`url(weather/${key}-thumb.webp) center/cover`;
     const img=new Image();img.alt='';img.src=`weather/${key}.webp`;
     pending={img,key};
     try{await img.decode()}
     catch{
       if(pending?.img!==img)return;
       pending=null;
-      if(!room.dataset.sky)plan.style.background='url(home-world.png) center/cover';
+
       skyButton.textContent='重选天气 ›';return;
     }
     if(pending?.img!==img)return;

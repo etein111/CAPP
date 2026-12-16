@@ -1,4 +1,6 @@
 """Two-device status, chat and arcade server; tokens are private bearer links."""
+import gzip
+from functools import lru_cache
 import argparse, re, threading
 import chat
 import memory
@@ -45,6 +47,24 @@ for k in set().union(*POSES.values()):
     FILES['/motion/'+k+'.webp']=APP/'motion'/(k+'.webp')
     FILES['/design/pet-states-v1/'+k+'.png']=APP.parent/'design'/'pet-states-v1'/(k+'.png')
 FILES['/home.png']=APP/'home.png'
+for asset in (APP/'light').glob('*.webp'):
+    FILES['/light/'+asset.name]=asset
+
+
+@lru_cache(maxsize=96)
+def compressed_asset(file, mtime, size):
+    return gzip.compress(file.read_bytes(), compresslevel=6, mtime=0)
+
+
+def accepts_gzip(header):
+    for entry in header.lower().split(','):
+        coding, _, params = entry.strip().partition(';')
+        if coding.strip() == 'gzip':
+            try:
+                return not params or float(params.partition('=')[2]) > 0
+            except ValueError:
+                return False
+    return False
 
 class AppServer(ThreadingHTTPServer):
     # Tailscale Serve multiplexes browser HTTP/2 requests into many concurrent
@@ -52,7 +72,7 @@ class AppServer(ThreadingHTTPServer):
     request_queue_size = 256
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None):
+    def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False):
         if code==200 and self.command in ('PUT','POST') and self.path in (
                 '/api/messages','/api/play','/api/status','/api/memory'):
             changed(self.server)
@@ -60,7 +80,18 @@ class Handler(BaseHTTPRequestHandler):
         if code!=304:self.send_header('Content-Length',str(len(body)))
         if cookie:self.send_header('Set-Cookie',cookie)
         if etag:self.send_header('ETag',etag)
-        self.send_header('Cache-Control','private, no-store' if urlsplit(self.path).path == '/' or self.path.startswith('/api/') else 'no-cache')
+        if vary:self.send_header('Vary','Accept-Encoding')
+        if compressed:self.send_header('Content-Encoding','gzip')
+        url=urlsplit(self.path)
+        cache='private, no-store'
+        if etag and url.path in FILES:
+            cache='no-cache'
+            if not deployment.DEV and url.path not in ('/sw.js','/widget-script.js'):
+                if url.query=='v='+deployment.VERSION and url.path.endswith(('.js','.css')):
+                    cache='private, max-age=31536000, immutable'
+                elif url.path.endswith(('.png','.webp','.svg','.rig','.m4a')):
+                    cache='private, max-age=86400'
+        self.send_header('Cache-Control',cache)
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('X-Frame-Options','DENY')
@@ -94,13 +125,19 @@ class Handler(BaseHTTPRequestHandler):
             # Pin every startup file to this release, even for an already-installed PWA.
             html = re.sub(r'((?:src|href)="[\w-]+\.(?:js|css))"',
                           rf'\1?v={deployment.VERSION}"', f.read_text(encoding='utf-8'))
-            return self.reply(200, html.encode(), 'text/html; charset=utf-8')
+            body=html.encode()
+            zipped=accepts_gzip(self.headers.get('Accept-Encoding',''))
+            return self.reply(200, gzip.compress(body) if zipped else body, 'text/html; charset=utf-8',compressed=zipped,vary=True)
         stat=f.stat()
         etag=f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
-        if self.headers.get('If-None-Match')==etag:return self.reply(304,etag=etag)
+        vary=f.suffix in ('.js','.css','.svg','.html','.webmanifest')
+        zipped=vary and accepts_gzip(self.headers.get('Accept-Encoding',''))
+        if zipped:etag=etag[:-1]+'-gz"'
+        if self.headers.get('If-None-Match')==etag:return self.reply(304,etag=etag,vary=vary,compressed=zipped)
         mime=mimetypes.guess_type(f.name)[0] or 'application/octet-stream'
         if f.suffix=='.webmanifest':mime='application/manifest+json'
-        self.reply(200,f.read_bytes(),mime+'; charset=utf-8' if mime.startswith('text/') else mime,etag=etag)
+        data=compressed_asset(f,stat.st_mtime_ns,stat.st_size) if zipped else f.read_bytes()
+        self.reply(200,data,mime+'; charset=utf-8' if mime.startswith('text/') else mime,etag=etag,compressed=zipped,vary=vary)
     def do_PUT(self):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)

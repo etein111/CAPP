@@ -189,7 +189,7 @@ const Wardrobe=(()=>{
     if(img.nextElementSibling?.classList.contains('dressed'))img.nextElementSibling.remove();
     img.classList.remove('undercoat');
     if(!rig[id]||!look.some(Boolean))return;
-    const art=new Image();art.src=`../design/pet-states-v1/${id}.png`;
+    const art=new Image();art.src=`light/${id}.webp`;
     // Only the hood needs the rig header for paused action previews. Idle
     // thumbnails use their source eye line and never wait on animation data.
     const track=look[0]===7&&!id.endsWith('-idle');
@@ -242,8 +242,8 @@ const Wardrobe=(()=>{
     art.onload=()=>{
       const c=canvas.getContext('2d');ThemeSkins.base(c,art,id,i);costume(c,id,[i,i,0]);
     };
-    art.src=`../design/pet-states-v1/${id}.png`;return canvas;
+    art.src=`light/${id}.webp`;return canvas;
   }
   return {costume,sample,refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
-    preview(img,id,look){if(paused)img.src=`../design/pet-states-v1/${id}.png`;dress(img,id,look,paused)}};
+    preview(img,id,look){if(paused)img.src=`light/${id}.webp`;dress(img,id,look,paused)}};
 })();

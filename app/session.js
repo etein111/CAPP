@@ -132,5 +132,5 @@ function launchPresence(onPair,token=''){
     document.getElementById('connecting').hidden=true;
     window.dispatchEvent(new Event('capp-ready'));
   });
-  mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`);
+  mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`light/${id}.webp`:`motion/${id}.webp`);
 }
