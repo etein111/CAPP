@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const worker=readFileSync(new URL('sw.js',import.meta.url),'utf8');
 
-test('chat badge and game invitation have separate notification targets',async()=>{
+test('only chat sets badges; status, chat and games open their own destinations',async()=>{
   const handlers={},notifications=[],badges=[],visits=[];
   const self={
     addEventListener:(type,fn)=>{handlers[type]=fn;},
@@ -22,15 +22,17 @@ test('chat badge and game invitation have separate notification targets',async()
   }
   await fire('push',{data:{json:()=>({kind:'chat',unread:3})}});
   await fire('push',{data:{json:()=>({kind:'invite'})}});
+  await fire('push',{data:{json:()=>({kind:'status',action:'miss'})}});
   assert.deepEqual(badges,[3]);
   assert.match(notifications[0].body,/3 条未读/);
   assert.match(notifications[1].body,/游戏邀请/);
-  assert.notEqual(notifications[0].tag,notifications[1].tag);
+  assert.match(notifications[2].body,/正在想你/);
+  assert.equal(new Set(notifications.map(n=>n.tag)).size,3);
   const tap=n=>fire('notificationclick',{notification:{...notifications[n],close(){}}});
-  await tap(0);await tap(1);
+  await tap(0);await tap(1);await tap(2);
   self.clients.matchAll=async()=>[{async focus(){},postMessage:id=>visits.push(id)}];
-  await tap(0);await tap(1);
-  assert.deepEqual(visits,['/?app=1#chat','/?app=1#invite','open-chat','open-invite']);
+  await tap(0);await tap(1);await tap(2);
+  assert.deepEqual(visits,['/?app=1#chat','/?app=1#invite','/?app=1#status','open-chat','open-invite','open-status']);
   delete self.navigator.setAppBadge;
   await fire('push',{data:{json:()=>JSON.parse('chat')}});
   assert.match(notifications.at(-1).body,/未读消息/);

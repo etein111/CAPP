@@ -240,6 +240,9 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError,TypeError,UnicodeError):return self.reply(400)
         with sqlite3.connect(self.server.db) as db:
             if write:
+                # Serialize comparison and update, including simultaneous saves from two phones.
+                db.execute('BEGIN IMMEDIATE')
+                previous=db.execute('SELECT pose FROM pets WHERE role=?',(me,)).fetchone()[0]
                 db.execute('UPDATE pets SET name=?,pose=? WHERE role=?',(name,data['pose'],me))
                 db.execute('DELETE FROM room_positions WHERE role=?',(me,))
                 if 'position' in data:
@@ -252,6 +255,10 @@ class Handler(BaseHTTPRequestHandler):
                 pair[role]['position']=[room,x,y]
             play_rev=db.execute('SELECT revision FROM arcade WHERE id=1').fetchone()[0]
             incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=? AND recalled=0',('dog' if me=='cat' else 'cat',)).fetchone()[0]
+        if write and 'position' not in data:
+            action=data['pose'].split('-')[1]
+            if action!=previous.split('-')[1]:
+                notifications.notify(self.server,me,'status',action)
         self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,
                                    'chat':summary,'readReleases':read,**pair}).encode())
     def log_message(self,*args):pass
@@ -266,6 +273,7 @@ def create(host,port,dbfile,*,managed=False):
         maintenance.snapshot(dbfile,upgrade=True)
     server=AppServer((host,port),Handler);server.db=dbfile
     server.push_slots=threading.BoundedSemaphore(3)
+    server.activities={pose.split('-')[1] for poses in POSES.values() for pose in poses}
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()

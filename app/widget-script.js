@@ -114,7 +114,7 @@ if (pair) {
   w.addSpacer();
 }
 // This is a request, not a timer. iOS chooses the actual refresh time.
-w.refreshAfterDate = new Date(Date.now() + (offline ? 2 : 5) * 60000);
+w.refreshAfterDate = new Date(Date.now() + 2 * 60000);
 Script.setWidget(w);
 if (!config.runsInWidget) await w.presentMedium();
 Script.complete();

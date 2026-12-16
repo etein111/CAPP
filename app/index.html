@@ -214,7 +214,7 @@
       <button type="button" data-size="medium" aria-pressed="true">中号 · 看两人</button>
     </div>
   </div>
-  <p>桌面会跟着动作和穿搭一起变。每次同步后约 5 分钟申请刷新，实际时间由 iOS 决定。断网时保留上次画面。</p>
+  <p>每次同步后申请 2 分钟后刷新，实际时间由 iOS 决定。断网时保留上次画面。想及时知道对方的变化，可在页脚开启「状态提醒」。</p>
   <ol>
     <li>在 iPhone 上安装 <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener noreferrer">Scriptable</a>，保持 Tailscale 已连接。</li>
     <li>生成并复制脚本。已有组件就打开 Scriptable 原脚本，全选替换；首次安装点「＋」新建「我们的小窝」。在 10 分钟内点 ▶︎ 预览并保存。</li>
@@ -230,9 +230,19 @@
     <button type="button" data-revoke>停用我的桌面组件</button>
   </div>
 </dialog>
+<dialog id="status-alerts" aria-labelledby="status-alert-title">
+  <div class="alert-row"><h2 id="status-alert-title">对方的状态提醒</h2><button type="button" data-cancel>取消</button></div>
+  <p>对方切换到选中的状态时，这台手机会收到通知。锁屏上可能显示状态内容。</p>
+  <div class="alert-row"><strong data-count></strong><button type="button" data-all>全选</button><button type="button" data-none>清空</button></div>
+  <div class="alert-grid" role="group" aria-label="收到哪些状态的提醒"></div>
+  <p role="status" data-result></p>
+  <button type="button" class="pw-button" data-save>保存提醒</button>
+</dialog>
 <footer><span id="mode"></span> · <button id="release" disabled>更新公告</button>
 <button type="button" id="widget-open" aria-haspopup="dialog" hidden>桌面组件</button>
-<button id="push-opt" hidden></button><small id="push-info" role="status"></small></footer></main>
+<button id="push-opt" hidden></button>
+<button id="status-opt" aria-haspopup="dialog" aria-controls="status-alerts" hidden>状态提醒</button>
+<small id="push-info" role="status"></small></footer></main>
 <script src="status.js"></script>
 <script src="memory-index.js"></script>
 <script src="memory-graph.js"></script>

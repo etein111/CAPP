@@ -114,6 +114,46 @@ class Services(unittest.TestCase):
         with sqlite3.connect(self.path) as db:
             self.assertFalse(db.execute('SELECT endpoint FROM subscriptions').fetchall())
 
+    def test_status_push_is_per_device_opt_in_and_only_for_a_new_action(self):
+        sub=self.subscribe()
+        request=dict(op='subscribe',subscription=sub)
+        self.assertEqual(self.call('dog','/api/push',request)['alerts'],{'messages':True,'actions':[]})
+        for bad in ({'actions':['bogus']},{'actions':'miss'},{'messages':1},{'actions':[{}]}):
+            self.call('dog','/api/push',dict(request,alerts=bad),400)
+        chosen={'messages':False,'actions':['miss','idle']}
+        self.call('dog','/api/push',dict(request,alerts=chosen))
+        # The second phone keeps only chat & invites. Neither it nor the
+        # sender's own phone should receive the status event.
+        other=dict(sub,endpoint=sub['endpoint']+'2')
+        own=dict(sub,endpoint=sub['endpoint']+'3')
+        self.call('dog','/api/push',dict(request,subscription=other))
+        self.call('cat','/api/push',dict(request,subscription=own,alerts=chosen))
+        self.tearDown();self.start_server()
+        self.assertEqual(self.call('dog','/api/push',request)['alerts'],chosen)
+        jobs=[]
+        with patch.object(notifications,'deliver',side_effect=lambda _,rows,event:jobs.append((rows,event))):
+            def save(pose,**data):
+                self.call('cat','/api/status',{'name':'栗子','pose':pose,**data})
+            with ThreadPoolExecutor(2) as pool:
+                list(pool.map(save,['cat-miss','cat-miss']))
+            save('tusong-miss',name='小栗子')
+            save('tusong-idle',position=[1,32,73])
+            save('tusong-shopping')
+            self.call('cat',data=self.draft(1))
+            notifications.notify(self.app,'cat','invite')
+            for _ in range(3):
+                self.assertTrue(self.app.push_slots.acquire(timeout=2))
+            for _ in range(3):self.app.push_slots.release()
+            self.assertEqual(len(jobs),3)
+            delivered={event['kind']:([row[0] for row in rows],event) for rows,event in jobs}
+            self.assertEqual(delivered['status'],([sub['endpoint']],{'kind':'status','action':'miss'}))
+            for kind in ('chat','invite'):
+                self.assertEqual(delivered[kind][0],[other['endpoint']])
+            self.call('dog','/api/push',dict(request,alerts={'actions':[]}))
+            save('cat-miss')
+            for _ in range(3):self.assertTrue(self.app.push_slots.acquire(timeout=2))
+            self.assertEqual(len(jobs),3)
+
     def test_push_encryption_retry_deduplication_and_gone(self):
         self.subscribe()
         from requests import Response

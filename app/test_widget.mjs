@@ -47,7 +47,7 @@ test('pair once, show the partner on small, both on medium, distinguish cache an
     await vm.runInNewContext(`(async()=>{${code}\n})()`,context);
     assert.equal(widget.url,'https://home.example/?app=1');
     const minutes=(widget.refreshAfterDate-Date.now())/60000;
-    assert.ok(minutes>0&&minutes<=(service==='online'?5:2));
+    assert.ok(minutes>1.95&&minutes<=2);
     return {text:texts.join(' '),images};
   }
   const small=await run('small');

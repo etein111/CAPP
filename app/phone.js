@@ -28,9 +28,17 @@ async function phoneTools(token){
     document.addEventListener('visibilitychange',version);
   }
   if(!token)return;
-  let pending=location.hash==='#chat';
-  function openChat(){
+  let pending=['#chat','#status'].includes(location.hash)?location.hash.slice(1):'';
+  function openAlert(){
     if(!pending)return;
+    if(pending==='status'){
+      if(document.getElementById('both-now').hidden||document.querySelector('dialog[open]'))return;
+      pending='';
+      if(location.hash==='#status')history.replaceState(null,'',location.pathname+location.search);
+      document.querySelector('[data-page="home"]').click();
+      window.scrollTo(0,0);
+      return;
+    }
     const b=document.getElementById('chat-open');
     if(b.disabled)return;
     if(document.querySelector('dialog[open]')&&!document.getElementById('chat').open)return;
@@ -38,13 +46,13 @@ async function phoneTools(token){
     if(location.hash==='#chat')history.replaceState(null,'',location.pathname+location.search);
     if(!document.querySelector('dialog[open]'))b.click();
   }
-  window.addEventListener('capp-ready',openChat);
-  document.addEventListener('close',openChat,true);
+  window.addEventListener('capp-ready',openAlert);
+  document.addEventListener('close',openAlert,true);
   navigator.serviceWorker?.addEventListener('message',e=>{
-    if(e.data==='open-chat'){pending=true;openChat();}
+    if(e.data==='open-chat'||e.data==='open-status'){pending=e.data.slice(5);openAlert();}
   });
   if(location.protocol!=='https:'||!('PushManager' in window)||!('Notification' in window)||!navigator.serviceWorker){
-    status.textContent='消息提醒：请用 iOS 16.4 或更新版，从主屏幕打开 HTTPS 小窝。';return;
+    status.textContent='消息和状态提醒：请用 iOS 16.4 或更新版，从主屏幕打开 HTTPS 小窝。';return;
   }
   async function api(data){
     const r=await fetch('/api/push',{method:data?'POST':'GET',cache:'no-store',
@@ -56,25 +64,40 @@ async function phoneTools(token){
   try{
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
-    const register=async()=>api({op:'subscribe',subscription:sub.toJSON()});
-    const bell=document.getElementById('chat-alerts');
+    let alerts={messages:false,actions:[]},busy=false;
+    async function register(options){
+      const data=await api({op:'subscribe',subscription:sub.toJSON(),alerts:options});
+      if(!data.alerts)throw Error();
+      alerts=data.alerts;
+    }
+    const bell=document.getElementById('chat-alerts'),opt=document.getElementById('status-opt');
+    const dialog=document.getElementById('status-alerts'),save=dialog.querySelector('[data-save]');
+    const result=dialog.querySelector('[data-result]'),grid=dialog.querySelector('.alert-grid');
     bell.onclick=()=>btn.click();
     function update(){
-      bell.hidden=false;bell.disabled=false;
-      bell.setAttribute('aria-pressed',String(!!sub));
-      bell.setAttribute('aria-label',sub?'关闭消息提醒':'开启消息提醒');
-      btn.hidden=false;btn.disabled=false;
-      btn.textContent=sub?'关闭消息提醒':'开启消息提醒';
-      btn.setAttribute('aria-pressed',String(!!sub));
+      for(const b of [bell,btn,opt]){b.hidden=false;b.disabled=busy;}
+      btn.textContent=alerts.messages?'关闭消息提醒':'开启消息提醒';
+      bell.setAttribute('aria-label',btn.textContent);
+      for(const b of [bell,btn])b.setAttribute('aria-pressed',String(alerts.messages));
+      opt.textContent='状态提醒 · '+(alerts.actions.length?alerts.actions.length+' 项':'未开启');
+      for(const b of dialog.querySelectorAll('button'))b.disabled=busy;
     }
     if(sub)await register();
     update();
-    btn.onclick=async()=>{
-      btn.disabled=bell.disabled=true;status.textContent='';
+    async function change(options){
+      if(busy)return;
+      busy=true;update();status.textContent=result.textContent='';
+      const next={...alerts,...options};
+      const editing=Object.hasOwn(options,'actions');
       try{
-        if(sub){
-          await api({op:'unsubscribe',subscription:sub.toJSON()});
-          await sub.unsubscribe();sub=null;status.textContent='已关闭这台设备的消息提醒。';
+        if(!next.messages&&!next.actions.length){
+          if(sub){
+            await api({op:'unsubscribe',subscription:sub.toJSON()});
+            await sub.unsubscribe();sub=null;
+          }
+          alerts=next;
+        }else if(sub){
+          await register(options);
         }else{
           if(await Notification.requestPermission()!=='granted'){
             status.textContent='请在系统设置中允许小窝发送通知。';return;
@@ -82,18 +105,51 @@ async function phoneTools(token){
           const {publicKey}=await api();
           const key=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),s=>s.charCodeAt(0));
           sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
-          try{await register();}catch(e){await sub.unsubscribe();sub=null;throw e;}
-          status.textContent='已开启新消息和游戏邀请提醒，锁屏不展示正文。';
+          try{await register(next);}catch(e){await sub.unsubscribe();sub=null;throw e;}
         }
+        if(editing){
+          status.textContent=alerts.actions.length?`已开启 ${alerts.actions.length} 项状态提醒。`:'已关闭这台手机的状态提醒。';
+          dialog.close();
+        }else if(alerts.messages){
+          status.textContent='已开启新消息和游戏邀请提醒，锁屏不展示正文。';
+        }else status.textContent='已关闭新消息和游戏邀请提醒。';
       }catch{status.textContent='暂时没有设置成功，请稍后再试。';}
       finally{
-        update();
+        busy=false;update();
+        if(dialog.open)result.textContent=status.textContent;
         if(document.getElementById('chat').open){
           const hint=document.querySelector('[data-chat-error]');hint.textContent=status.textContent;
           const text=hint.textContent;setTimeout(()=>{if(hint.textContent===text)hint.textContent='';},3500);
         }
       }
+    }
+    btn.onclick=()=>change({messages:!alerts.messages});
+    const chosen=()=>[...grid.querySelectorAll('[aria-pressed=true]')].map(b=>b.value);
+    function count(){
+      const n=chosen().length;
+      dialog.querySelector('[data-count]').textContent=`已选 ${n} 项`;
+      save.textContent=n?'保存状态提醒':'关闭状态提醒';
+      save.disabled=!n&&!alerts.actions.length;
+    }
+    function select(ids){
+      for(const b of grid.children)b.setAttribute('aria-pressed',String(ids.includes(b.value)));
+      count();
+    }
+    for(const [id,label] of petActivities){
+      const b=document.createElement('button');
+      b.type='button';b.value=id;b.textContent=label;
+      b.onclick=()=>{b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));count();};
+      grid.append(b);
+    }
+    opt.onclick=()=>{
+      result.textContent='';select(alerts.actions);
+      dialog.showModal();dialog.scrollTop=0;
     };
+    dialog.oncancel=e=>{if(busy)e.preventDefault()};
+    dialog.querySelector('[data-cancel]').onclick=()=>dialog.close();
+    dialog.querySelector('[data-all]').onclick=()=>select(petActivities.map(([id])=>id));
+    dialog.querySelector('[data-none]').onclick=()=>select([]);
+    save.onclick=()=>change({actions:chosen()});
   }catch{status.textContent='通知服务连接失败，重新打开小窝后再试。';}
 }
 
