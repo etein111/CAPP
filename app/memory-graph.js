@@ -17,7 +17,7 @@ function memoryGraph(model,focus,choose,avatar) {
     el.dataset.key=node.id;el.setAttribute('aria-pressed',String(node.id===focus));
     el.setAttribute('aria-label',`${text}，${node.count} 条消息`);
     dot.style.setProperty('--radius',radius+'px');
-    if(pet){const img=new Image();img.src=avatar(node.id);img.alt='';img.draggable=false;dot.append(img);}
+    if(pet){const img=avatar(node.id);img.draggable=false;dot.append(img);}
     else if(event)dot.textContent='✦';
     label.textContent=text.length>6?Array.from(text).slice(0,5).join('')+'…':text;
     el.append(dot,label);world.append(el);

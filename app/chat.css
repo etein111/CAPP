@@ -29,7 +29,7 @@ body:has(#chat[open]) {overflow:hidden}
 #chat .chat-empty {height:100%;display:grid;align-content:center;justify-items:center;font-size:14px;color:var(--p-muted);gap:10px}
 #chat .chat-empty div {display:flex;align-items:center;color:var(--p-accent)}
 #chat .chat-empty img {width:97px;max-width:33vw}
-#chat .chat-empty img:last-child {transform:scaleX(-1)}
+#chat .chat-empty img:last-child:not([src$="pig-idle.png"]) {transform:scaleX(-1)}
 #chat .chat-row {display:flex;gap:8px;align-items:flex-start;margin-top:14px}
 #chat .chat-row.mine {flex-direction:row-reverse}
 #chat .bubble {padding:10px 13px;max-width:75%;min-width:0;background:var(--p-paper);border-radius:4px 17px 17px;font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 2px 4px #43220f08}

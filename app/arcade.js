@@ -289,7 +289,7 @@ function mountArcade(token,onState) {
       const frame=Arcade.replay(g,n);meter.value=n;prev.disabled=n===0;next.disabled=n===total;
       label.textContent=`第 ${n} / ${total} 手`;
       stage.replaceChildren();drawGame({g:frame,pad:stage,names,playable:false});
-      if(['boxes','reversi'].includes(g.kind))stage.append(line(`三花 ${frame.score[0]}　·　萨摩耶 ${frame.score[1]}`));
+      if(['boxes','reversi'].includes(g.kind))stage.append(line(`${names[0]} ${frame.score[0]}　·　${names[1]} ${frame.score[1]}`));
     }
     meter.oninput=()=>seek(Number(meter.value));
     stage.append(...pad.childNodes);label.textContent=`第 ${total} / ${total} 手`;next.disabled=true;

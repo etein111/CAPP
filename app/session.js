@@ -5,7 +5,7 @@ function localPair(){
   const pair=structuredClone(defaultPair);
   for(const p of ['cat','dog']){
     try { const data=JSON.parse(localStorage.getItem(statusKey+'.'+p));
-      if (petProfiles[p].some(([pose])=>pose===data?.pose) && typeof data.name==='string' && data.name.trim()) pair[p]={pose:data.pose,name:data.name.trim().slice(0,8)};
+      if (validPetPose(p,data?.pose) && typeof data.name==='string' && data.name.trim()) pair[p]={pose:data.pose,name:data.name.trim().slice(0,8)};
     }catch{}
   }
   return pair;
@@ -63,7 +63,12 @@ function pairedSession(token){
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
     try{
       const res=await fetch('/api/status',{method:data?'PUT':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},cache:'no-store',signal:controller.signal,body:data?JSON.stringify(data):undefined});
-      if (!res.ok) throw Error(String(res.status));return await res.json();
+      if (!res.ok) throw Error(String(res.status));
+      const pair=await res.json();
+      for(const role of ['cat','dog']){
+        if(!validPetPose(role,pair[role].pose))pair[role].pose=defaultPair[role].pose;
+      }
+      return pair;
     }finally{clearTimeout(timer)}
   }
   async function refresh(){
@@ -88,7 +93,7 @@ function launchPresence(onPair,token=''){
   const listen=store.listen;
   store.listen=fn=>listen(pair=>{
     document.getElementById('connecting').hidden=true;document.getElementById('both-now').hidden=false;
-    onPair(pair,token);chat.setPair(pair);fn(pair);
+    updatePetAvatars(pair);onPair(pair,token);chat.setPair(pair);fn(pair);
     window.dispatchEvent(new Event('capp-ready'));
   });
   mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`);

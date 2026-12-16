@@ -185,6 +185,226 @@
         "width": 426,
         "height": 448
       }
+    },
+    {
+      "id": "tusong-idle",
+      "label": "土松 · 空闲",
+      "image": "tusong-idle.png",
+      "contentBounds": {
+        "x": 80,
+        "y": 86,
+        "width": 415,
+        "height": 376
+      }
+    },
+    {
+      "id": "tusong-work",
+      "label": "土松 · 工作",
+      "image": "tusong-work.png",
+      "contentBounds": {
+        "x": 81,
+        "y": 137,
+        "width": 414,
+        "height": 355
+      }
+    },
+    {
+      "id": "tusong-game",
+      "label": "土松 · 玩游戏",
+      "image": "tusong-game.png",
+      "contentBounds": {
+        "x": 93,
+        "y": 66,
+        "width": 390,
+        "height": 399
+      }
+    },
+    {
+      "id": "tusong-calligraphy",
+      "label": "土松 · 写字",
+      "image": "tusong-calligraphy.png",
+      "contentBounds": {
+        "x": 90,
+        "y": 105,
+        "width": 396,
+        "height": 432
+      }
+    },
+    {
+      "id": "tusong-school",
+      "label": "土松 · 上学",
+      "image": "tusong-school.png",
+      "contentBounds": {
+        "x": 84,
+        "y": 58,
+        "width": 408,
+        "height": 404
+      }
+    },
+    {
+      "id": "tusong-sleep",
+      "label": "土松 · 睡觉",
+      "image": "tusong-sleep.png",
+      "contentBounds": {
+        "x": 79,
+        "y": 70,
+        "width": 418,
+        "height": 390
+      }
+    },
+    {
+      "id": "tusong-eat",
+      "label": "土松 · 吃饭",
+      "image": "tusong-eat.png",
+      "contentBounds": {
+        "x": 84,
+        "y": 44,
+        "width": 408,
+        "height": 422
+      }
+    },
+    {
+      "id": "tusong-bath",
+      "label": "土松 · 洗澡",
+      "image": "tusong-bath.png",
+      "contentBounds": {
+        "x": 75,
+        "y": 45,
+        "width": 426,
+        "height": 437
+      }
+    },
+    {
+      "id": "tusong-toilet",
+      "label": "土松 · 上厕所",
+      "image": "tusong-toilet.png",
+      "contentBounds": {
+        "x": 84,
+        "y": 48,
+        "width": 407,
+        "height": 435
+      }
+    },
+    {
+      "id": "tusong-cook",
+      "label": "土松 · 做饭",
+      "image": "tusong-cook.png",
+      "contentBounds": {
+        "x": 94,
+        "y": 37,
+        "width": 388,
+        "height": 441
+      }
+    },
+    {
+      "id": "pig-idle",
+      "label": "猪猪 · 空闲",
+      "image": "pig-idle.png",
+      "contentBounds": {
+        "x": 118,
+        "y": 67,
+        "width": 340,
+        "height": 395
+      }
+    },
+    {
+      "id": "pig-work",
+      "label": "猪猪 · 工作",
+      "image": "pig-work.png",
+      "contentBounds": {
+        "x": 102,
+        "y": 123,
+        "width": 372,
+        "height": 369
+      }
+    },
+    {
+      "id": "pig-game",
+      "label": "猪猪 · 玩游戏",
+      "image": "pig-game.png",
+      "contentBounds": {
+        "x": 95,
+        "y": 71,
+        "width": 386,
+        "height": 394
+      }
+    },
+    {
+      "id": "pig-calligraphy",
+      "label": "猪猪 · 写字",
+      "image": "pig-calligraphy.png",
+      "contentBounds": {
+        "x": 96,
+        "y": 107,
+        "width": 384,
+        "height": 430
+      }
+    },
+    {
+      "id": "pig-school",
+      "label": "猪猪 · 上学",
+      "image": "pig-school.png",
+      "contentBounds": {
+        "x": 96,
+        "y": 59,
+        "width": 383,
+        "height": 403
+      }
+    },
+    {
+      "id": "pig-sleep",
+      "label": "猪猪 · 睡觉",
+      "image": "pig-sleep.png",
+      "contentBounds": {
+        "x": 77,
+        "y": 79,
+        "width": 421,
+        "height": 381
+      }
+    },
+    {
+      "id": "pig-eat",
+      "label": "猪猪 · 吃饭",
+      "image": "pig-eat.png",
+      "contentBounds": {
+        "x": 112,
+        "y": 44,
+        "width": 351,
+        "height": 422
+      }
+    },
+    {
+      "id": "pig-bath",
+      "label": "猪猪 · 洗澡",
+      "image": "pig-bath.png",
+      "contentBounds": {
+        "x": 80,
+        "y": 56,
+        "width": 415,
+        "height": 426
+      }
+    },
+    {
+      "id": "pig-toilet",
+      "label": "猪猪 · 上厕所",
+      "image": "pig-toilet.png",
+      "contentBounds": {
+        "x": 74,
+        "y": 51,
+        "width": 428,
+        "height": 432
+      }
+    },
+    {
+      "id": "pig-cook",
+      "label": "猪猪 · 做饭",
+      "image": "pig-cook.png",
+      "contentBounds": {
+        "x": 130,
+        "y": 42,
+        "width": 315,
+        "height": 436
+      }
     }
   ]
 }

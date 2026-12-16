@@ -21,7 +21,7 @@ function mountMemory({token,store,avatar,pair,row}) {
   function button(label,fn,cls=''){
     const b=el('button',cls,label);b.type='button';b.onclick=fn;return b;
   }
-  function image(role){const img=new Image();img.src=avatar(role);img.alt='';return img;}
+  const image=avatar;
   const date=t=>new Date(t).toLocaleDateString('zh-CN',{month:'short',day:'numeric',...(new Date(t).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'})});
   const time=t=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
   const name=r=>pair()[r.sender].name;

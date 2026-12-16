@@ -24,7 +24,7 @@ const Tables = (() => {
     const b=el('button',cls,text);b.type='button';b.disabled=disabled;b.onclick=action;return b;
   }
   function pet(p) {
-    const img=el('img','a-pet');img.alt='';img.src=`../design/pet-states-v1/${p?'samoyed':'cat'}-idle.png`;return img;
+    const img=petAvatar(p?'dog':'cat');img.className='a-pet';return img;
   }
   const many=n=>Array.from({length:n},(_,i)=>i);
   const line=t=>el('div','a-tip',t);
@@ -149,7 +149,7 @@ const Tables = (() => {
     }
     return stage;
   }
-  function sealed({g,me,move,pad,playable,draft}) {
+  function sealed({g,me,move,pad,playable,draft,names}) {
     const title={rps:'这次出什么？',auction:`本轮藏品值 ${(g.offer||0)+g.carry} 分`,quiz:g.offer?.[0],cafe:`今天有 ${g.offer} 位客人`};
     if(!g.result) {
       pad.append(scene(g),el('div','a-round',`第 ${g.round} / ${g.count} ${g.kind==='cafe'?'天':'轮'}`),el('h3','',title[g.kind]));
@@ -188,7 +188,7 @@ const Tables = (() => {
       }
     }
     if(g.reveals.length) {
-      const recap=el('div','a-recap');recap.append(el('b','','回合记录 · 左边是猫，右边是狗'));
+      const recap=el('div','a-recap');recap.append(el('b','',`回合记录 · ${names[0]} / ${names[1]}`));
       for(const r of g.reveals) {
         if(g.kind==='cafe')recap.append(el('div','',r.picks.map(([n,price,k])=>`${n} 份 × ${price} 枚${['',' 广告',' 试吃'][k]||''}`).join(' / ')));
         recap.append(el('div','',r.text));

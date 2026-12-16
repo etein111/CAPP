@@ -68,7 +68,7 @@
 #pw-game .m-pawn {position:absolute;width:10%;height:10%;margin:-5% 0 0 -5%;display:flex;justify-content:center;align-items:end;pointer-events:none;z-index:3}
 #pw-game .m-pawn:before {content:'';position:absolute;bottom:5%;width:85%;height:34%;border-radius:50%;background:#ed906b;border:1px solid #8f4d30;box-shadow:0 2px 2px #6f563854}
 #pw-game .m-pawn.p1:before {background:#77bf9a;border-color:#387357}
-#pw-game .m-pawn .m-sprite {filter:drop-shadow(0 1px 0 white) drop-shadow(0 0 1px #533a26)}
+#pw-game .m-pawn .m-sprite {width:125%;flex:none;margin-bottom:-4%;filter:drop-shadow(0 1px 0 white) drop-shadow(0 0 1px #533a26)}
 #pw-game .m-pawn.paired {width:7%;height:7%;margin:-4.5% 0 0 -4.4%}
 #pw-game .m-pawn.paired.p1 {margin-left:.3%;margin-top:-1.8%}
 #pw-game .m-pawn.right.paired {translate:-26% 0}

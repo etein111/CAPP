@@ -118,7 +118,7 @@ async function phoneSession(ready) {
       dialog.close();
       if(!standalone){
         help.hidden=false;guide.hidden=false;
-        title.textContent=role==='cat'?'三花，欢迎回家':'萨摩耶，欢迎回家';
+        title.textContent='欢迎回到我们的小窝';
         if(code){
           const pin=document.createElement('strong');
           pin.textContent=code.match(/.{4}/g).join(' ');

@@ -161,7 +161,6 @@ function mountChat(token) {
   const urls = new Set();
   const nearEnd = () => history.scrollHeight - history.scrollTop - history.clientHeight < 64;
   const readKey = () => `capp.chat.${token ? 'pair' : 'local'}.${me}.seen`;
-  const avatar = role => `../design/pet-states-v1/${role==='cat'?'cat':'samoyed'}-idle.png`;
   const notice = q('[data-chat-error]');
   const error = (text, source = '') => { notice.textContent = text; notice.dataset.source = source; };
   const showUnread = n => { incoming = Math.max(incoming, n); dot.hidden = incoming <= seen; };
@@ -242,9 +241,9 @@ function mountChat(token) {
     return time;
   }
   function row(item, inMemory=false) {
-    const node = document.createElement('div'), bubble = document.createElement('div'), img = new Image();
+    const node = document.createElement('div'), bubble = document.createElement('div'), img = petAvatar(item.sender);
     node.className = 'chat-row'+(item.sender === me ? ' mine' : '');
-    img.className = 'chat-avatar '+item.sender; img.src = avatar(item.sender);
+    img.className = 'chat-avatar '+item.sender;
     img.alt = item.sender === me ? '我' : pair[other].name;
     bubble.className = 'bubble';
     if (item.hasImage) {bubble.classList.add('picture');bubble.append(photoButton(item.id,inMemory));}
@@ -427,7 +426,7 @@ function mountChat(token) {
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
     finally {saving=false;updateSend();}
   };
-  const memory=mountMemory({token,store,avatar,pair:()=>pair,row:item=>row(item,true)});
+  const memory=mountMemory({token,store,avatar:petAvatar,pair:()=>pair,row:item=>row(item,true)});
   q('#memory').addEventListener('close',markRead);
   q('[data-memory]').onclick=()=>memory.open();
   open.onclick=()=>{

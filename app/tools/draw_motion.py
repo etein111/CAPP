@@ -19,17 +19,34 @@ POSES = {
     'cat-eat': (36, [(233,204),(341,206)]), 'samoyed-eat': (40, [(230,199),(326,198)]),
     'cat-cook': (42, [(225,220),(315,228)]), 'samoyed-cook': (46, [(213,209),(302,217)]),
     'cat-bath': (48, [(228,208),(324,205)]), 'samoyed-bath': (52, [(228,206),(313,206)]),
-    'cat-toilet': (46, [(172,178),(264,180)]), 'samoyed-toilet': (52, [(178,176),(261,179)])
+    'cat-toilet': (46, [(172,178),(264,180)]), 'samoyed-toilet': (52, [(178,176),(261,179)]),
+    'tusong-idle': (46, [(293,245),(389,227)]), 'pig-idle': (51, [(219,189),(368,189)]),
+    'tusong-work': (37, [(297,305),(380,294)]), 'pig-work': (40, [(220,265),(351,260)]),
+    'tusong-game': (36, [(292,254),(382,248)]), 'pig-game': (38, [(236,229),(354,228)]),
+    'tusong-calligraphy': (42, [(261,282),(350,282)]), 'pig-calligraphy': (45, [(212,232),(356,231)]),
+    'tusong-school': (39, [(321,203),(407,189)]), 'pig-school': (36, [(252,182),(390,179)]),
+    'tusong-sleep': (58,None), 'pig-sleep': (54,None),
+    'tusong-eat': (38, [(286,213),(381,201)]), 'pig-eat': (41, [(214,175),(365,174)]),
+    'tusong-cook': (40, [(276,223),(371,218)]), 'pig-cook': (44, [(218,207),(349,205)]),
+    'tusong-bath': (52, [(249,218),(342,218)]), 'pig-bath': (48, [(228,204),(358,200)]),
+    'tusong-toilet': (50, [(207,203),(296,202)]), 'pig-toilet': (47, [(168,165),(298,164)])
 }
 
-def closed_eyes(src, eyes):
+def closed_eyes(src, eyes, key):
     # Restore the fur under each eye, then draw a curved lid in the local tilt of the face.
     x0,y0=eyes[0];x1,y1=eyes[1]; slope=(y1-y0)/(x1-x0)
     mask=Image.new('L',src.size);md=ImageDraw.Draw(mask);clean=src.copy()
     for x,y in eyes:
-        md.ellipse((x-18,y-21,x+18,y+21),255)
-        color=src.getpixel((x,y-23))
-        ImageDraw.Draw(clean).rectangle((x-19,y-22,x+19,y+22),color)
+        if key.startswith(('pig-', 'tusong-')):
+            # Follow the fur colour row by row, leaving the heart patch and brows intact.
+            radius=13 if key.startswith('pig-') else 15
+            md.ellipse((x-radius,y-19,x+radius,y+19),255)
+            column=src.crop((x+radius,y-20,x+radius+1,y+21))
+            clean.paste(column.resize((radius*2+3,41)),(x-radius-1,y-20))
+        else:
+            md.ellipse((x-18,y-21,x+18,y+21),255)
+            color=src.getpixel((x,y-23))
+            ImageDraw.Draw(clean).rectangle((x-19,y-22,x+19,y+22),color)
     result=Image.composite(clean,src,mask.filter(ImageFilter.GaussianBlur(1)))
     d=ImageDraw.Draw(result)
     for x,y in eyes:
@@ -48,17 +65,44 @@ def remap(key,x,y,t):
         m=soft(cx,cy,w,h);dx[:]+=m*u;dy[:]+=m*v
     def turn(cx,cy,angle,m):
         dx[:]-=m*angle*(y-cy);dy[:]+=m*angle*(x-cx)
-    if key=='cat-work':
+    pet,pose=key.split('-')
+    pig=pet=='pig'
+    if key=='pig-idle':
+        # A puzzled sway, then one small wave. Keep the shorts and feet planted.
+        turn(289,323,.075*sin(a),soft(287,175,231,188))
+        move(289,205,185,168,0,-6*cos(2*a))
+        wave=max(0,sin(a))**2
+        move(144,367,44,53,-16*wave,-wave*(22+6*cos(6*a)))
+        move(290,217,43,28,0,-5*max(0,cos(5*a))**6)
+    elif key=='tusong-idle':
+        turn(322,316,.09*sin(a),soft(314,188,240,209))
+        move(114,348,63,84,12*cos(5*a),-22*sin(5*a))
+        move(354,282,36,32,0,6*sin(3*a))
+    elif key=='cat-work':
         # Alternating keystrokes, a short reading pause; keep the screen still.
         beat=sin(8*a)*min(1,max(0,(.77-t)*12)); nod=3*sin(a)+2*sin(4*a)
         move(277,203,186,128,3*sin(a),nod);move(248,402,43,31,2*beat,14*beat-3)
         move(308,397,28,29,0,-13*beat-2);move(100,347,49,70,-8*sin(2*a),-9*cos(2*a))
+    elif pose=='work':
+        beat=sin(8*a)*min(1,max(0,(.78-t)*10))
+        move(289,208,190,131,5*sin(a),4*cos(a)+2*sin(4*a))
+        move(239 if pig else 272,408,48,37,1,14*beat-3)
+        move(302 if pig else 335,397,31,34,0,-11*beat-2)
+        if not pig:move(132,376,46,66,-7*sin(3*a),8*cos(3*a))
     elif key=='cat-game':
         jump=max(0,sin(2*a))**4
         turn(290,342,.043*sin(2*a),soft(294,183,242,222))
         move(271,181,238,163,0,-12*jump);move(306,368,119,56,6*sin(4*a),-11*jump)
         move(226,365,33,38,8*sin(6*a),5*cos(6*a));move(388,367,29,38,-7*cos(7*a),6*sin(7*a))
         move(121,365,43,83,0,-9*jump)
+    elif pose=='game':
+        jump=max(0,sin(2*a))**4
+        turn(289,329,.055*sin(2*a),soft(297,182,246,197))
+        move(289,181,220,163,0,-13*jump)
+        cx,cy=(289,361) if pig else (346,367)
+        move(cx,cy,130,55,7*sin(4*a),-13*jump)
+        move(cx-87,cy,39,38,6*sin(6*a),-7*cos(6*a))
+        move(cx+87,cy,38,39,-5*cos(7*a),6*sin(7*a))
     elif key=='cat-idle':
         move(264,245,213,176,1.8*sin(a),-9*cos(a));move(180,170,51,51,4*max(0,sin(4*a))**8,0)
         move(402,417,72,48,10*sin(2*a),-16*max(0,cos(2*a))**2);move(467,351,46,72,7*sin(2*a),-5*cos(2*a))
@@ -68,6 +112,20 @@ def remap(key,x,y,t):
         move(286,195,197,156,6*u,5*cos(a));move(197,368,58,64,13*u,-8*lift)
         move(207,322,31,65,-7*u,-3*lift);move(233,449,42,49,20*u,-14*lift)
         move(455,365,51,64,3*sin(2*a),-7*cos(2*a))
+    elif pose=='calligraphy':
+        stroke=sin(a-.65);lift=max(0,-cos(a-.65))**3
+        move(298,191,186,146,6*stroke,6*cos(a))
+        move(164 if pig else 192,385,62,71,14*stroke,-10*lift)
+        move(177,334,29,57,-7*stroke,-6*lift)
+        move(213 if pig else 240,472,46,43,19*stroke,-13*lift)
+    elif pose=='school' and pet!='samoyed':
+        step=sin(4*a);hop=step**2
+        dy[:]-=17*hop
+        turn(320,280,.044*step,soft(322,184,212,162))
+        move(174,343,82,74,-8*step,10*sin(8*a-.9))
+        move(410,348,55,46,11*step,-12*step)
+        move(237 if pig else 174,436,57,42,-16*step,10*step)
+        move(372 if pig else 321,431,61,48,17*step,-12*step)
     elif key=='samoyed-school':
         phase=4*a;step=sin(phase);hop=.5-.5*cos(2*phase)
         dy[:]-=15*hop;dx[:]+=3*cos(phase)
@@ -83,6 +141,13 @@ def remap(key,x,y,t):
         move(227,210,192,124,2*sin(a),-11*sin(a))
         move(377,333,127,64,0,-8*sin(a-.55))
         move(138,149,50,61,9*max(0,cos(a))**24,0)
+    elif pose=='eat' and pet in ('tusong','pig'):
+        bite=(1-cos(a))*.5
+        move(292,156,199,135,-10*bite,14*bite)
+        sx,sy=(239,262) if pig else (277,290)
+        move(sx,sy,55,44,29*bite,-22*bite)
+        move(sx-66,sy+42,50,45,16*bite,-19*bite)
+        move(sx+51,sy-34,37,25,0,6*max(0,sin(4*a))**2*(1-bite))
     elif key.endswith('-eat'):
         # Spoon to mouth; the bowl and hind paws stay planted.
         bite=(1-cos(a))*.5
@@ -92,7 +157,8 @@ def remap(key,x,y,t):
         move(290,245,33,24,0,7*max(0,sin(4*a))**2*(1-bite))
     elif key.endswith('-cook'):
         turn(272,272,.045*sin(a),soft(265,159,220,158))
-        move(163,300,56,53,21*sin(2*a),-12*cos(2*a))
+        cx,cy=(187,320) if pig else (218,338) if pet=='tusong' else (163,300)
+        move(cx,cy,56,53,21*sin(2*a),-12*cos(2*a))
         move(206,368,40,30,25*sin(2*a+.5),-6*cos(2*a))
         move(285,372,36,19,4*cos(2*a),5*sin(2*a))
     elif key.endswith('-bath'):
@@ -129,7 +195,7 @@ def accents(frame,key,t):
 
 def render(key):
     count,eyes=POSES[key];im=Image.open(SOURCE/(key+'.png')).convert('RGBA')
-    assert im.size==(576,576); closed=closed_eyes(im,eyes) if eyes else im
+    assert im.size==(576,576); closed=closed_eyes(im,eyes,key) if eyes else im
     n=288;yy,xx=np.indices((n,n),dtype=np.float32);x=xx*2+0.5;y=yy*2+0.5
     def sample_src(pic):return np.array(pic.resize((n,n),Image.Resampling.LANCZOS).convert('RGBa'),dtype=np.float32)
     open_pixels=sample_src(im);shut_pixels=sample_src(closed);frames=[]

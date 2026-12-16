@@ -200,7 +200,7 @@ const ArcadePlus=(()=>{
         const p=Number(bid[1]>bid[0]);g.fund[p]-=g.moves[p][0];g.carry=0;
         const count=++g.shelf[p][set];
         const bonus=(count>1?4:0)+(count===1&&g.shelf[p].every(Boolean)?7:0);
-        g.score[p]+=pot+bonus;text+=` · ${p?'萨摩耶':'三花'}收藏 +${pot+bonus}`;
+        g.score[p]+=pot+bonus;text+=` · ${p?'右边':'左边'}收藏 +${pot+bonus}`;
       }
       if(g.round===g.count){
         const rebate=g.fund.map(n=>Math.floor(n/3));

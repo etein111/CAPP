@@ -146,7 +146,8 @@
       island.append(b);buttons.push(b);
     }
     for(const side of [0,1]){
-      const pawn=el('div',`m-pawn p${side}`),actor=sprite('tokens',10+side);
+      const pawn=el('div',`m-pawn p${side}`),actor=pet(side);
+      actor.className='m-sprite';
       pawn.append(actor);Object.assign(pawn.style,point(g.pos[side]));
       if(g.pos[0]===g.pos[1])pawn.classList.add('paired');
       if(at(g.pos[side])[0]===10)pawn.classList.add('right');

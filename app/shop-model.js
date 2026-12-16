@@ -17,7 +17,7 @@ const shopModel=(()=>{
     canvas.className='m-sculpture';canvas.tabIndex=0;canvas.role='img';
     const ctx=canvas.getContext('2d'),[accent,ground]=themes[plot.industry];
     let angle=.18,level,night=false,down=null,shop;
-    const visitors=texture('tokens');
+    const visitors=['cat','dog'].map(petAvatar);
     function watch(image){
       if(!image.complete)image.addEventListener('load',render,{once:true});
     }
@@ -63,7 +63,7 @@ const shopModel=(()=>{
         add(j*tau/12,1.02,j%3===0?lamp:flower);
       }
       for(const p of [0,1])add((p?.25:.75)*Math.PI,.86,(x,y)=>{
-        oval(x,y,26,7,'#5b392537',false);paint(visitors,8+p,4,x,y,60);
+        oval(x,y,26,7,'#5b392537',false);paint(visitors[p],0,1,x,y+16,80);
       });
       items.push({x:0,y:0,draw:()=>{
         const size=155+level*10;
@@ -83,7 +83,7 @@ const shopModel=(()=>{
     canvas.onpointermove=e=>{if(down?.id===e.pointerId){angle=down.a+(e.clientX-down.x)*tau/canvas.clientWidth;render();}};
     canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=()=>{down=null;};
     canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();angle+=e.key==='ArrowRight'?.25:-.25;render();}};
-    watch(visitors);setLevel(initial);
+    visitors.forEach(watch);setLevel(initial);
     return {canvas,setLevel,lights(enabled){night=enabled;render();}};
   };
 })();

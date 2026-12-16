@@ -62,7 +62,7 @@
 #memory .mem-hint {text-align:center;margin:0 0 13px;font-size:12px}
 #memory .mem-note {text-align:center;margin:12px auto 22px;width:85%;line-height:1.8}
 #memory .mem-empty {display:flex;justify-content:center;align-items:center;gap:12px;margin:14% auto 6%;background:radial-gradient(ellipse at 48% 55%,var(--apricot),transparent 68%);padding:28px 0}
-#memory .mem-empty img {width:30%;max-width:110px}#memory .mem-empty img:last-child {transform:scaleX(-1)}
+#memory .mem-empty img {width:30%;max-width:110px}#memory .mem-empty img:last-child:not([src$="pig-idle.png"]) {transform:scaleX(-1)}
 #memory .mem-empty i {color:var(--berry);font-size:24px}#memory h3 {text-align:center;font-size:18px}
 #memory .mem-card {padding:15px;border:1px solid var(--p-line);border-radius:20px;background:var(--p-paper);margin:10px 0 14px;box-shadow:0 4px 10px #653a2305}
 #memory .mem-card>strong {font-size:16px}

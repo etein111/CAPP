@@ -32,14 +32,13 @@ function mountApartment(root, art, updateRoom) {
   q('.floorplan').src=art.house;
   // The sprite feet sit at (50%, 80%) of the artist's 576 px canvas.
   // Props are registered to that canvas and painted behind / in front of the paws.
-  const action={
-    'cat-work':{room:1,spot:[40.5,78.7,21.6],desk:'work-desk',text:'在小木桌前敲键盘'},
-    'cat-game':{room:1,spot:[39.7,79,21.3],desk:'game-desk',front:'game-computer',text:'戴着耳机，在电脑前玩游戏'},
-    'cat-idle':{room:1,spot:[40.4,79.2,23],text:'趴在地毯上甩尾巴'},
-    'samoyed-calligraphy':{room:1,spot:[59.8,77.2,21.5],desk:'ink-desk',text:'在书案前练毛笔字'},
-    'samoyed-school':{room:5,spot:[17,87.1,17.8],text:'背起小书包，正从玄关出发'},
-    'samoyed-idle':{room:1,spot:[59,78.6,23],text:'坐在地毯上歪头眨眼'}
+  const activities={
+    work:{room:1,spot:[40.5,78.7,21.6],desk:'work-desk',text:'在小木桌前敲键盘'},
+    game:{room:1,spot:[39.7,79,21.3],desk:'game-desk',front:'game-computer',text:'戴着耳机，在电脑前玩游戏'},
+    calligraphy:{room:1,spot:[59.8,77.2,21.5],desk:'ink-desk',text:'在书案前练毛笔字'},
+    school:{room:5,spot:[17,87.1,17.8],together:[[11.7,83.2,15],[22.6,88.1,15]],text:'背起小书包，正从玄关出发'}
   };
+  const idleText={cat:'趴在地毯上甩尾巴',samoyed:'坐在地毯上歪头眨眼',tusong:'坐在地毯上摇着蓬松的大尾巴',pig:'在地毯上歪头打招呼'};
   // On a shared bed, at the counter or in the bathroom, reserve two distinct footprints.
   const bathroomSpots=[[81,59.5,15.4],[89.6,65.8,15.6]];
   const daily={
@@ -49,10 +48,20 @@ function mountApartment(root, art, updateRoom) {
     bath:{room:4,spot:[81.2,59.9,16.5],together:bathroomSpots,text:'和小黄鸭一起泡澡'},
     toilet:{room:4,spot:[86.1,63.1,17.2],together:bathroomSpots,text:'坐在马桶上看爪印小报'}
   };
-  for (const [key,place] of Object.entries(daily)) {
-    action['cat-'+key]=action['samoyed-'+key]=place;
+  const action={};
+  for (const [look,poses] of Object.entries(petProfiles)) {
+    for(const [id] of poses){
+      const act=id.split('-')[1];
+      action[id]=act==='idle'?{room:1,spot:[40.4,79.2,23],text:idleText[look]}:activities[act]||daily[act];
+    }
   }
   function placement(place,other,index){
+    // Assign living-room seats by person, even when both picked the same sprite and desk.
+    if(place.room===1){
+      const [,y,w]=place.spot;
+      if(other.room===1 && place.desk && other.desk)return index?[60.6,77.2,20.4]:[39,79,20.4];
+      return index?[59,y-.6,w]:[40.4,y,w];
+    }
     if(place===other && place.together)return place.together[index];
     if(place.room===other.room){
       if(place===daily.cook)return [61.7,36.8,20.8];
@@ -101,6 +110,10 @@ function mountApartment(root, art, updateRoom) {
       if(cat===daily.cook)caption=both+'一起下厨，两锅汤都咕嘟咕嘟。';
       if(cat===daily.bath)caption=both+'一起泡澡，小黄鸭碰了碰头。';
       if(cat===daily.toilet)caption=both+'都在认真读今天的爪印小报。';
+      if(cat===activities.school)caption=both+'背好小书包，一起出门上学。';
+      if(cat===activities.game)caption=both+'戴好耳机，准备双人开局。';
+      if(cat===activities.work)caption=both+'并排坐好，键盘声响成一片。';
+      if(cat===activities.calligraphy)caption=both+'铺开宣纸，一起练字。';
     }
     if(q('.room-copy').textContent!==caption)q('.room-copy').textContent=caption;
   }

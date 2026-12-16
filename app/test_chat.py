@@ -64,6 +64,30 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(restored['cat']['pose'], 'cat-cook')
         self.assertEqual(restored['dog']['pose'], 'samoyed-cook')
 
+    def test_shared_characters_do_not_swap_or_merge_players(self):
+        status = '/api/status'
+        tokens = self.app.tokens.copy()
+        for look in ('pig', 'tusong'):
+            for action in ('work', 'game', 'calligraphy', 'school', 'idle',
+                           'sleep', 'eat', 'bath', 'toilet', 'cook'):
+                pose = f'{look}-{action}'
+                for role, name in [('cat', '芝麻'), ('dog', '米粒')]:
+                    record = {'name': name, 'pose': pose}
+                    self.assertEqual(self.call(role, status, record)[role], record)
+                both = self.call('dog', status)
+                self.assertEqual(both['cat'], {'name': '芝麻', 'pose': pose})
+                self.assertEqual(both['dog'], {'name': '米粒', 'pose': pose})
+        self.call('cat', status, {'name': '芝麻', 'pose': 'pig-work'})
+        self.call('cat', status, {'name': '错误', 'pose': 'pig-unknown'}, expect=400)
+        self.call('cat', status, {'name': '错误', 'role': 'dog', 'pose': 'pig-eat'}, expect=400)
+        self.tearDown()
+        self.start_server()
+        self.assertEqual(tokens, self.app.tokens)
+        both = self.call('dog', status)
+        self.assertEqual(both['me'], 'dog')
+        self.assertEqual(both['cat'], {'name': '芝麻', 'pose': 'pig-work'})
+        self.assertEqual(both['dog'], {'name': '米粒', 'pose': 'tusong-cook'})
+
     def test_first_visit_retry_and_restart(self):
         self.assertEqual(self.call('cat'), {'items': [], 'more': False})
         data = self.draft(1)
