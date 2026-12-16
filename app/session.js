@@ -28,8 +28,17 @@ function localPair(){
 }
 function localSession(){
   let me='cat', render;try {if (sessionStorage.getItem(localRole)==='dog') me='dog';}catch{}
-  const snapshot=()=>({...localPair(),me});
+  const readKey=v=>`${statusKey}.release.${me}.${v}`;
+  const snapshot=()=>{
+    let readReleases=[];
+    try{readReleases=releaseNotes.map(n=>n.version).filter(v=>localStorage.getItem(readKey(v))==='1')}catch{}
+    return {...localPair(),me,readReleases};
+  };
   return {canSwitch:true, listen(fn){ render=fn;fn(snapshot()); window.addEventListener('storage',e=>{if(e.key?.startsWith(statusKey))render(snapshot())}) },
+    async markReleases(versions){
+      for(const v of versions)localStorage.setItem(readKey(v),'1');
+      render(snapshot());
+    },
     switchTo(role){me=role;try{sessionStorage.setItem(localRole,role)}catch{}const state=snapshot();render(state);return state;},
     async save(role,data){if(role!==me) throw Error('role');localStorage.setItem(statusKey+'.'+me,JSON.stringify(data));const state=snapshot();render(state);return state;}
   };
@@ -68,6 +77,14 @@ function pairedSession(token){
       (event==='visibilitychange'?document:window).addEventListener(event,()=>{cursor='';watch();});
     }
   },
+    async markReleases(versions){
+      const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+      try{
+        const res=await fetch('/api/releases/read',{method:'POST',signal:controller.signal,
+          headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(versions)});
+        if(!res.ok)throw Error(String(res.status));
+      }finally{clearTimeout(timer)}
+    },
     async save(role,data){
       if (saving||role!==current?.me) throw Error('role');
       saving=true;serial++;

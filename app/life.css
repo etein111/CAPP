@@ -9,8 +9,31 @@
 #life-dock .lf-tools .lf-icon {width:31px}
 #life-dock button:active,#life button:active {transform:scale(.96)}
 #life-dock #lf-mail:not([hidden]) {width:100%;display:flex;align-items:center;gap:8px;padding:6px 10px;margin-top:8px;background:var(--p-peach);font-weight:500;font-size:13px}
-#lf-mail span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#lf-mail .lf-icon {width:24px}
+#lf-mail span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:1;text-align:left}
+#lf-mail .lf-icon {width:29px;transform:rotate(-8deg)}
+#lf-mail .lf-count {border-radius:20px;background:light-dark(#b94846,#ffafa9);color:var(--p-accent-ink);min-width:21px;line-height:21px;font-size:12px;padding:0 5px}
+#lf-mail i,#life [data-release] i {font:600 22px/1 system-ui;color:var(--p-accent)}
+#life .lf-news-tools {margin:-6px 0 -4px;gap:2px}
+#life .lf-news-total {margin-right:auto;padding-left:5px}
+#life .lf-news-tools button {font-size:13px;padding:4px 8px;color:var(--p-accent)}
+#life .lf-news-tools .lf-on {color:var(--p-ink)}
+#life .lf-card[data-release] {padding:0;overflow:hidden}
+#life [data-release].is-new {border-color:var(--p-pink);box-shadow:0 3px 0 #945e420a}
+#life [data-release] button {width:100%;margin:0;display:flex;align-items:center;text-align:left;gap:9px;padding:13px 12px;background:transparent}
+#life .lf-stamp {background:var(--p-bg);outline:1.5px dashed var(--p-line);outline-offset:2px;border-radius:9px;transform:rotate(-5deg);margin:3px;flex:none}
+#life .is-new .lf-stamp {background:var(--p-peach);outline-color:var(--p-pink)}
+#life .lf-stamp .lf-icon {width:clamp(32px,10vw,40px)}
+#life .lf-headline {flex:1;display:grid;gap:3px}
+#life .lf-headline small {font-size:12px;font-variant-numeric:tabular-nums}
+#life .lf-headline strong {font-size:15px;line-height:1.45}
+#life .lf-seen {font-size:12px;color:var(--p-muted);padding:3px 7px;border-radius:12px}
+#life .is-new .lf-seen {color:var(--p-accent-ink);background:var(--p-accent)}
+#life [data-release] [aria-expanded=true] i {transform:rotate(90deg)}
+#life [data-release] ul {border-top:1px dashed var(--p-line);padding:6px 2px 10px 19px;margin:0 16px;line-height:1.7}
+#life [data-release] li {margin:6px 0}
+#life [data-release] li::marker {color:var(--p-accent)}
+#life .lf-empty {text-align:center;color:var(--p-muted);padding:20px 0}
+@media(max-width:359px){#life [data-release] button{gap:6px;padding:11px 8px}#life .lf-headline strong{font-size:14px}}
 #life {position:fixed;inset:auto 0 0;margin:0 auto;padding:0 14px max(18px,env(safe-area-inset-bottom));width:min(100%,490px);max-width:none;max-height:88vh;max-height:88dvh;border:none;border-radius:28px 28px 0 0;color:var(--p-ink);background:var(--p-bg);font:14px/1.55 system-ui;overflow-wrap:anywhere;overscroll-behavior:contain}
 #life::backdrop {background:#4326185c;backdrop-filter:blur(5px)}
 body:has(#life[open]) {overflow:hidden}

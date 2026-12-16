@@ -1,4 +1,4 @@
-function mountLife(home,gifts,save){
+function mountLife(home,gifts,save,markReleases){
   const {el,button,row,pet}=Tables;
   const {weather,gestures,categories,places,catalog,levels,steps,level,day,timestamp,own}=Living;
   const q=s=>document.querySelector(s);
@@ -6,6 +6,10 @@ function mountLife(home,gifts,save){
   const room=q('#pw-room'),letters=q('#lf-mail');
   const icons=['heart','star','coffee','letter','cloud','flower'];
   let state,l,pair,me,page,edit,dirty=false,sending=false,prevMail,previewTimer;
+  const read=new Set();
+  let expanded='',onlyUnread=false,draft='';
+  const unreadNotes=()=>releaseNotes.filter(n=>!read.has(n.version));
+  const unclaimed=()=>l.mail.filter(x=>x.from!==me&&!x.seen);
   let selected=day(Date.now()),showDone=false,tab='家具',item=0;
   const names=p=>pair[p?'dog':'cat'].name;
   const btn=(text,fn,on=false,off=false)=>{
@@ -32,6 +36,7 @@ function mountLife(home,gifts,save){
   }
   function open(next){
     fitting=null;edit=null;page=next;dirty=false;
+    expanded='';onlyUnread=false;draft='';
     if(!dialog.open)dialog.showModal();
     render();dialog.scrollTop=0;
   }
@@ -49,10 +54,12 @@ function mountLife(home,gifts,save){
   }
   function render(){
     status.textContent='';body.replaceChildren();
-    q('#life-title').textContent=page;
+    q('#life-title').textContent=page==='贴贴'?'信箱':page;
     dialog.querySelector('[data-dismiss]').textContent=page==='衣柜'?'取消':'完成';
     if(edit)return editor();
-    ({衣柜:closet,贴贴:mailbox,小铺:shop,成长:growth,日历:calendar,心愿:wishes,天空:sky})[page]();
+    if(page==='信箱'||page==='贴贴')mailTabs();
+    ({衣柜:closet,贴贴:mailbox,信箱:announcements,小铺:shop,成长:growth,日历:calendar,心愿:wishes,天空:sky})[page]();
+    if(page==='信箱'||page==='贴贴')updateMail();
   }
   dialog.querySelector('[data-dismiss]').onclick=()=>dialog.close();
   dialog.onclose=()=>{if(page==='衣柜')body.replaceChildren();dirty=false;edit=null;};
@@ -61,7 +68,7 @@ function mountLife(home,gifts,save){
     const b=btn(name,()=>open(name));b.prepend(icon(key));dock.querySelector('.lf-tools').append(b);
   }
   dock.querySelectorAll('[data-life]').forEach(b=>b.onclick=()=>open(b.dataset.life));
-  letters.onclick=()=>open('贴贴');
+  letters.onclick=()=>open(unclaimed().length?'贴贴':'信箱');
   let fitting;
   function closet(){
     const pose=pair[pair.me].pose,profiles=petProfiles[pose.split('-')[0]];
@@ -212,9 +219,90 @@ function mountLife(home,gifts,save){
     if(a==='cook'&&b==='eat'||b==='cook'&&a==='eat')return '一个掌勺，一个尝味，刚刚好。';
     return pair[me?'cat':'dog'].pose.endsWith('sleep')?'对方已经睡着，留张醒来看得到的便签吧。':'从这里送去一点想念。';
   };
+  function mailPreview(){
+    const personal=unclaimed(),news=unreadNotes(),count=personal.length+news.length;
+    const n=personal[0],latest=news[0]||releaseNotes[0];
+    const preview=n?`${names(n.from)}：${n.note||gestures[n.type]}`:`v${latest.version} · ${latest.title}`;
+    letters.replaceChildren(icon('letter'),el('b','','信箱'),el('span','',preview));
+    if(count){
+      const badge=el('b','lf-count',String(count));
+      badge.setAttribute('aria-label',`${count} 封未读`);letters.append(badge);
+    }
+    letters.append(el('i','','›'));
+  }
+  function mailTabs(){
+    const tabs=choose(['贴贴来信','更新公告'],Number(page==='信箱'),i=>{
+      if(i===Number(page==='信箱'))return;
+      page=i?'信箱':'贴贴';dirty=!!draft&&!i;
+      render();dialog.scrollTop=0;
+    });
+    tabs.id='lf-mail-tabs';body.append(tabs);
+  }
+  function updateMail(){
+    mailPreview();
+    const tabs=body.querySelector('#lf-mail-tabs');
+    if(!dialog.open||!tabs)return;
+    const count=unreadNotes().length,notes=unclaimed().length;
+    tabs.children[0].textContent='贴贴来信'+(notes?` · ${notes}`:'');
+    tabs.children[1].textContent='更新公告'+(count?` · ${count}`:'');
+    const all=body.querySelector('#lf-read-all');
+    if(!all)return;
+    if(!count)status.replaceChildren();
+    all.disabled=!count;all.textContent=count?'全部已读':'已全部读完';
+    body.querySelector('.lf-news-total').textContent=`未读 ${count} 封`;
+    for(const c of body.querySelectorAll('[data-release]')){
+      const seen=read.has(c.dataset.release),open=expanded===c.dataset.release;
+      c.hidden=onlyUnread&&seen&&!open;
+      c.classList.toggle('is-new',!seen);
+      c.querySelector('.lf-seen').textContent=seen?'已读':'未读';
+      c.querySelector('button').setAttribute('aria-expanded',String(open));
+      c.querySelector('ul').hidden=!open;
+    }
+    body.querySelector('.lf-empty').hidden=!onlyUnread||!!count||!!expanded;
+  }
+  async function mark(versions){
+    const owner=me;
+    try{
+      await markReleases(versions);
+      if(owner!==me)return;
+      versions.forEach(v=>read.add(v));
+      updateMail();
+    }catch{
+      if(owner!==me||!dialog.open||page!=='信箱'||versions.every(v=>read.has(v)))return;
+      status.textContent='已读状态未保存。';
+      status.append(btn('重试',()=>{status.replaceChildren();mark(versions)}));
+    }
+  }
+  function announcements(){
+    const filter=btn('只看未读',()=>{
+      onlyUnread=!onlyUnread;expanded='';render();
+    },onlyUnread);
+    filter.setAttribute('aria-pressed',String(onlyUnread));
+    const all=btn('全部已读',()=>mark(unreadNotes().map(n=>n.version)));
+    all.id='lf-read-all';
+    const tools=row(el('small','lf-news-total'),filter,all);
+    tools.classList.add('lf-news-tools');body.append(tools);
+    for(const {version,date,title,changes,icon:id} of releaseNotes){
+      const b=btn('',()=>{
+        expanded=expanded===version?'':version;
+        updateMail();
+        if(expanded)c.scrollIntoView({block:'nearest'});
+        if(expanded&&!read.has(version))mark([version]);
+      });
+      const stamp=el('span','lf-stamp');stamp.append(icon(id));
+      const text=el('span','lf-headline');
+      text.append(el('small','',`v${version}  ·  ${date.replaceAll('-','.')}`),el('strong','',title));
+      b.append(stamp,text,el('span','lf-seen'),el('i','','›'));
+      const list=el('ul');
+      for(const change of changes)list.append(el('li','',change));
+      const c=card(b,list);c.dataset.release=version;
+    }
+    body.append(el('p','lf-empty','来信都读完啦，下次更新见 ♡'));
+  }
   function mailbox(){
     const form=card(heading('给'+names(1-me)),note(pairLine()));
     const input=el('textarea');input.maxLength=80;input.rows=2;
+    input.value=draft;input.oninput=()=>{draft=input.value};
     input.placeholder='附一句悄悄话，最多 80 字';input.setAttribute('aria-label','悄悄话');
     const grid=el('div','lf-grid');
     gestures.forEach((label,i)=>{
@@ -241,18 +329,24 @@ function mountLife(home,gifts,save){
     room.classList.toggle('matching',!!a[0]&&a[0]===a[1]&&a[0]===b[0]&&a[1]===b[1]);
   }
   function paint(next,data){
+    if(pair?.me!==data.me)read.clear();
     const previous=l;state=next;l=Living.get(state);pair=data;me=Number(data.me==='dog');
     dock.hidden=false;ambient();furniture();
-    const m=l.mail[0],unread=l.mail.filter(x=>x.from!==me&&!x.seen);
-    letters.hidden=!m;
+    // checkRelease owns the button once it becomes a refresh prompt.
+    const release=q('#release');
+    if(release.disabled){
+      release.disabled=false;release.onclick=()=>open('信箱');
+    }
+    for(const version of data.readReleases||[])read.add(version);
+    mailPreview();
+    const m=l.mail[0];
     if(m){
-      const n=unread[0]||m;
-      letters.replaceChildren(icon(icons[n.type]),el('span','',`${unread.length?'未收 '+unread.length+' · ':''}${names(n.from)}：${n.note||gestures[n.type]}${n.seen?' ♥':''}`));
       if(prevMail!==m.id&&(previous||Date.now()-m.at<15000))animate(m);
       prevMail=m.id;
     }
     if(dialog.open&&!sending){
-      if(!edit&&!dirty)render();
+      if(page==='信箱')updateMail();
+      else if(!edit&&!dirty)render();
       else if(previous&&JSON.stringify(previous)!==JSON.stringify(l))status.textContent='小窝有更新，正在编辑的内容已保留。';
     }
   }
@@ -260,6 +354,10 @@ function mountLife(home,gifts,save){
     if(!state)return;
     if(data.me!==pair.me&&dialog.open)dialog.close();
     if(data.me!==pair.me||['cat','dog'].some(p=>data[p].name!==pair[p].name||data[p].pose!==pair[p].pose))paint(state,data);
+    else if(data.readReleases?.some(v=>!read.has(v))){
+      for(const v of data.readReleases)read.add(v);
+      updateMail();
+    }
   }
   function growth(){
     const today=day(Date.now());

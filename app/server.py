@@ -25,6 +25,7 @@ POSES = {
 FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
+FILES['/releases.js']=APP/'releases.js'
 for f in ('memory.css','memory.js','memory-graph.js','memory-index.js',
           'extensions.js','advanced.js','arcade-teatime.webp',
           'home-world.png','rooms.png','room-items.png','rooms.css','living.js','theme-skins.js','wardrobe.js','life.js','life.css','keepsakes.svg',
@@ -99,6 +100,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)
     def do_POST(self):
+        if self.path=='/api/releases/read':return self.read_releases()
         if self.path in ('/api/widget/issue','/api/widget/pair','/api/widget/revoke'):
             return home_widget.request(self,self.path.rsplit('/',1)[1])
         if self.path=='/api/push':return notifications.request(self,True)
@@ -155,6 +157,25 @@ class Handler(BaseHTTPRequestHandler):
             notifications.notify(self.server,me)
         self.reply(200,json.dumps(result).encode())
 
+    def read_releases(self):
+        me=self.identity()
+        if not me:return self.reply(401)
+        try:
+            length=int(self.headers.get('Content-Length','0'))
+            if not 1<=length<=16384:raise ValueError
+            versions=json.loads(self.rfile.read(length))
+            if (not isinstance(versions,list) or not versions or len(versions)>len(deployment.VERSIONS)
+                    or any(v not in deployment.VERSIONS for v in versions)):
+                raise ValueError
+        except (ValueError,RecursionError):
+            return self.reply(400)
+        # Only mark the versions visible to this client, even across upgrades.
+        with sqlite3.connect(self.server.db) as db:
+            db.executemany('INSERT OR IGNORE INTO release_reads VALUES (?,?)',
+                           [(me,v) for v in versions])
+        if db.total_changes:changed(self.server)
+        self.reply(200,b'{}')
+
     def status(self,write):
         me=self.identity()
         if not me:return self.reply(401)
@@ -181,12 +202,14 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute('INSERT INTO room_positions VALUES (?,?,?,?)',(me,*data['position']))
             if not db.in_transaction:db.execute('BEGIN')
             summary=chat.status(db,me)
+            read=[v for v, in db.execute('SELECT version FROM release_reads WHERE role=?',(me,))]
             pair={p:{'name':n,'pose':s} for p,n,s in db.execute('SELECT role,name,pose FROM pets')}
             for role,room,x,y in db.execute('SELECT role,room,x,y FROM room_positions'):
                 pair[role]['position']=[room,x,y]
             play_rev=db.execute('SELECT revision FROM arcade WHERE id=1').fetchone()[0]
             incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=? AND recalled=0',('dog' if me=='cat' else 'cat',)).fetchone()[0]
-        self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,'chat':summary,**pair}).encode())
+        self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,
+                                   'chat':summary,'readReleases':read,**pair}).encode())
     def log_message(self,*args):pass
 
 def changed(server):
@@ -204,6 +227,7 @@ def create(host,port,dbfile,*,managed=False):
     server.memory_lock=threading.Lock()
     with sqlite3.connect(dbfile) as db:
         chat.init(db)
+        db.execute('CREATE TABLE IF NOT EXISTS release_reads(role TEXT, version TEXT, PRIMARY KEY(role, version))')
         memory.init(db)
         play.init(db)
         notifications.init(db)

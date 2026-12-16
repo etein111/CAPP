@@ -1,4 +1,5 @@
 """A linked checkout cannot accidentally open the live couple's database."""
+import json
 import os
 from pathlib import Path
 
@@ -15,4 +16,9 @@ def development():
 DEV = development()
 DATA = ROOT / '.dev-data' if DEV else Path.home()/'.capp'
 PORT = 8797 if DEV else 8787
-VERSION = '1.8.2'
+# A JSON array wrapped in one assignment also works when index.html is opened
+# directly (file:// cannot fetch a separate JSON resource).
+_notes = (ROOT/'app/releases.js').read_text(encoding='utf-8').strip()
+RELEASES = json.loads(_notes.removeprefix('const releaseNotes = ').removesuffix(';'))
+VERSIONS = tuple(entry['version'] for entry in RELEASES)
+VERSION = VERSIONS[0]

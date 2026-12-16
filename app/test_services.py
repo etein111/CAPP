@@ -20,6 +20,44 @@ class Services(unittest.TestCase):
     call=test_chat.ChatTest.call
     draft=staticmethod(test_chat.ChatTest.draft)
 
+    def test_release_notes_are_complete_and_newest_first(self):
+        app=deployment.ROOT/'app'
+        icons=(app/'keepsakes.svg').read_text(encoding='utf-8')
+        previous=None
+        for note in deployment.RELEASES:
+            self.assertRegex(note['version'],r'^\d+\.\d+\.\d+$')
+            current=tuple(map(int,note['version'].split('.')))
+            published=date.fromisoformat(note['date'])
+            if previous:
+                self.assertLess(current,previous[0])
+                self.assertLessEqual(published,previous[1])
+            previous=(current,published)
+            self.assertIn(f'id="{note["icon"]}"',icons)
+            self.assertTrue(note['title'].strip())
+            self.assertIsInstance(note['changes'],list)
+            self.assertTrue(note['changes'] and all(line.strip() for line in note['changes']))
+
+    def test_release_reads_are_private_persistent_and_do_not_change_chat_or_games(self):
+        path='/api/releases/read'
+        before=self.call('cat','/api/status')
+        latest,older=deployment.VERSIONS[:2]
+        self.call('stranger',path,[older],401)
+        for data in ([],{'role':'dog','versions':[older]},[older,'unknown'],[None],[{}]):
+            self.call('cat',path,data,400)
+        self.assertEqual(self.call('cat','/api/status'),before)
+        cursor=self.app.cursor
+        self.call('cat',path,[older])
+        self.assertNotEqual(cursor,self.app.cursor)
+        cursor=self.app.cursor
+        self.call('cat',path,[older])
+        self.assertEqual(cursor,self.app.cursor)
+        self.tearDown()
+        self.start_server()
+        self.assertEqual(self.call('cat','/api/status'),dict(before,readReleases=[older]))
+        self.call('cat',path,[older,latest])
+        self.assertCountEqual(self.call('cat','/api/status')['readReleases'],[latest,older])
+        self.assertEqual(self.call('dog','/api/status')['readReleases'],[])
+
     def test_snapshot_includes_photos_and_identity_never_overwrites(self):
         image=b'\xff\xd8\xff'+b'photo-bytes'*10+b'\xff\xd9'
         self.call('cat',data=self.draft(1,'照片',base64.b64encode(image).decode()))

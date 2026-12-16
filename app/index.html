@@ -84,7 +84,7 @@
 <section id="life-dock" hidden>
   <div class="lf-today"><button data-life="天空"></button><button data-life="日历"></button></div>
   <div class="lf-tools"></div>
-  <button id="lf-mail" hidden></button>
+  <button id="lf-mail" type="button" aria-haspopup="dialog" aria-controls="life"></button>
 </section>
 <div id="pw-room" class="home-map" aria-label="我们的小窝，一室一厅" role="group">
   <div class="home-viewport">
@@ -201,7 +201,7 @@
     <button type="button" data-revoke>停用我的桌面组件</button>
   </div>
 </dialog>
-<footer><span id="mode"></span> · <button id="release" data-version="1.8.2" disabled>v1.8.2</button>
+<footer><span id="mode"></span> · <button id="release" disabled>更新公告</button>
 <button type="button" id="widget-open" aria-haspopup="dialog" hidden>桌面组件</button>
 <button id="push-opt" hidden></button><small id="push-info" role="status"></small></footer></main>
 <script src="status.js"></script>
@@ -232,5 +232,6 @@
 <script src="market-view.js"></script>
 <script src="arcade-audio.js"></script>
 <script src="arcade.js"></script>
+<script src="releases.js"></script>
 <script src="life.js"></script>
 <script src="app.js"></script></body></html>

@@ -3,6 +3,9 @@
       const root = document.getElementById('pet-couple-world');
       const q = selector => root.querySelector(selector);
       const qa = selector => root.querySelectorAll(selector);
+      const release=q('#release');
+      release.dataset.version=releaseNotes[0].version;
+      release.textContent='v'+release.dataset.version+' · 更新公告';
       const gifts = [
         { name:'草莓帽', icon:'🍓', desc:'一顶适合窗边晒太阳的小帽子。', type:'装扮' },
         { name:'猪猪的薄荷围巾', icon:'🧣', desc:'粉嫩的脸蛋，配一点薄荷色。', type:'装扮' },
@@ -47,7 +50,7 @@
       phoneSession(device=>launchPresence((next,token,store)=>{
         pair=next;
         home.setPair(pair,store);
-        life ||= mountLife(home,gifts,v=>arcade.act('life',v,Number(pair.me==='dog')));
+        life ||= mountLife(home,gifts,v=>arcade.act('life',v,Number(pair.me==='dog')),store.markReleases);
         life.pairChanged(pair);
         arcade ||= mountArcade(token,render);
         arcade.setPair(pair);
