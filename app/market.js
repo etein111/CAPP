@@ -173,7 +173,7 @@ const Market = (()=>{
       case 'photo':g.cash[p]+=160;g.cash[1-p]+=60;break;
       case 'surge':g.surge[p]=true;break;
       case 'share':g.shield[0]++;g.shield[1]++;break;
-      case 'remodel':g.level[n]++;break;
+      case 'remodel':construct(g,n,p,0);break;
       case 'picnic':g.reroll[0]++;g.reroll[1]++;break;
       default:require(false);
     }
@@ -219,9 +219,17 @@ const Market = (()=>{
     }
     g.step++;g.actor=1-g.actor;g.turn=g.actor;g.phase='roll';g.traded=false;g.built=false;g.card=null;
   }
+  // One receipt per accepted move. Debt and passing home can change cash on
+  // the same trip, so the client must not infer rent from balance changes.
+  function construct(g,i,p,cost){
+    const before=g.level[i]++;
+    g.receipt={kind:'build',i,p,before,cost};
+  }
   function pay(g,amount,to,reason){
     const p=g.actor;
     if(g.cash[p]<amount){g.debt={amount,to,reason};g.phase='debt';log(g,`待付${reason} ${amount}`);return;}
+    const i=g.pos[p];
+    if(to!==null && map[i].kind==='shop')g.receipt={kind:'rent',i,p,to,amount};
     g.cash[p]-=amount;if(to!==null)g.cash[to]+=amount;
     log(g,`${reason} −${amount}`);g.debt=null;end(g);
   }
@@ -235,7 +243,7 @@ const Market = (()=>{
       if(g.owner[i]===-1){g.phase='buy';return;}
       if(g.owner[i]===p && !g.lien[i] && t.industry==='food')reward(g,'food');
       if(g.owner[i]===p || g.lien[i]){log(g,g.lien[i]?'店铺抵押中，免租':'回到自家店铺');g.phase='rest';return;}
-      if(g.shield[p]){g.shield[p]--;log(g,`免租券抵扣 ${due(g,i)}`);}
+      if(g.shield[p]){g.receipt={kind:'shield',i,p,amount:due(g,i)};g.shield[p]--;log(g,`免租券抵扣 ${due(g,i)}`);}
       else {
         const amount=due(g,i),boosted=g.surge[1-p];g.surge[1-p]=false;
         return pay(g,amount,1-p,`${t.name}${boosted?'巡游加成':''}租金`);
@@ -248,7 +256,7 @@ const Market = (()=>{
     end(g);
   }
   function purchase(g,i,p,price){
-    require(g.cash[p]>=price && g.owner[i]===-1);g.cash[p]-=price;g.owner[i]=p;g.level[i]=1;
+    require(g.cash[p]>=price && g.owner[i]===-1);g.cash[p]-=price;g.owner[i]=p;construct(g,i,p,price);
     log(g,`开张：${title(map[i],1)} −${price}`,p);end(g);
   }
   function manage(g,p,[op,i]){
@@ -261,7 +269,7 @@ const Market = (()=>{
     require(!g.lien[i]);
     if(op==='build'){
       require(g.phase!=='debt' && !g.built && lv<5 && g.cash[p]>=cost && !locked(g,i));
-      g.cash[p]-=cost;g.coupon[p]-=buildPrice(g,p,i)-cost;g.level[i]++;g.built=true;log(g,`${t.name}升至${title(t,lv+1)} −${cost}`);
+      g.cash[p]-=cost;g.coupon[p]-=buildPrice(g,p,i)-cost;construct(g,i,p,cost);g.built=true;log(g,`${t.name}升至${title(t,lv+1)} −${cost}`);
     }else if(op==='sell'){
       require(lv>1);g.level[i]--;g.cash[p]+=refund(i);log(g,`回到${title(t,lv-1)} +${refund(i)}`);
     }else{
@@ -334,7 +342,7 @@ const Market = (()=>{
     }
   }
   const game={init,
-    move(g,p,v){migrate(g);action(g,p,v);score(g);},
+    move(g,p,v){migrate(g);delete g.receipt;action(g,p,v);score(g);},
     hide(g){
       migrate(g);
       if(g.phase==='draw')g.fan=Math.min(3,drawPile(g).length||3);

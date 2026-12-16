@@ -188,7 +188,7 @@ function mountArcadeAudio(area) {
       case 'pair':bells([659,784,1047]);break;
       case 'reveal':bells([494,740]);break;
       case 'coin':bells([988,1319],.075);break;
-      case 'build':tap(0,260,.32);tap(.09,340,.26);bells([523,659,784,1047]);break;
+      case 'build':for(const t of [.23,.50,.77])tap(t,260,.27);tone(.93,659,.24,.15);tone(1.05,988,.42,.15);break;
       case 'dice':[0,.047,.105,.18,.24,.346,.48,.56].forEach((at,i)=>tap(at,i%2?650:410,.19));break;
       case 'step':tap(0,count%2?285:352,.16);break;
     }
@@ -201,7 +201,8 @@ function mountArcadeAudio(area) {
     if(duration)for(let i=1;i<=count;i++)effect('step',duration*i/count,i);
     if(g.phase==='letter'&&prev.phase!=='letter')effect('draw');
     else if(g.phase==='draw'&&moved)effect('reveal',duration);
-    else if(g.level.some((n,i)=>n>prev.level[i]))effect('build');
+    else if(g.receipt?.kind==='rent'){effect('coin',duration);if(!reduce)effect('coin',duration+.5);}
+    else if(g.level.some((n,i)=>n>prev.level[i]))effect(reduce?'lock':'build');
     else if(g.cash.some((n,i)=>n!==prev.cash[i])||g.owner.some((n,i)=>n!==prev.owner[i]))effect('coin',duration);
     else if(!moved&&prev.rollNo===g.rollNo)effect('lock');
     return duration;
