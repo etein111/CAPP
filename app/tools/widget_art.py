@@ -2,6 +2,7 @@
 from base64 import b64decode, b64encode
 from io import BytesIO
 from pathlib import Path
+import sys
 
 from PIL import Image
 from playwright.sync_api import sync_playwright
@@ -38,6 +39,8 @@ def main():
         for script in ('theme-skins.js', 'wardrobe.js'):
             page.add_script_tag(path=APP / script)
         for rig in sorted((APP / 'motion').glob('*.rig')):
+            if sys.argv[1:] and rig.stem not in sys.argv[1:]:
+                continue
             source = APP.parent / 'design' / 'pet-states-v1' / (rig.stem + '.png')
             uri = 'data:image/png;base64,' + b64encode(source.read_bytes()).decode()
             png = page.evaluate(DRAW, [rig.stem, uri, list(rig.read_bytes()[:6])])

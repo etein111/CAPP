@@ -48,6 +48,20 @@ const Wardrobe=(()=>{
       'M93 141Q145 161 195 142L185 160L166 166L130 164L128 146L109 148Z'];
     rig[pet+'-lesson']=[142+dx,58+dy,angle-3,.84,144,162,
       'M106 149Q142 166 191 146L184 166Q162 167 145 173Q128 168 112 168Z'];
+    // Keep the props above the costume: trace around paws, bag handles,
+    // commuter's phone, the plush and the mug instead of painting over them.
+    rig[pet+'-chores']=[150+dx,59+dy,angle-6,.84,149,178,
+      'M110 152Q149 165 184 151Q173 168 192 179L197 204Q154 217 106 205L104 180Q117 169 110 152Z'];
+    rig[pet+'-miss']=[147+dx,62+dy,angle+8,.84,150,214,
+      'M94 162L101 148L108 151L101 161ZM182 155L190 161L184 163ZM122 199L143 220L166 199L168 206L157 215L131 215L120 206Z'];
+    rig[pet+'-shopping']=[141+dx,55+dy,angle-3,.84,144,178,
+      'M101 146Q144 165 187 147L194 167L184 170L181 207Q140 217 106 207L103 171L95 169Z'];
+    rig[pet+'-drowsy']=[122+dx,79+dy,angle-13,.82,143,183,
+      'M116 176Q153 174 183 154L187 169Q161 161 153 188L128 188Q128 180 116 176Z'];
+    rig[pet+'-subway']=[142+dx,64+dy,angle+4,.83,141,181,
+      'M99 153Q130 165 164 159L155 165Q151 185 188 169L187 188L181 205Q154 215 124 209L123 173L95 171Z'];
+    rig[pet+'-cold']=[141+dx,58+dy,angle-3,.84,101,179,
+      'M93 165Q103 169 119 171Q99 174 101 192L90 195ZM168 172L183 169L191 192L189 193Q184 175 168 172Z'];
   }
   const palettes=[null,['#ff98a2','#ffdfcc','#90c98d'],['#7fc9e7','#d7f6ff','#ff866a'],['#b6a1ed','#ffedce','#ffca5e'],['#85d9bd','#dcf6d8','#ffcd54']];
   const ink='#654336',cream='#fff9e9';
@@ -85,10 +99,11 @@ const Wardrobe=(()=>{
         for(let i=0;i<290;i+=18)for(let j=110;j<245;j+=16)oval(i+(j%32?6:0),j,2,2,light);
       }
       paint(shape,null,10,'#6c384526');c.restore();paint(shape,null,3.2);
-      if(body===2){
+      const covered=/-(miss|drowsy|cold)$/.test(id);
+      if(body===2&&!covered){
         c.save();c.translate(bx,by);paint('M0 0Q-23 -14 -18 6L-14 9L0 3L14 9Q24 -12 0 0Z',trim,2);c.restore();
       }
-      badge(body,bx,by,id.endsWith('sleep')?1.15:.78);
+      if(!covered)badge(body,bx,by,id.endsWith('sleep')?1.15:.78);
     }
     if(head&&head<5&&!onlyFx){
       c.save();if(ThemeSkins.full(id,body))c.translate(144,69);else c.translate(x,y);c.rotate(angle*Math.PI/180);c.scale(s,s);
@@ -211,7 +226,7 @@ const Wardrobe=(()=>{
     const grid=look[0]===7?hoodMotion(id,look[1],data):new Int8Array(data.buffer);
     const result=c.createImageData(288,288),out=new Uint32Array(result.data.buffer);
     let blink=src;
-    if(data[2]){
+    if(data[2]&&!id.endsWith('-drowsy')){
       for(const i of [2,4]){
         const [x,y]=ThemeSkins.eye(id,look[1],data[i],data[i+1]);
         const radius=id.startsWith('pig-')?7:9;

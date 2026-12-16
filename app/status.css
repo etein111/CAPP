@@ -10,7 +10,8 @@
 #both-now .choices{--columns:4;grid-template-columns:repeat(12,minmax(0,1fr))}
 #both-now .choices.wide-set{--columns:5;grid-template-columns:repeat(15,minmax(0,1fr));gap:4px}
 #both-now .choices button{grid-column:span 3}
-#both-now .choices button:nth-last-child(-n+3){grid-column:span var(--columns)}
+#both-now .choices button.shared-activity{grid-column:span var(--columns)}
+#both-now .choices .shared-activity :is(img,canvas.dressed){width:min(100%,78px)}
 #both-now .choices.wide-set button{font-size:12px}
 @media(max-width:359px){
   #both-now .looks button{flex-direction:column;padding:2px;gap:0;font-size:12px}

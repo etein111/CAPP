@@ -2,6 +2,7 @@
 Run with Python 3.11 after changing a pose. No artwork is rasterized here.
 """
 import numpy as np
+import sys
 from draw_motion import OUT, POSES, remap
 
 
@@ -18,5 +19,5 @@ def export(key):
 
 
 if __name__ == '__main__':
-    for pose in POSES:
+    for pose in sys.argv[1:] or POSES:
         export(pose)

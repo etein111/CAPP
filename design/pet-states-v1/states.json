@@ -537,6 +537,510 @@
         "width": 474,
         "height": 392
       }
+    },
+    {
+      "id": "cat-chores",
+      "label": "三花 · 做家务",
+      "image": "cat-chores.png",
+      "contentBounds": {
+        "x": 44,
+        "y": 46,
+        "width": 481,
+        "height": 427
+      },
+      "eyes": [
+        [
+          266,
+          221
+        ],
+        [
+          352,
+          213
+        ]
+      ]
+    },
+    {
+      "id": "cat-miss",
+      "label": "三花 · 想念对方",
+      "image": "cat-miss.png",
+      "contentBounds": {
+        "x": 25,
+        "y": 50,
+        "width": 484,
+        "height": 415
+      },
+      "eyes": [
+        [
+          234,
+          216
+        ],
+        [
+          319,
+          229
+        ]
+      ]
+    },
+    {
+      "id": "cat-shopping",
+      "label": "三花 · 购物",
+      "image": "cat-shopping.png",
+      "contentBounds": {
+        "x": 45,
+        "y": 43,
+        "width": 486,
+        "height": 418
+      },
+      "eyes": [
+        [
+          242,
+          211
+        ],
+        [
+          328,
+          207
+        ]
+      ]
+    },
+    {
+      "id": "cat-drowsy",
+      "label": "三花 · 犯困",
+      "image": "cat-drowsy.png",
+      "contentBounds": {
+        "x": 79,
+        "y": 68,
+        "width": 424,
+        "height": 402
+      },
+      "eyes": [
+        [
+          221,
+          264
+        ],
+        [
+          305,
+          247
+        ]
+      ]
+    },
+    {
+      "id": "cat-subway",
+      "label": "三花 · 挤地铁",
+      "image": "cat-subway.png",
+      "contentBounds": {
+        "x": 24,
+        "y": 62,
+        "width": 523,
+        "height": 404
+      },
+      "eyes": [
+        [
+          232,
+          223
+        ],
+        [
+          318,
+          231
+        ]
+      ]
+    },
+    {
+      "id": "cat-cold",
+      "label": "三花 · 发冷",
+      "image": "cat-cold.png",
+      "contentBounds": {
+        "x": 57,
+        "y": 50,
+        "width": 468,
+        "height": 415
+      },
+      "eyes": [
+        [
+          242,
+          216
+        ],
+        [
+          328,
+          214
+        ]
+      ]
+    },
+    {
+      "id": "samoyed-chores",
+      "label": "萨摩耶 · 做家务",
+      "image": "samoyed-chores.png",
+      "contentBounds": {
+        "x": 44,
+        "y": 66,
+        "width": 481,
+        "height": 407
+      },
+      "eyes": [
+        [
+          288,
+          195
+        ],
+        [
+          358,
+          178
+        ]
+      ]
+    },
+    {
+      "id": "samoyed-miss",
+      "label": "萨摩耶 · 想念对方",
+      "image": "samoyed-miss.png",
+      "contentBounds": {
+        "x": 25,
+        "y": 50,
+        "width": 484,
+        "height": 415
+      },
+      "eyes": [
+        [
+          262,
+          196
+        ],
+        [
+          334,
+          196
+        ]
+      ]
+    },
+    {
+      "id": "samoyed-shopping",
+      "label": "萨摩耶 · 购物",
+      "image": "samoyed-shopping.png",
+      "contentBounds": {
+        "x": 45,
+        "y": 60,
+        "width": 486,
+        "height": 401
+      },
+      "eyes": [
+        [
+          265,
+          186
+        ],
+        [
+          336,
+          172
+        ]
+      ]
+    },
+    {
+      "id": "samoyed-drowsy",
+      "label": "萨摩耶 · 犯困",
+      "image": "samoyed-drowsy.png",
+      "contentBounds": {
+        "x": 79,
+        "y": 68,
+        "width": 424,
+        "height": 402
+      },
+      "eyes": [
+        [
+          239,
+          236
+        ],
+        [
+          307,
+          211
+        ]
+      ]
+    },
+    {
+      "id": "samoyed-subway",
+      "label": "萨摩耶 · 挤地铁",
+      "image": "samoyed-subway.png",
+      "contentBounds": {
+        "x": 24,
+        "y": 80,
+        "width": 523,
+        "height": 386
+      },
+      "eyes": [
+        [
+          258,
+          201
+        ],
+        [
+          330,
+          196
+        ]
+      ]
+    },
+    {
+      "id": "samoyed-cold",
+      "label": "萨摩耶 · 发冷",
+      "image": "samoyed-cold.png",
+      "contentBounds": {
+        "x": 57,
+        "y": 66,
+        "width": 468,
+        "height": 399
+      },
+      "eyes": [
+        [
+          265,
+          192
+        ],
+        [
+          336,
+          178
+        ]
+      ]
+    },
+    {
+      "id": "tusong-chores",
+      "label": "土松 · 做家务",
+      "image": "tusong-chores.png",
+      "contentBounds": {
+        "x": 44,
+        "y": 75,
+        "width": 481,
+        "height": 398
+      },
+      "eyes": [
+        [
+          286,
+          217
+        ],
+        [
+          372,
+          201
+        ]
+      ]
+    },
+    {
+      "id": "tusong-miss",
+      "label": "土松 · 想念对方",
+      "image": "tusong-miss.png",
+      "contentBounds": {
+        "x": 25,
+        "y": 50,
+        "width": 484,
+        "height": 415
+      },
+      "eyes": [
+        [
+          255,
+          217
+        ],
+        [
+          342,
+          222
+        ]
+      ]
+    },
+    {
+      "id": "tusong-shopping",
+      "label": "土松 · 购物",
+      "image": "tusong-shopping.png",
+      "contentBounds": {
+        "x": 45,
+        "y": 67,
+        "width": 486,
+        "height": 394
+      },
+      "eyes": [
+        [
+          262,
+          208
+        ],
+        [
+          348,
+          196
+        ]
+      ]
+    },
+    {
+      "id": "tusong-drowsy",
+      "label": "土松 · 犯困",
+      "image": "tusong-drowsy.png",
+      "contentBounds": {
+        "x": 79,
+        "y": 68,
+        "width": 424,
+        "height": 402
+      },
+      "eyes": [
+        [
+          240,
+          258
+        ],
+        [
+          324,
+          232
+        ]
+      ]
+    },
+    {
+      "id": "tusong-subway",
+      "label": "土松 · 挤地铁",
+      "image": "tusong-subway.png",
+      "contentBounds": {
+        "x": 24,
+        "y": 80,
+        "width": 523,
+        "height": 386
+      },
+      "eyes": [
+        [
+          252,
+          222
+        ],
+        [
+          339,
+          221
+        ]
+      ]
+    },
+    {
+      "id": "tusong-cold",
+      "label": "土松 · 发冷",
+      "image": "tusong-cold.png",
+      "contentBounds": {
+        "x": 57,
+        "y": 73,
+        "width": 468,
+        "height": 392
+      },
+      "eyes": [
+        [
+          262,
+          213
+        ],
+        [
+          348,
+          202
+        ]
+      ]
+    },
+    {
+      "id": "pig-chores",
+      "label": "猪猪 · 做家务",
+      "image": "pig-chores.png",
+      "contentBounds": {
+        "x": 44,
+        "y": 71,
+        "width": 481,
+        "height": 402
+      },
+      "eyes": [
+        [
+          246,
+          197
+        ],
+        [
+          378,
+          183
+        ]
+      ]
+    },
+    {
+      "id": "pig-miss",
+      "label": "猪猪 · 想念对方",
+      "image": "pig-miss.png",
+      "contentBounds": {
+        "x": 25,
+        "y": 50,
+        "width": 484,
+        "height": 415
+      },
+      "eyes": [
+        [
+          221,
+          188
+        ],
+        [
+          352,
+          206
+        ]
+      ]
+    },
+    {
+      "id": "pig-shopping",
+      "label": "猪猪 · 购物",
+      "image": "pig-shopping.png",
+      "contentBounds": {
+        "x": 45,
+        "y": 67,
+        "width": 486,
+        "height": 394
+      },
+      "eyes": [
+        [
+          223,
+          186
+        ],
+        [
+          356,
+          178
+        ]
+      ]
+    },
+    {
+      "id": "pig-drowsy",
+      "label": "猪猪 · 犯困",
+      "image": "pig-drowsy.png",
+      "contentBounds": {
+        "x": 79,
+        "y": 68,
+        "width": 424,
+        "height": 402
+      },
+      "eyes": [
+        [
+          199,
+          243
+        ],
+        [
+          328,
+          214
+        ]
+      ]
+    },
+    {
+      "id": "pig-subway",
+      "label": "猪猪 · 挤地铁",
+      "image": "pig-subway.png",
+      "contentBounds": {
+        "x": 24,
+        "y": 80,
+        "width": 523,
+        "height": 386
+      },
+      "eyes": [
+        [
+          217,
+          196
+        ],
+        [
+          349,
+          205
+        ]
+      ]
+    },
+    {
+      "id": "pig-cold",
+      "label": "猪猪 · 发冷",
+      "image": "pig-cold.png",
+      "contentBounds": {
+        "x": 57,
+        "y": 74,
+        "width": 468,
+        "height": 391
+      },
+      "eyes": [
+        [
+          224,
+          191
+        ],
+        [
+          356,
+          185
+        ]
+      ]
     }
   ]
 }

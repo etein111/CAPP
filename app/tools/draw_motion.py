@@ -40,6 +40,14 @@ POSES = {
     'tusong-toilet': (50, [(207,203),(296,202)]), 'pig-toilet': (47, [(168,165),(298,164)])
 }
 
+# New drawings export transformed landmarks with the artwork, so a change of
+# pose also moves the blink, headwear and the widget anchor.
+LOOPS={'chores':40,'miss':48,'shopping':36,'drowsy':56,'subway':42,'cold':40}
+for state in json.loads((SOURCE/'states.json').read_text())['states']:
+    action=state['id'].split('-')[-1]
+    if action in LOOPS:
+        POSES[state['id']]=(LOOPS[action],state['eyes'])
+
 def closed_eyes(src, eyes, key):
     # Restore the fur under each eye, then draw a curved lid in the local tilt of the face.
     x0,y0=eyes[0];x1,y1=eyes[1]; slope=(y1-y0)/(x1-x0)
@@ -75,7 +83,55 @@ def remap(key,x,y,t):
         dx[:]-=m*angle*(y-cy);dy[:]+=m*angle*(x-cx)
     pet,pose=key.split('-')
     pig=pet=='pig'
-    if pose=='outing':
+    if pose=='chores':
+        sweep=sin(2*a)
+        # Pivot the mop about the grip. Keep the bucket on the floor.
+        move(304,221,167,167,10*sweep,7*sweep**2)
+        turn(302,300,.05*sweep,soft(295,197,163,157))
+        move(189,317,62,58,14*sweep,6*cos(2*a))
+        move(139,434,125,86,29*sweep,-5*cos(2*a))
+        move(485,255,43,65,6*sin(a),-15*sin(a))
+    elif pose=='miss':
+        squeeze=(.5-.5*cos(a))**2
+        turn(280,285,.075*sin(a),soft(280,177,182,156))
+        move(280,202,179,123,4*sin(a),13*squeeze)
+        # Pull the plush inwards, then let it spring back.
+        move(288,367,97,67,0,-13*squeeze-4*sin(4*a))
+        for i in (-1,1):
+            move(288+i*81,355,51,52,-i*12*squeeze,-10*squeeze)
+        move(455,113,62,76,6*sin(2*a),-17*sin(a))
+        move(101,297,72,51,6*sin(a),-8*cos(2*a))
+    elif pose=='shopping':
+        step=sin(2*a)
+        dy[:]-=13*step**2
+        turn(288,288,.045*step,soft(287,166,205,164))
+        for i in (-1,1):
+            move(288+i*52,435,41,34,11*i*step,10*i*step)
+            move(288+i*162,386,84,106,11*sin(2*a-.6),15*i*step)
+            move(288+i*127,297,55,45,4*step,7*i*step)
+    elif pose=='drowsy':
+        nod=(.5-.5*cos(a))**3
+        turn(261,354,-.096*nod,soft(268,206,196,150))
+        move(267,224,185,147,-8*nod,22*nod)
+        move(288,407,165,69,0,6*sin(a-.4))
+        move(450,116,63,79,8*sin(a),-18*sin(a))
+    elif pose=='subway':
+        # The overhead rail stays still while the passengers rock together.
+        sway=sin(a)+.28*sin(3*a)
+        move(287,270,302,148,17*sway,4*sin(4*a))
+        turn(278,382,.045*sway,soft(272,248,172,134))
+        for i in (-1,1):
+            move(288+i*185,339,99,93,10*sin(a+i*.5),4*cos(3*a+i))
+        move(461,187,50,64,-9*sway,2*cos(2*a))
+        move(152,238,24,36,0,8*sin(2*a))
+    elif pose=='cold':
+        shiver=sin(9*a)*(.5+.5*cos(2*a))**2
+        move(288,218,189,168,10*shiver,5*cos(2*a))
+        move(288,392,103,57,5*shiver,-8*max(0,sin(a)))
+        for i in (-1,1):
+            move(288+i*178,349,47,67,7*shiver,3*sin(6*a))
+            move(288+i*185,160,60,110,6*cos(2*a+i),12*sin(a+i))
+    elif pose=='outing':
         step=sin(2*a)
         # Offset the two skips and swing the camera with a slight delay.
         move(227,270,198,300,3*step,-14*step**2)
@@ -229,7 +285,7 @@ def accents(frame,key,t):
 
 def render(key):
     count,eyes=POSES[key];im=Image.open(SOURCE/(key+'.png')).convert('RGBA')
-    assert im.size==(576,576); closed=closed_eyes(im,eyes,key) if eyes else im
+    assert im.size==(576,576); closed=closed_eyes(im,eyes,key) if eyes and not key.endswith('-drowsy') else im
     n=288;yy,xx=np.indices((n,n),dtype=np.float32);x=xx*2+0.5;y=yy*2+0.5
     def sample_src(pic):return np.array(pic.resize((n,n),Image.Resampling.LANCZOS).convert('RGBa'),dtype=np.float32)
     open_pixels=sample_src(im);shut_pixels=sample_src(closed);frames=[]
