@@ -43,7 +43,8 @@
     return die;
   }
   let ui={};
-  Tables.draw.market=({g,previous,move,pad,names,playable,me})=>{
+  Tables.draw.market=({g,previous,move,pad,names,playable,me,scorePanel,sound,onLand})=>{
+    if(!MarketFX.fresh(g,previous))previous=null;
     const p=g.actor,here=g.pos[p];
     const rolling=previous&&previous.rollNo!==g.rollNo&&!reduce();
     if(ui.id!==g.id||previous||ui.step!==g.step||ui.phase!==g.phase||g.phase==='draw'||g.phase==='letter'){
@@ -54,10 +55,11 @@
     const routes=g.phase==='walk'?[g.dice[0]+g.dice[1],...new Set(g.ticket[p]?g.dice:[])]:[];
     function describe(i){
       const t=map[i],lv=g.level[i];
-      return lv?names[g.owner[i]]+' · '+(g.lien[i]?'抵押停业':lv+' 级 · 租 '+rent(g,i)):payoff(g,t,p);
+      return lv?'店主 '+names[g.owner[i]]+' · '+(g.lien[i]?'抵押停业':lv+' 级 · 租 '+rent(g,i)):payoff(g,t,p);
     }
-    const {area,park,look,play}=marketStreet({g,previous,pad,names,model,describe,routes,rolling,die,
+    const {area,park,look,play}=marketStreet({g,previous,pad,names,model,describe,routes,rolling,die,sprite,sound,scorePanel,
       select:i=>{select(i);revealPanel();}});
+    const bag=marketBag({g,previous,pad,area,names,me,sound});
     const panel=el('div','m-panel'),actions=el('div','m-actions');
     const act=(title,v,cls='a-primary',blocked=false)=>button(title,()=>move(v),cls,!playable||blocked);
     const alt=(title,v,blocked)=>act(title,v,'a-choice',blocked);
@@ -96,7 +98,7 @@
       summary.textContent=`${lv||1} 级 · ${title(t,lv||1)}`;
       perk.append(el('b','',industry.name),el('span','',`${industry.benefit}。三级起 ${industry.rate} 枚，五级 ${industry.rate*2} 枚。${t.industry==='craft'?'折后价至少比降级收入多 1 枚。':''}`));
       const partner=owner===-1?null:Market.partners(g,i)[0];
-      panel.append(line(`${districts[t.d]} · ${owner===-1?'待售':names[owner]+'经营'} · 原价 ${t.price} · 每级 ${t.build}`),
+      panel.append(line(`${districts[t.d]} · ${owner===-1?'待售':'店主 '+names[owner]} · 原价 ${t.price} · 每级 ${t.build}`),
         models,line('点选等级看外观 · 数字为营业时的租金'),display,perk);
       if(lv<5)panel.append(line(partner?`五级搭档：${title(partner,g.level[partner.i])}`:`升到${title(t,5)}，需再有一家同街区或同行业的店营业。`));
       if(owner===-1)return;
@@ -186,6 +188,7 @@
       }else{
         const [name,text]=letters[g.card],face=el('div','m-face');
         face.append(sprite('postcards',g.card%16),el('strong','',name));stage.append(title,face);
+        if(!reduce())MarketFX.flip(stage,face,g,previous,sprite);
         if(Market.asksPartner(g.card))actions.append(el('b','m-ask',`这张卡由${names[g.turn]}决定`));
         actions.append(el('div','m-question',text));
         const choices=Market.options(g),r=el('div','m-decisions');
@@ -228,6 +231,10 @@
       case 'walk':{
         const r=row();routes.forEach((n,k)=>{
           const destination=map[(here+n)%40],b=act(`${n} 步 · ${destination.name}`,n,k?'a-choice':'a-primary');
+          if(destination.kind==='shop'){
+            const owner=g.owner[destination.i];
+            b.append(el('small','ms-destination',owner===-1?'待售':`店主 ${names[owner]}`));
+          }
           b.append(el('small','',payoff(g,destination,p)),el('small','',k?'用慢行券 ×1':'正常前进'));r.append(b);
         });actions.append(r);
         if(g.reroll[p])actions.append(alt(`重掷两颗骰子 · 剩 ${g.reroll[p]} 张`,'reroll'));break;
@@ -259,14 +266,18 @@
     if(playable&&['roll','rest'].includes(g.phase)&&g.owner[here]===me&&!g.lien[here]&&g.level[here]<5&&!g.built&&!locked(g,here)){
       actions.append(buildButton(here));
     }
-    pad.append(area,actions,tabs,panel);
+    pad.append(area,bag.bar,bag.hint,actions,tabs,panel);
     if(!g.result && g.notes.length)pad.append(el('div','m-log',g.notes.slice(0,2).join('　·　')));
 
     if(ui.panel==='detail')select(ui.focus);
     if(ui.panel==='assets')assets();else if(ui.panel==='directory')directory();else if(ui.panel==='ledger')ledger();else if(ui.panel==='album')album();else if(ui.panel==='offer'&&g.phase==='roll'&&playable)offer();
-    if(previous && (previous.trip!==g.trip||g.receipt)){
+    if(previous && (previous.trip!==g.trip||g.receipt||g.motion.trade||g.motion.event||g.motion.items?.length||g.motion.entries.length)){
       requestAnimationFrame(()=>{if(pad.isConnected)area.scrollIntoView({block:'nearest',behavior:'instant'});});
     }
-    play();
+    // The arcade appends the pad immediately after draw() returns.
+    queueMicrotask(async()=>{
+      if(!pad.isConnected)return;
+      try{await play(bag);}finally{if(pad.isConnected)onLand?.();}
+    });
   };
 })();

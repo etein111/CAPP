@@ -264,14 +264,15 @@ function mountArcade(token,onState) {
     const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.mode)].join(' ')));
     if(g.plus)rule.append(challenge(g.kind));
     const casting=g.kind==='mine' && MineView.animating(g,previous);
-    const score=meeting(casting?previous:g);
+    const touring=g.kind==='market' && MarketFX.animating(g,previous);
+    const score=meeting(casting||touring?previous:g);
     area.append(score);
     if(offline && handoff && !g.result) {
       const shield=el('div','a-pad a-intro');shield.append(pet(me),el('h3','',`请把手机交给${names[me]}`),line('别偷看哦，上一位的选择已藏好。'),
         button(`我是${names[me]}，继续`,()=>{handoff=false;render();},'a-primary'));area.append(shield);return;
     }
-    const status=el('strong','',casting?`${names[g.last.p]}正在收钩…`:turnText(g));
-    if(g.result && !casting) {
+    const status=el('strong','',casting?`${names[g.last.p]}正在收钩…`:touring?`${names[previous.turn]}的行动 · 结算中`:turnText(g));
+    if(g.result && !casting && !touring) {
       const result=el('div','a-finish');
       result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
         row(button('再来一局',()=>act('start',[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
@@ -284,8 +285,8 @@ function mountArcade(token,onState) {
     const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
     const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
-    const context={g,previous,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
-    if(casting)context.onLand=()=>{
+    const context={g,previous,pad,scorePanel:score,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
+    if(casting||touring)context.onLand=()=>{
       if(g.result){render();return;}
       score.replaceWith(meeting(g));status.textContent=turnText(g);
     };

@@ -1,6 +1,6 @@
 // Unroll a small part of the circular route around the camera. Positions are
 // measured in plots, not pixels, so 39 -> 0 and reverse cards stay continuous.
-function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling,die}){
+function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling,die,sprite,sound,scorePanel}){
   const {el,button,pet}=Tables,{map,title,districts,colors}=Market;
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap=n=>(n%map.length+map.length)%map.length;
@@ -10,6 +10,8 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
   // A build always has its own camera; never replay a stale walk underneath it.
   const trip=!build&&previous&&previous.trip!==g.trip?g.travel:null;
   const moving=trip&&!still;
+  const action=previous&&g.motion;
+  const traded=action?.trade?.[0];
   const area=el('div','m-window'),park=el('div','m-park');
   const bay=el('div','ms-bay'),street=el('div','ms-street'),garden=el('div','ms-garden');
   const track=el('div','ms-track'),badge=el('span','ms-district');
@@ -25,13 +27,13 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     const dice=el('div',`m-dice${rolling?' rolling':''}`);
     for(const n of g.dice)dice.append(die(n));area.append(dice);
   }
-  let focus,frame,camera=moving?trip.from:still?here:receipt?.i??here,walk=moving?trip.from:null;
+  let focus,frame,camera=moving?trip.from:still?here:receipt?.i??traded??here,walk=moving?trip.from:null;
   const visible=new Map();
   function lot(i){
     const t=map[i],lv=g.level[i],owner=g.owner[i];
     const b=button('',()=>select(i),`ms-lot ${t.kind} p${owner}`);
-    const name=title(t,lv),status=g.lien[i]?'抵押':lv?`${lv}级`:t.kind==='shop'?`${t.price}枚`:'';
-    b.setAttribute('aria-label',`${i+1} 号 ${name} ${lv?names[owner]:''} ${status}`);
+    const name=title(t,lv),status=g.lien[i]?'抵押':lv?`${lv}级`:t.kind==='shop'?`待售 ${t.price}枚`:'';
+    b.setAttribute('aria-label',`${i+1} 号 ${name} ${lv?'店主 '+names[owner]:''} ${status}`);
     b.style.setProperty('--district',colors[t.d]||'#ecad56');
     b.dataset.plot=i;
     const stand=el('span','ms-stand'),base=el('span','ms-base');
@@ -43,7 +45,12 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     const marker=el('span','ms-marker',`${i+1}`);
     const steps=routes.find(n=>wrap(here+n)===i);
     if(steps){marker.classList.add('route');marker.textContent=`${steps} 步`;}
-    b.append(stand,sign,marker);track.append(b);visible.set(i,b);return b;
+    if(t.kind==='shop'){
+      const tag=MarketFX.owner(g,i,names);
+      if(!still&&previous&&previous.owner[i]!==owner&&owner>=0)tag.classList.add('mx-new-owner');
+      b.append(stand,sign,tag);
+    }else b.append(stand,sign);
+    b.append(marker);track.append(b);visible.set(i,b);return b;
   }
   function label(i){
     focus=i;const t=map[i],lv=g.level[i];
@@ -137,7 +144,7 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     if(build){
       construction(i);text(receipt.before?'正在加盖…':'正在开店…');await wait(940);
       visible.get(i).querySelector('.ms-sign b').textContent=g.level[i]+'级';
-      text(`${title(map[i],g.level[i])} · ${cost?'−'+cost:'免费翻新'}`);await wait(730);
+      text(`${names[p]} · ${title(map[i],g.level[i])} · ${cost?'−'+cost:'免费翻新'}`);await wait(730);
     }else if(kind==='rent'){
       text(`${names[to]} 收租 +${amount}`);
       const paid=el('b','ms-paid',`${names[p]} 付租 −${amount}`);area.append(paid);
@@ -151,35 +158,61 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     area.querySelector('.ms-new')?.classList.remove('ms-new');
   }
   label(wrap(camera));paint(camera);
-  async function play(){
+  async function play(bag){
     if(park.childElementCount){for(const node of [back,next,locate,caption,track])node.inert=true;}
-    if(still)return;
-    if(!rolling&&!moving&&!receipt)return;
+    if(!MarketFX.animating(g,previous))return;
+    const fx=MarketFX.mount({g,previous,pad,area,scorePanel,names,sprite,sound});
     cancelAnimationFrame(frame);
     pad.classList.add('m-busy');pad.inert=true;
-    if(moving||receipt)pad.classList.add('m-walking');
+    if(!rolling&&action.flip==null)pad.classList.add('m-walking');
     try{
       if(rolling)await wait(620);
+      if(action.event&&(action.event==='travel'||!action.items?.length))await fx.scene();
+      if(!pad.isConnected)return;
       if(moving){
         const {p,from,steps}=trip,count=Math.abs(steps),duration=Tables.travelDuration(count);
         const progress=el('div','ms-progress'),bar=el('i'),status=pad.querySelector('.m-actions');
         progress.append(bar);area.append(progress);
-        actors[p].firstChild.animate([{translate:'0 0'},{translate:'0 -23%',rotate:'-7deg'},{translate:'0 0'}],{duration:duration/count,iterations:count});
-        await tween(duration,t=>{
-          walk=from+steps*t;paint(walk);
-          bar.style.transform='scaleX('+t+')';
-          const passed=Math.floor(count*t);
-          if(status.dataset.step!==String(passed)){
-            status.dataset.step=passed;
-            status.dataset.busy=names[p]+(steps>0?' 前进 ':' 后退 ')+passed+' / '+count+' 格';
-          }
-          const i=wrap(Math.round(walk));if(focus!==i)label(i);
-        });
+        // Stop at the home square for the stipend, then continue to the
+        // destination. Otherwise a reward can appear above the landlord's shop.
+        async function segment(start,end){
+          if(end<=start)return;
+          actors[p].firstChild.animate([{translate:'0 0'},{translate:'0 -23%',rotate:'-7deg'},{translate:'0 0'}],{duration:duration/count,iterations:end-start});
+          await tween(duration*(end-start)/count,t=>{
+            const progress=start+(end-start)*t;
+            walk=from+Math.sign(steps)*progress;paint(walk);
+            bar.style.transform='scaleX('+progress/count+')';
+            const passed=Math.floor(progress);
+            if(status.dataset.step!==String(passed)){
+              status.dataset.step=passed;
+              status.dataset.busy=names[p]+(steps>0?' 前进 ':' 后退 ')+passed+' / '+count+' 格';
+            }
+            const i=wrap(Math.round(walk));if(focus!==i)label(i);
+          });
+        }
+        const stop=action.home?map.length-from:count;
+        await segment(0,stop);
+        if(action.home&&pad.isConnected){
+          await Promise.all([fx.home(),bag.collect(true)]);
+          if(!pad.isConnected)return;
+          delete status.dataset.step;
+          await segment(stop,count);
+        }
         walk=null;progress.remove();
         if(!pad.isConnected)return;
       }
-      if(receipt)await playReceipt();
+      const collecting=action.items?.some(item=>!item.home);
+      if(collecting){
+        pad.querySelector('.m-actions').dataset.busy='道具补给';
+        await Promise.all([bag.collect(false),fx.balance(false)]);
+      }
+      if(!pad.isConnected)return;
+      if(receipt)await Promise.all([playReceipt(),fx.balance(true)]);
+      else if(action.trade)await Promise.all([fx.changeOwner(),fx.balance(false)]);
+      else if(action.flip!=null)await Promise.all([wait(630),fx.balance(true)]);
+      else if(action.entries.length&&!collecting)await fx.balance(false);
       else if(moving&&focus!==here)await wait(380);
+      bag.finish();
       if(pad.isConnected)await look(here);
     }finally{pad.classList.remove('m-busy','m-walking');pad.inert=false;}
   }

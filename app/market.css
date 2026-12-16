@@ -139,7 +139,7 @@
 #pw-game .m-back .m-sprite {width:85%}
 #pw-game .m-back .m-foil {color:#fff0ae;font-size:5cqw;line-height:1}
 #pw-game .m-back:not(:disabled):hover {translate:0 -5%;filter:brightness(1.09)}
-#pw-game .m-face {width:57%;padding:2.5% 2.5% 1.5%;border-radius:6cqw;background:linear-gradient(145deg,#fffef0,#ffedc9);border:.8cqw solid #ffda83;box-shadow:0 1cqw 0 #c28d55,0 3cqw 6cqw #41292161;color:#6a3f31;font-size:5.6cqw;animation:reveal-card .57s cubic-bezier(.2,.7,.25,1.2) both}
+#pw-game .m-face {width:57%;padding:2.5% 2.5% 1.5%;border-radius:6cqw;background:linear-gradient(145deg,#fffef0,#ffedc9);border:.8cqw solid #ffda83;box-shadow:0 1cqw 0 #c28d55,0 3cqw 6cqw #41292161;color:#6a3f31;font-size:5.6cqw}
 #pw-game .m-face .m-postcards {border-radius:3.5cqw;margin-bottom:3%}
 #pw-game .m-question {line-height:1.6;font-size:14px}
 #pw-game .m-ask {color:var(--clay);font-size:13px}
@@ -178,3 +178,97 @@
 #pw-game .m-catalogue button small {font-weight:400;font-size:11px}
 #pw-game .m-tabs {gap:1px}
 #pw-game .m-tabs button {min-height:42px;padding:0;font-size:clamp(10px,3.1vw,12px)}
+
+/* Hanging shop signs. The owner stays visible when a mortgage closes the shop. */
+#pw-game .ms-owner {display:inline-flex;align-items:center;justify-content:center;gap:.5cqw;max-width:23cqw;padding:.3cqw 1.7cqw;border:.45cqw solid #fff7db;border-radius:5cqw;box-shadow:0 .6cqw #77482cca,0 1cqw 2cqw #4a352839;background:#ffedb8;color:#734326;font:700 clamp(10px,3.2cqw,15px)/1.5 system-ui;white-space:nowrap}
+#pw-game .ms-owner[data-owner='0'] {background:#a5422e;color:#fff9e2}
+#pw-game .ms-owner[data-owner='1'] {background:#166752;color:#f1fff2}
+#pw-game .ms-owner .a-pet {width:6cqw;height:6cqw;background:#fff9eb;border-radius:50%;margin-left:-1.3cqw}
+#pw-game .ms-owner b,#pw-game .ms-destination {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pw-game .ms-lot .ms-owner {position:absolute;top:-1.5cqw;left:50%;translate:-50%;pointer-events:none;transform-origin:center top}
+#pw-game .ms-lot .ms-owner:after {content:'';position:absolute;top:100%;border:.95cqw solid transparent;border-top:1.3cqw solid #fff7db}
+#pw-game .ms-owner.mortgaged {border-style:dashed}
+#pw-game .ms-lot.shop .m-model {max-width:79%}
+#pw-game .ms-lot.shop.p-1 .m-model {max-width:76%}
+#pw-game .m-window:has(.m-dice) .ms-lot.center .ms-owner {top:.7cqw}
+#pw-game .mx-new-owner {animation:mx-hang .65s .73s both}
+@keyframes mx-hang {0%{opacity:0;transform:translateY(-55%) scale(.5)}44%{opacity:1;transform:rotate(8deg) scale(1.14)}73%{transform:rotate(-5deg)}}
+#pw-game .a-score[data-kind=market] .a-side {position:relative;transition:box-shadow .16s}
+#pw-game .a-score[data-kind=market] .a-side.income {box-shadow:inset 0 0 0 2px #399465}
+#pw-game .a-score[data-kind=market] .a-side.expense {box-shadow:inset 0 0 0 2px #cc583e}
+#pw-game .mx-delta {position:absolute;top:0;right:3%;z-index:2;color:white;font:800 clamp(13px,4vw,18px)/1.4 system-ui;letter-spacing:.02em;padding:1px 7px;border-radius:18px;box-shadow:0 2px #78422855;animation:mx-delta .92s both;pointer-events:none}
+#pw-game .mx-delta.income {background:#18734d}
+#pw-game .mx-delta.expense {background:#b7432d;animation-direction:reverse}
+@keyframes mx-delta {0%{opacity:0;transform:translateY(28%) scale(.65)}20%{opacity:1;transform:translateY(-9%) scale(1.12)}74%{opacity:1;transform:translateY(-30%)}100%{opacity:0;transform:translateY(-55%)}}
+#pw-game .mx-coin {position:absolute;z-index:4;display:grid;place-items:center;width:6cqw;height:6cqw;margin:-3cqw;border-radius:50%;color:#fffdd6;background:linear-gradient(135deg,#ffe961,#f79027);border:.5cqw solid #ae5a19;box-shadow:inset 0 0 0 .55cqw #fff098,0 .6cqw #c2761e,0 0 3cqw #ffe196;font-size:3.9cqw;pointer-events:none}
+#pw-game .mx-bill,#pw-game .mx-transfer {position:absolute;z-index:5;left:50%;translate:-50%;top:2%;display:grid;justify-items:center;gap:.6cqw;background:#fff8e5f7;padding:1cqw 3cqw;border:.5cqw solid #e2a767;border-radius:4cqw;font-size:3.5cqw;line-height:1.35;box-shadow:0 .9cqw #96512966;white-space:nowrap;animation:mx-stamp .28s ease-out both}
+#pw-game .mx-bill>div,#pw-game .mx-bill span,#pw-game .mx-transfer>div {display:flex;align-items:center;gap:1.4cqw}
+#pw-game .mx-bill .income {color:#197044}
+#pw-game .mx-bill .expense {color:#b43e28}
+#pw-game .mx-bill span b {max-width:17cqw;overflow:hidden;text-overflow:ellipsis}
+#pw-game .mx-bill strong {font-size:4.6cqw}
+#pw-game :is(.mx-bill,.mx-transfer)>div .a-pet {width:7cqw;height:7cqw}
+#pw-game .mx-transfer {top:30%;padding:2cqw 4cqw;gap:1.5cqw;font-size:4cqw}
+#pw-game .mx-transfer>div .m-sprite {width:12cqw}
+#pw-game .mx-transfer>div {animation:mx-stamp .5s .15s both}
+#pw-game .mx-transfer>div+div {animation-delay:.3s}
+@keyframes mx-stamp {0%{opacity:0;transform:scale(.4) rotate(-8deg)}65%{transform:scale(1.07) rotate(2deg)}100%{opacity:1;transform:scale(1)}}
+/* The chosen card leaves its slot before the front turns toward the players. */
+#pw-game .mx-picked {position:absolute;width:26%;aspect-ratio:.68;top:29%;padding:2%;display:grid;align-items:center;background:linear-gradient(145deg,var(--back1),var(--back2));border:1cqw solid #fff4c7;border-radius:4cqw;box-shadow:inset 0 0 0 .8cqw var(--edge),0 2cqw 4cqw #57383388;animation:mx-pick .32s ease-in both;pointer-events:none}
+#pw-game .m-face.mx-unfold {animation:reveal-card .4s .29s cubic-bezier(.2,.7,.25,1.16) both}
+@keyframes mx-pick {0%{transform:translateX(var(--pick)) rotate(var(--tilt))}45%{transform:translateY(-8%) scale(1.2)}99%{opacity:1}100%{transform:rotateY(90deg) scale(1.65);opacity:0}}
+#pw-game .mx-event {position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2cqw;background:radial-gradient(ellipse at 50% 42%,#fff3c7ec,#875325aa);isolation:isolate;animation:mx-fade 1.18s both}
+#pw-game .mx-event:is(.concert,.rail) {background:radial-gradient(#9286eacc,#231557de)}
+#pw-game .mx-event.rain {background:linear-gradient(#295780e6,#94c9dadb)}
+#pw-game .mx-event:is(.picnic,.photo) {background:radial-gradient(#fff0d8eb,#a13756b8)}
+#pw-game .mx-event>b {font-size:6cqw;letter-spacing:.08em;line-height:1.2;color:#fff9d9;text-shadow:0 .6cqw #794734,0 0 2cqw #6d342a}
+#pw-game .mx-event>strong {max-width:94%;padding:1.6cqw 4cqw;font-size:4cqw;background:#fffae4;color:#7b3927;box-shadow:0 .8cqw #be7859;border-radius:4cqw;animation:mx-stamp .34s .22s both}
+#pw-game .mx-art {width:42%;position:relative;animation:mx-stamp .4s both;filter:drop-shadow(0 1.4cqw 1.4cqw #51212c44)}
+#pw-game .mx-art .m-postcards {border-radius:6cqw;border:.9cqw solid #fff7db}
+#pw-game :is(.photo,.picnic) .mx-art {display:flex;justify-content:center;align-items:end;width:59%;border:2cqw solid white;border-bottom:5cqw solid white;background:url(market-art/island.webp) center/cover;rotate:-6deg;border-radius:1.5cqw;margin-bottom:2cqw}
+#pw-game .mx-art .a-pet {width:50%;height:auto;margin-top:8cqw}
+#pw-game .mx-event.photo:after {content:'';position:absolute;inset:0;background:white;animation:mx-flash .45s .27s both}
+#pw-game .mx-event.rail .mx-art {animation:mx-rail 1.18s both}
+#pw-game .mx-event.gift .mx-art {animation:mx-shake .26s 3 ease-in-out}
+#pw-game .mx-event.ticket .mx-art {animation:mx-stamp .48s both;rotate:9deg}
+#pw-game .mx-event.concert .mx-art {animation:mx-beat .35s 3}
+#pw-game .mx-particles {position:absolute;inset:0;pointer-events:none;overflow:hidden;animation:mx-fade 1.2s both}
+#pw-game .mx-particles i {position:absolute;font:800 6cqw/1 system-ui;color:#ffe791;filter:drop-shadow(0 .5cqw .3cqw #93513277);animation:mx-sparks 1s infinite both}
+#pw-game .mx-particles i:nth-child(odd){color:#fff6e7;font-size:4cqw}
+#pw-game .mx-particles:is(.photo,.picnic) i {color:#ff8095}
+#pw-game .mx-particles.rain i {width:.6cqw;height:8cqw;border-radius:1cqw;background:linear-gradient(transparent,#e9fdff);animation-name:mx-rain;animation-timing-function:linear;animation-duration:.55s}
+@keyframes mx-fade {0%,100%{opacity:0}14%,84%{opacity:1}}
+@keyframes mx-rail {0%{transform:translateX(-190%) scaleX(-1)}34%,70%{transform:translateX(0) scaleX(-1)}100%{transform:translateX(190%) scaleX(-1)}}
+@keyframes mx-shake {25%{transform:rotate(10deg)}75%{transform:rotate(-10deg)}}
+@keyframes mx-flash {0%,100%{opacity:0}20%{opacity:.96}}
+@keyframes mx-beat {50%{transform:translateY(-4%) scale(1.06) rotate(4deg)}}
+@keyframes mx-sparks {0%{opacity:0;transform:translateY(5cqw) rotate(-18deg) scale(.25)}48%{opacity:1}100%{opacity:0;transform:translateY(-13cqw) rotate(16deg)}}
+@keyframes mx-rain {0%{opacity:0;transform:translate(4cqw,-16cqw) rotate(15deg)}30%,70%{opacity:1}100%{opacity:0;transform:translate(-5cqw,18cqw) rotate(15deg)}}
+
+/* Five slots remain visible on a narrow phone. Labels supplement the pictograms. */
+#pw-game .mb-bar {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;background:var(--p-paper);border:1px solid var(--p-line);border-radius:16px;margin-top:2px;padding:4px 3px;box-shadow:0 2px 0 var(--shade)}
+#pw-game .mb-bar button {padding:0 1px;display:grid;justify-items:center;align-content:center;gap:1px;position:relative;font-size:10px;line-height:1.3;border-radius:10px}
+#pw-game .mb-switch {background:var(--tan);color:var(--clay)}
+#pw-game .mb-switch .a-pet {height:28px;width:28px}
+#pw-game .mb-switch span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pw-game .mb-icon {display:grid;place-items:center;width:27px;height:25px;rotate:-6deg;background:var(--ink);border-radius:7px;color:#fff9db;box-shadow:0 2px #61341c45,inset 0 0 0 1px #68432333,inset 0 2px #fff6}
+#pw-game .mb-icon svg {display:block;width:91%;height:91%}
+#pw-game .mb-cell .mb-icon {margin:0 6px 2px 0}
+#pw-game .mb-cell b {position:absolute;top:0;right:0;font:800 11px/15px system-ui;padding:0 3px;min-width:15px;background:var(--p-ink);color:var(--p-bg);border-radius:12px;box-shadow:0 0 0 1px var(--p-paper)}
+#pw-game .mb-cell.empty .mb-icon {filter:saturate(.45);opacity:.64}
+#pw-game .mb-cell.empty b {background:var(--tan);color:var(--p-muted)}
+#pw-game .mb-cell[aria-pressed=true],#pw-game .mb-info {background:var(--p-green);color:var(--moss)}
+#pw-game .mb-info {text-align:left;border-radius:12px;font-size:12px;padding:6px 10px}
+#pw-game .mb-info:empty {display:none}
+#pw-game .mb-info+.m-actions {margin-top:0}
+#pw-game .mb-award {position:absolute;z-index:6;left:50%;top:51%;translate:-50% -50%;display:grid;gap:1.5cqw;justify-items:center;pointer-events:none;filter:drop-shadow(0 2cqw 2cqw #6c361865);animation:mx-stamp .36s backwards}
+#pw-game .mb-award small {background:#67422eeb;border:1px solid #ffda93;color:#fff1c8;line-height:1.6;font-weight:bold;font-size:3.6cqw;padding:0 3cqw;border-radius:6cqw}
+#pw-game .mb-card {display:flex;align-items:center;justify-content:center;gap:2cqw;position:relative;min-width:51cqw;padding:2.5cqw 5cqw;rotate:-4deg;color:var(--ink);font-size:6.6cqw;background:linear-gradient(145deg,#ffffef,#ffe5ae);border:.75cqw solid #ffbf58;box-shadow:inset 0 0 0 .8cqw #fff7ce,0 1.2cqw #b36424;border-radius:3cqw;mask:radial-gradient(circle at left,transparent 2cqw,#000 2.1cqw) left/51% 100% no-repeat,radial-gradient(circle at right,transparent 2cqw,#000 2.1cqw) right/51% 100% no-repeat}
+#pw-game .mb-card:after {content:'';position:absolute;right:3cqw;height:75%;border-right:.55cqw dashed #cea252}
+#pw-game .mb-card .mb-icon {width:12cqw;height:12cqw;rotate:0deg;border-radius:3cqw}
+#pw-game .mb-gains,#pw-game .mb-gains b {display:flex;align-items:center;gap:1.2cqw;white-space:nowrap}
+#pw-game .mb-gains b {padding:0 2.4cqw 0 1cqw;border-radius:6cqw;background:#fff9e7;font-size:3.65cqw;box-shadow:0 .65cqw #a86a3d}
+#pw-game .mb-gains span {overflow:hidden;text-overflow:ellipsis;max-width:17cqw}
+#pw-game .mb-gains strong {color:var(--ink);font-size:4.4cqw}
+#pw-game .mb-gains .a-pet {width:8.5cqw;height:8.5cqw}
+#pw-game .m-busy .m-log {visibility:hidden}
