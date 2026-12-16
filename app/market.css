@@ -158,7 +158,12 @@
 #pw-game .m-panel .m-list button {display:grid;justify-items:center;align-content:center}
 #pw-game .m-log {text-align:left;font-size:12px;line-height:1.6;color:var(--p-muted)}
 #pw-game .m-tabs {background:var(--p-paper)}
-#pw-game .m-busy .m-actions,#pw-game .m-busy .m-panel {pointer-events:none;opacity:.45}
+#pw-game .m-busy .m-actions,#pw-game .m-panel .m-command[inert] {pointer-events:none;opacity:.45}
+#pw-game :is(.mw-atlas,.a-pad[data-kind=market]) button:not(.ms-lot) {touch-action:manipulation}
+#pw-game[aria-busy=true] .a-pad[data-kind=market] button:not(.m-command) {pointer-events:auto}
+#pw-game[aria-busy=true] .m-command {opacity:.55}
+#pw-game[aria-busy=true] .m-command[aria-busy=true] {opacity:1;outline:3px solid #edb549;outline-offset:1px}
+#pw-game .m-tabs button[aria-pressed=true] {color:var(--moss);background:var(--p-green)}
 #pw-game .m-walking .m-event,#pw-game .m-walking .m-actions {visibility:hidden}
 #pw-game .m-walking .m-back {animation:none}
 #pw-game .rolling .m-die {animation:cast .56s cubic-bezier(.2,.75,.4,1)}

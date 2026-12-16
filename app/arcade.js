@@ -62,8 +62,14 @@ function mountArcade(token,onState) {
       if(view==='table' && !g)view='lobby';
       confirmLeave=false;
     }
+    const oldState=s;
     s=state;onState(s);updateInvite();
     tab.classList.toggle('has-turn',area.hidden && hasTurn());
+    if(!force&&oldState&&view==='intro'&&selectedKind==='market'){
+      const atlasKey=state=>JSON.stringify(Arcade.matches(state).filter(g=>g.kind==='market')
+        .map(g=>[g.id,g.world,g.step,g.turn,g.days,!!g.result]));
+      if(atlasKey(oldState)===atlasKey(s))return;
+    }
     // Moves on another board must not interrupt aiming a stone or drawing a stroke.
     if(view==='table' && g) {
       const changed=JSON.stringify(prev)!==JSON.stringify(g);
@@ -87,6 +93,9 @@ function mountArcade(token,onState) {
     if(pending||!s)return false;
     const g=selectedGame(s), cmd={rev:s.rev,id:g?.id,round:g?.round,op,v};
     pending=true;showNotice('');area.setAttribute('aria-busy','true');
+    const status=!offline&&op==='move'&&g?.kind==='market'&&area.querySelector('.a-turn > strong');
+    const oldText=status?.textContent;
+    if(status)status.textContent='正在同步这一步…';
     try {
       let result;
       if(offline) {
@@ -105,7 +114,11 @@ function mountArcade(token,onState) {
       if(op==='card' && view==='book' && ['open','swap'].includes(v[1]))sound.effect('draw');
       return true;
     }catch(e){showNotice(e.message);return false;}
-    finally{pending=false;area.removeAttribute('aria-busy');if(refreshQueued||!notice.hidden)sync();}
+    finally{
+      pending=false;area.removeAttribute('aria-busy');
+      if(status?.isConnected)status.textContent=oldText;
+      if(refreshQueued||!notice.hidden)sync();
+    }
   }
   const types={prize:'赢家奖励',dare:'趣味惩罚',together:'双人约定'};
   const resolved=c=>['skip','done'].includes(c.status);
@@ -280,8 +293,8 @@ function mountArcade(token,onState) {
     const [name,cat,tag,time,rule]=catalog[kind];
     if(kind==='market'){
       area.append(back('商街 · 世界地图'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
-        choose:id=>{selectedWorld=id;render();area.querySelector('.mw-pin[aria-pressed=true]').focus({preventScroll:true});},
-        setMode:n=>{selectedMode=n;render();},resume,controls,rules:rule,
+        choose:id=>{selectedWorld=id;},
+        setMode:n=>{selectedMode=n;},resume,controls,rules:rule,
         invite:()=>offer(kind,selectedMode,false),
         begin:()=>act('start',[kind,selectedMode,false,selectedWorld],offline?Number(pair.me==='dog'):me)}));return;
     }

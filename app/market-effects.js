@@ -10,7 +10,9 @@ const MarketFX=(()=>{
   function animating(g,previous){
     if(!fresh(g,previous)||matchMedia('(prefers-reduced-motion: reduce)').matches)return false;
     const {event,items,entries,trade,flip}=g.motion;
-    return !!(g.trip!==previous.trip||g.rollNo!==previous.rollNo||g.receipt||event||items?.length||entries.length||trade||flip!=null);
+    // A confirmed roll already has legal routes. The dice animate in CSS
+    // independently, so a visible route can be taken on the very first tap.
+    return !!(g.trip!==previous.trip||g.receipt||event||items?.length||entries.length||trade||flip!=null);
   }
   function owner(g,i,names){
     const p=g.owner[i],tag=el('span','ms-owner');

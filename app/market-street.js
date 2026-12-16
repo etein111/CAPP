@@ -103,7 +103,11 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
       frame=requestAnimationFrame(tick);
     });
   }
+  // The walk and manual camera share a frame. Never cancel a walk's awaited
+  // tween: show the requested panel now and follow the last selection on landing.
+  let touring=MarketFX.animating(g,previous),requested;
   function look(to){
+    if(touring){requested=to;return;}
     cancelAnimationFrame(frame);const i=wrap(to),from=camera,d=delta(i,from);label(i);
     if(still||Math.abs(d)<.001||Math.abs(d)>4){
       paint(i);
@@ -167,13 +171,15 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
   label(wrap(camera));paint(camera);
   async function play(bag){
     if(park.childElementCount){for(const node of [back,next,locate,caption,track])node.inert=true;}
-    if(!MarketFX.animating(g,previous))return;
+    if(!touring)return;
     const fx=MarketFX.mount({g,previous,pad,area,scorePanel,names,sprite,sound});
     cancelAnimationFrame(frame);
-    pad.classList.add('m-busy');pad.inert=true;
-    if(!rolling&&action.flip==null)pad.classList.add('m-walking');
+    pad.classList.add('m-busy');
+    for(const b of pad.querySelectorAll('.m-command'))b.inert=true;
+    const actions=pad.querySelector('.m-actions');
+    actions.inert=park.inert=true;
+    if(action.flip==null)pad.classList.add('m-walking');
     try{
-      if(rolling)await wait(620);
       if(action.event&&(action.event==='travel'||!action.items?.length))await fx.scene();
       if(!pad.isConnected)return;
       if(moving){
@@ -220,8 +226,13 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
       else if(action.entries.length&&!collecting)await fx.balance(false);
       else if(moving&&focus!==here)await wait(380);
       bag.finish();
-      if(pad.isConnected)await look(here);
-    }finally{pad.classList.remove('m-busy','m-walking');pad.inert=false;}
+    }finally{
+      touring=false;
+      pad.classList.remove('m-busy','m-walking');
+      actions.inert=park.inert=false;
+      for(const b of pad.querySelectorAll('.m-command[inert]'))b.inert=false;
+      if(pad.isConnected)look(requested??here);
+    }
   }
   return {area,park,look,play};
 }

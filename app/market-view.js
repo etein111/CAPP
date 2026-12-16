@@ -64,9 +64,11 @@ function marketModel(t,level){
     if(!MarketFX.fresh(g,previous))previous=null;
     const p=g.actor,here=g.pos[p];
     const rolling=previous&&previous.rollNo!==g.rollNo&&!reduce();
-    if(ui.id!==g.id||previous||ui.step!==g.step||ui.phase!==g.phase||g.phase==='draw'||g.phase==='letter'){
+    const keepPreview=ui.id===g.id&&ui.browsing&&['detail','assets','directory','ledger','album'].includes(ui.panel)&&!g.result&&!['debt','draw','letter'].includes(g.phase);
+    if(!keepPreview&&(ui.id!==g.id||previous||ui.step!==g.step||ui.phase!==g.phase||g.phase==='draw'||g.phase==='letter')){
       ui={id:g.id,step:g.step,phase:g.phase,focus:here,panel:g.phase==='debt'?'assets':'map'};
     }
+    ui.browsing=false;ui.step=g.step;ui.phase=g.phase;
     const canManage=playable&&['roll','buy','rest','debt'].includes(g.phase);
     const event=g.phase==='draw'||g.phase==='letter';
     const routes=g.phase==='walk'?[g.dice[0]+g.dice[1],...new Set(g.ticket[p]?g.dice:[])]:[];
@@ -79,41 +81,59 @@ function marketModel(t,level){
     if(board.world.id!=='island')pad.style.setProperty('--panorama',area.style.getPropertyValue('--panorama'));
     const bag=marketBag({g,previous,pad,area,names,me,sound});
     const panel=el('div','m-panel'),actions=el('div','m-actions');
-    const act=(title,v,cls='a-primary',blocked=false)=>button(title,()=>move(v),cls,!playable||blocked);
+    function command(title,value,cls,blocked=false){
+      const b=button(title,async()=>{
+        if(pad.classList.contains('m-busy')||pad.closest('[aria-busy=true]'))return;
+        ui.browsing=false;
+        b.setAttribute('aria-busy','true');
+        try{await move(value());}finally{b.removeAttribute('aria-busy');}
+      },cls+' m-command',!playable||blocked);
+      b.inert=pad.classList.contains('m-busy');
+      return b;
+    }
+    const act=(title,v,cls='a-primary',blocked=false)=>command(title,()=>v,cls,blocked);
     const alt=(title,v,blocked)=>act(title,v,'a-choice',blocked);
     const locate=button('回棋子',()=>{select(here,false);area.scrollIntoView({block:'nearest'});},'a-plain',event);
     function buildButton(i){
       const t=map[i],lv=g.level[i],cost=upgrade(g,me,i);
       return act(`加盖 · ${title(t,lv+1)} −${cost}`,['build',i],'a-primary',g.built||locked(g,i)||g.cash[me]<cost);
     }
+    let revealFrame;
     function revealPanel(){
-      requestAnimationFrame(()=>panel.scrollIntoView({behavior:reduce()?'instant':'smooth',block:'nearest'}));
+      cancelAnimationFrame(revealFrame);
+      revealFrame=requestAnimationFrame(()=>{
+        if(panel.isConnected&&panel.childElementCount)panel.scrollIntoView({behavior:'instant',block:'nearest'});
+      });
     }
     function select(i,detail=true){
-      const t=map[i],owner=g.owner[i],lv=g.level[i];ui.focus=i;look(i);
-      if(!detail){ui.panel='map';panel.replaceChildren();return;}
-      ui.panel='detail';panel.replaceChildren();
+      const t=map[i],owner=g.owner[i],lv=g.level[i];
+      if(ui.panel!=='detail'||ui.focus!==i||!detail)ui.level=null;
+      ui.focus=i;look(i);
+      if(!detail){setPanel('map');panel.replaceChildren();return;}
+      setPanel('detail');panel.replaceChildren();
       const head=row(el('strong','',`${i+1} · ${t.name}`),button('收起',()=>select(here,false),'a-plain'));
       panel.append(head);
       if(t.kind!=='shop'){panel.append(line(t.desc));return;}
       const models=el('div','m-tiers'),display=el('div','m-showroom'),industry=industries[t.industry];
-      const exhibit=shopModel(t,lv),lighting=button('看夜景',()=>{
+      const level=ui.level||lv||1;
+      const exhibit=shopModel(t,level),lighting=button('看夜景',()=>{
         const dark=display.classList.toggle('dusk');exhibit.lights(dark);lighting.textContent=dark?'看白天':'看夜景';
       },'a-plain');
       const summary=el('strong'),perk=el('div','m-perk');
       display.append(exhibit.canvas,summary,lighting,el('span','','左右拖动旋转展台'));
       function switchLevel(l){
-        exhibit.setLevel(l);
+        ui.level=l;
         summary.textContent=`${l} 级 · ${title(t,l)}`;
         Array.from(models.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===l-1)));
+        exhibit.setLevel(l);
       }
       for(let l=1;l<=5;l++){
         const preview=button('',()=>switchLevel(l));
-        preview.setAttribute('aria-pressed',String(l===(lv||1)));
+        preview.setAttribute('aria-pressed',String(l===level));
         preview.setAttribute('aria-label',`预览${l}级${title(t,l)}，租金${rent({...g,lien:[]},i,l)}`);
         preview.append(el('small','',`${l} 级`),model(t,l),el('span','',title(t,l)),el('b','',rent({...g,lien:[]},i,l)));models.append(preview);
       }
-      summary.textContent=`${lv||1} 级 · ${title(t,lv||1)}`;
+      summary.textContent=`${level} 级 · ${title(t,level)}`;
       perk.append(el('b','',industry.name),el('span','',`${industry.benefit}。三级起 ${industry.rate} 枚，五级 ${industry.rate*2} 枚。${t.industry==='craft'?'折后价至少比降级收入多 1 枚。':''}`));
       const partner=owner===-1?null:board.partners(g,i)[0];
       panel.append(line(`${districts[t.d]} · ${owner===-1?'待售':'店主 '+names[owner]} · 原价 ${t.price} · 每级 ${t.build}`),
@@ -133,7 +153,7 @@ function marketModel(t,level){
     }
 
     function directory(){
-      ui.panel='directory';panel.replaceChildren(el('strong','','商街图鉴 · 6 个行业 / 24 家店'));
+      setPanel('directory');panel.replaceChildren(el('strong','','商街图鉴 · 6 个行业 / 24 家店'));
       const picker=el('div','m-categories'),grid=el('div','m-catalogue');
       const info=el('div','m-perk');
       function list(kind){
@@ -153,7 +173,7 @@ function marketModel(t,level){
       panel.append(picker,info,grid);list(ui.category||map[ui.focus]?.industry||'food');
     }
     function assets(){
-      ui.panel='assets';panel.replaceChildren();
+      setPanel('assets');panel.replaceChildren();
       for(const side of [me,1-me]){
         const shops=owned(g,side);
         panel.append(el('b','',`${names[side]} · ${shops.length} 家店`),line(`慢行券 ${g.ticket[side]}　免租券 ${g.shield[side]}　建设券 ${g.coupon[side]}　重掷券 ${g.reroll[side]}${g.surge[side]?' · 下次收租 +50%':''}`));
@@ -168,7 +188,7 @@ function marketModel(t,level){
       else if(!g.result)panel.append(line('掷骰前可提一次交易。点自家店铺管理资产。'));
     }
     function offer(){
-      ui.panel='offer';panel.replaceChildren(el('b','','和对方换店或买卖'));
+      setPanel('offer');panel.replaceChildren(el('b','','和对方换店或买卖'));
       function menu(side,title){
         const node=el('select','a-field');node.setAttribute('aria-label',title);node.append(new Option(`${title} · 不含店铺`,''));
         for(const t of open(g,side))node.append(new Option(`${title} · ${board.title(t,g.level[t.i])} ${g.level[t.i]} 级（${board.value(g,t.i)}）`,t.i));
@@ -177,13 +197,13 @@ function marketModel(t,level){
       const give=menu(me,'送出'),take=menu(1-me,'换回');
       const cash=el('input','a-field');cash.type='range';cash.min=-g.cash[1-me];cash.max=g.cash[me];cash.step=1;cash.value=0;cash.setAttribute('aria-label','补差价');
       const amount=line(''),plot=node=>node.value===''?null:Number(node.value);
-      const send=button('提交给对方',()=>move(['trade',plot(give),plot(take),+cash.value]),'a-primary');
+      const send=command('提交给对方',()=>['trade',plot(give),plot(take),+cash.value],'a-primary');
       const update=()=>{amount.textContent=+cash.value===0?'不补差价':`${+cash.value>0?'我付':'对方付'} ${Math.abs(+cash.value)} 枚`;send.disabled=!(give.value||take.value);};
       cash.oninput=give.onchange=take.onchange=update;update();
       panel.append(line('滑动选择差价：左边对方付，右边我付。'),cash,amount,row(button('取消',assets,'a-plain'),send));
     }
     function ledger(){
-      ui.panel='ledger';panel.replaceChildren(el('b','','商街手账 · 最近 40 条'));
+      setPanel('ledger');panel.replaceChildren(el('b','','商街手账 · 最近 40 条'));
       for(const entry of g.notes)panel.append(line(entry));
       if(!g.notes.length)panel.append(line('还没有交易，先出发吧。'));
     }
@@ -216,7 +236,7 @@ function marketModel(t,level){
       park.append(stage);
     }
     function album(){
-      ui.panel='album';panel.replaceChildren(el('strong','',`${board.world.name}奇遇 · 本局已结算 ${g.album.length} 张`));
+      setPanel('album');panel.replaceChildren(el('strong','',`${board.world.name}奇遇 · 本局已结算 ${g.album.length} 张`));
       if(!g.album.length)panel.append(line('棋子停在金色问号或蓝色星月格，就会翻开一次奇遇。经过时不抽卡。'));
       for(const {id,p,by,i,day,label} of g.album){
         const item=el('div','m-entry'),copy=el('div');
@@ -224,12 +244,18 @@ function marketModel(t,level){
         item.append(sprite('postcards',id),copy);panel.append(item);
       }
     }
+    function setPanel(name){
+      ui.panel=name;
+      for(const [index,key] of ['assets','directory','map','album','ledger'].entries()){
+        if(key!=='map')tabs.children[index].setAttribute('aria-pressed',String(name===key||key==='assets'&&name==='offer'));
+      }
+    }
     function toggle(fn){
-      if(panel.childElementCount && ui.panel===fn.name){ui.panel='map';panel.replaceChildren();}
+      if(panel.childElementCount && ui.panel===fn.name){setPanel('map');panel.replaceChildren();}
       else{fn();revealPanel();}
     }
     const tabs=row(button('资产交易',()=>toggle(assets),'a-plain'),button('行业图鉴',()=>toggle(directory),'a-plain'),locate,button(`奇遇簿 ${g.album.length}`,()=>toggle(album),'a-plain'),button('手账',()=>toggle(ledger),'a-plain'));
-    tabs.classList.add('m-tabs');
+    tabs.classList.add('m-tabs');setPanel(ui.panel);
     const shop=map[here];
     const heading=title=>actions.append(el('strong','',title));
     switch(g.phase){
@@ -241,7 +267,7 @@ function marketModel(t,level){
         ahead.append(el('span','','停下抽卡'));
         for(const type of [0,1]){
           const {t,n}=nextEvent(map,here,type);
-          const link=button(`${t.name} · ${n} 步`,()=>{select(t.i);},'m-guide');
+          const link=button(`${t.name} · ${n} 步`,()=>{select(t.i);revealPanel();},'m-guide');
           link.prepend(sprite('tokens',type));ahead.append(link);
         }
         actions.append(ahead);break;
@@ -291,11 +317,14 @@ function marketModel(t,level){
       actions.append(buildButton(here));
     }
     pad.append(area,bag.bar,bag.hint,actions,tabs,panel);
+    pad.addEventListener('click',e=>{
+      if(pad.closest('[aria-busy=true]')&&!e.target.closest('.m-command'))ui.browsing=true;
+    },true);
     if(!g.result && g.notes.length)pad.append(el('div','m-log',g.notes.slice(0,2).join('　·　')));
 
     if(ui.panel==='detail')select(ui.focus);
     if(ui.panel==='assets')assets();else if(ui.panel==='directory')directory();else if(ui.panel==='ledger')ledger();else if(ui.panel==='album')album();else if(ui.panel==='offer'&&g.phase==='roll'&&playable)offer();
-    if(previous && (previous.trip!==g.trip||g.receipt||g.motion.trade||g.motion.event||g.motion.items?.length||g.motion.entries.length)){
+    if(!keepPreview&&previous && (previous.trip!==g.trip||g.receipt||g.motion.trade||g.motion.event||g.motion.items?.length||g.motion.entries.length)){
       requestAnimationFrame(()=>{if(pad.isConnected)area.scrollIntoView({block:'nearest',behavior:'instant'});});
     }
     // The arcade appends the pad immediately after draw() returns.
