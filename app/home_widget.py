@@ -100,8 +100,12 @@ def request(handler, action):
             return handler.reply(401)
         pair = {role: {'name': name, 'pose': pose}
                 for role, name, pose in db.execute('SELECT role,name,pose FROM pets')}
-        # Old Scriptable installs still request the text-only contract.
-        images = parse_qs(urlsplit(handler.path).query).get('portraits') == ['1']
+        # Keep old installs compatible; read the action and its start in one snapshot.
+        query = parse_qs(urlsplit(handler.path).query)
+        if query.get('duration') == ['1']:
+            for role, started in db.execute('SELECT role,started_ms FROM activity_starts'):
+                pair[role]['since'] = started
+        images = query.get('portraits') == ['1']
         if images:
             raw, = db.execute('SELECT state FROM arcade WHERE id=1').fetchone()
     if images:

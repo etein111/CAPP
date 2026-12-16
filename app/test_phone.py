@@ -2,6 +2,7 @@
 import base64
 import http.client
 import json
+import sqlite3
 import time
 import unittest
 from unittest.mock import patch
@@ -104,6 +105,42 @@ class PhoneTest(unittest.TestCase):
         for secret in (key,ticket,*self.app.tokens.values()):
             self.assertNotIn(secret.encode(),template+raw)
 
+    def test_widget_durations_follow_actions_across_migration_and_restarts(self):
+        key = self.redeem(self.ticket('dog'))
+        def snapshot():
+            raw, _ = self.call('/api/widget?portraits=1&duration=1', key, scheme='Widget')
+            return json.loads(raw)
+
+        def save(seconds, pose, name='栗子', **extra):
+            with patch('server.time.time_ns', return_value=seconds*10**9):
+                test_chat.ChatTest.call(self, 'cat', '/api/status', dict(name=name,pose=pose,**extra))
+
+        self.tearDown()
+        with sqlite3.connect(self.path) as db:
+            db.execute('DROP TABLE activity_starts')
+        with patch('server.time.time_ns', return_value=1000*10**9):
+            self.start_server()
+        initial = snapshot()
+        self.assertEqual([initial[r]['since'] for r in ('cat','dog')], [1000000]*2)
+        save(1010,'cat-work')
+        working = snapshot()
+        self.assertEqual(working['cat']['since'],1010000)
+        self.assertIn('png',working['cat'])
+        save(1020,'cat-work','松饼')
+        save(1030,'tusong-work','松饼')
+        self.assertEqual(snapshot()['cat']['since'],1010000)
+        # Both changes happen between widget reads.
+        save(1040,'tusong-game')
+        save(1050,'tusong-work')
+        self.assertEqual(snapshot()['cat']['since'],1050000)
+        save(1060,'tusong-idle',position=[3,33,79])
+        save(1070,'tusong-idle',position=[3,45,79])
+        self.tearDown()
+        self.start_server()
+        final = snapshot()
+        self.assertEqual(final['cat']['since'],1060000)
+        self.assertEqual(final['dog'],initial['dog'])
+
     def test_live_widget_tracks_wardrobe_without_pose_change(self):
         key = self.redeem(self.ticket('cat'))
         path = '/api/widget?portraits=1&t=123'
@@ -118,6 +155,10 @@ class PhoneTest(unittest.TestCase):
             return data
 
         before = snapshot()
+        def starts():
+            raw, _ = self.call('/api/widget?duration=1', key, scheme='Widget')
+            return json.loads(raw)
+        original = starts()
         play = test_chat.ChatTest.call
         for look in ([7, 7, 7], [7, 6, 7], [7, 6, 8], [3, 6, 8], [0, 0, 0]):
             rev = play(self, 'dog', '/api/play')['rev']
@@ -127,6 +168,7 @@ class PhoneTest(unittest.TestCase):
             self.assertEqual(before['dog']['pose'], after['dog']['pose'])
             self.assertNotEqual(before['dog']['png'], after['dog']['png'])
             before = after
+        self.assertEqual(starts(), original)
 
     def test_shared_activities_have_matching_motion_clothing_and_widget_layers(self):
         from PIL import Image

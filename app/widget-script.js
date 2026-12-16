@@ -11,7 +11,7 @@ const labels = {idle:'空闲中', work:'正在工作', game:'正在玩游戏', c
   chores:'正在做家务', miss:'好想你呀', shopping:'正在购物', drowsy:'有点犯困', subway:'正在挤地铁', cold:'冷得发抖'};
 const small = config.widgetFamily === 'small';
 const w = new ListWidget();
-w.setPadding(10, 12, 10, 12);
+w.setPadding(7, 10, 7, 10);
 w.backgroundColor = new Color('#FFF8EE');
 w.url = home + '/?app=1';
 const ink = '#563F35';
@@ -25,7 +25,7 @@ function request(path) {
   return req;
 }
 async function api(pair, token) {
-  const req = request(pair ? '/api/widget/pair' : '/api/widget?portraits=1&t=' + Date.now());
+  const req = request(pair ? '/api/widget/pair' : '/api/widget?portraits=1&duration=1&t=' + Date.now());
   req.method = pair ? 'POST' : 'GET';
   req.headers = {'Cache-Control':'no-cache',Authorization:(pair ? 'WidgetPair ' : 'Widget ') + token};
   const raw = await req.loadString();
@@ -57,19 +57,38 @@ function text(parent, str, size, color, bold) {
   t.minimumScaleFactor = 0.68;
   return t;
 }
+function duration(box, since) {
+  if (!Number.isFinite(since) || since <= 0) return;
+  const line = box.addStack();
+  line.centerAlignContent();
+  line.addSpacer();
+  if (offline) {
+    // Freeze the duration at the last confirmed snapshot.
+    const minutes = Math.max(0, Math.floor((pair.synced - since) / 60000));
+    text(line, minutes ? `当时已持续 ${minutes} 分钟` : '当时不足 1 分钟', 10, muted);
+  } else {
+    text(line, '已持续', 10, muted);
+    line.addSpacer(3);
+    const timer = line.addDate(new Date(Math.min(since, Date.now())));
+    timer.font = Font.semiboldSystemFont(11);
+    timer.textColor = new Color(ink);
+    timer.applyTimerStyle();
+  }
+  line.addSpacer();
+}
 function card(row, role, person, image) {
   const box = row.addStack();
   box.layoutVertically();
   box.backgroundColor = new Color(role === 'cat' ? '#FBE6D4' : '#E1EFDC');
   box.cornerRadius = 17;
-  box.setPadding(3, 5, 6, 5);
+  box.setPadding(2, 4, 4, 4);
   box.addSpacer();
   const top = box.addStack();
   top.addSpacer();
   const [animal, action] = person.pose.split('-');
   if (image) {
     const avatar = top.addImage(image);
-    avatar.imageSize = new Size(62, 62);
+    avatar.imageSize = new Size(52, 52);
   } else {
     text(top, {cat:'🐱', samoyed:'🐶', tusong:'🐕', pig:'🐷'}[animal] || '🐾', 34, ink);
   }
@@ -79,6 +98,8 @@ function card(row, role, person, image) {
   box.addSpacer(2);
   const caption = box.addStack();
   caption.addSpacer();text(caption, labels[action] || '在小窝', 11, muted);caption.addSpacer();
+  box.addSpacer(2);
+  duration(box, person.since);
   box.addSpacer();
 }
 
@@ -96,11 +117,8 @@ if (pair) {
   const images = roles.map(role => portrait(pair[role]));
   const header = w.addStack();
   header.centerAlignContent();
-  text(header, offline ? '上次同步' : small ? '♥ 此刻' : '♥ 我们此刻', 12, muted, true);
-  header.addSpacer(4); header.addSpacer();
-  const time = header.addDate(new Date(pair.synced));
-  time.font = Font.systemFont(10);time.textColor = new Color(muted);time.applyRelativeStyle();
-  w.addSpacer(6);
+  text(header, offline ? '离线 · 上次状态' : small ? '♥ 此刻' : '♥ 我们此刻', 12, muted, true);
+  w.addSpacer(4);
   const row = w.addStack();
   row.layoutHorizontally();
   card(row, roles[0], pair[roles[0]], images[0]);

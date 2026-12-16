@@ -1,7 +1,7 @@
 """Two-device status, chat and arcade server; tokens are private bearer links."""
 import gzip
 from functools import lru_cache
-import argparse, re, threading
+import argparse, re, threading, time
 import chat
 import memory
 import play
@@ -244,6 +244,11 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('BEGIN IMMEDIATE')
                 previous=db.execute('SELECT pose FROM pets WHERE role=?',(me,)).fetchone()[0]
                 db.execute('UPDATE pets SET name=?,pose=? WHERE role=?',(name,data['pose'],me))
+                action=data['pose'].split('-')[1]
+                new_action=action!=previous.split('-')[1]
+                if new_action:
+                    db.execute('UPDATE activity_starts SET started_ms=? WHERE role=?',
+                               (time.time_ns()//1_000_000,me))
                 db.execute('DELETE FROM room_positions WHERE role=?',(me,))
                 if 'position' in data:
                     db.execute('INSERT INTO room_positions VALUES (?,?,?,?)',(me,*data['position']))
@@ -255,10 +260,8 @@ class Handler(BaseHTTPRequestHandler):
                 pair[role]['position']=[room,x,y]
             play_rev=db.execute('SELECT revision FROM arcade WHERE id=1').fetchone()[0]
             incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=? AND recalled=0',('dog' if me=='cat' else 'cat',)).fetchone()[0]
-        if write and 'position' not in data:
-            action=data['pose'].split('-')[1]
-            if action!=previous.split('-')[1]:
-                notifications.notify(self.server,me,'status',action)
+        if write and new_action and 'position' not in data:
+            notifications.notify(self.server,me,'status',action)
         self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,
                                    'chat':summary,'readReleases':read,**pair}).encode())
     def log_message(self,*args):pass
@@ -297,6 +300,10 @@ def create(host,port,dbfile,*,managed=False):
                 db.execute('''UPDATE pets SET pose=?||substr(pose,instr(pose,'-')),
                               name=CASE WHEN name=? THEN ? ELSE name END WHERE role=?''',
                            (pet,old,new_name,role))
+        # Older homes did not record start times. Seed once, never on restart.
+        db.execute('CREATE TABLE IF NOT EXISTS activity_starts(role TEXT PRIMARY KEY, started_ms INTEGER NOT NULL)')
+        db.execute('INSERT OR IGNORE INTO activity_starts SELECT role,? FROM pets',
+                   (time.time_ns()//1_000_000,))
         server.tokens=dict(db.execute('SELECT role,token FROM pets'))
     if managed:
         server.jobs=maintenance.start(server,lambda app:memory.hourly(app,changed))
