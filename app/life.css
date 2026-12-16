@@ -46,21 +46,42 @@ body:has(#life[open]) {overflow:hidden}
 #life .lf-calendar .today {outline:1px solid var(--p-accent)}
 #life .lf-calendar+.a-row,#life .a-row:has(h3) {justify-content:space-between}
 @media(max-width:359px){#life .lf-card{padding:10px}#life button{padding:7px}#life .lf-choices button{padding:6px}}
-#pw-room .floorplan {transition:filter 1.2s}
-#pw-room[data-sky=night] .floorplan {filter:brightness(.69) saturate(.88) hue-rotate(-16deg)}
-#pw-room[data-sky=dusk] .floorplan {filter:sepia(.18) saturate(1.24) hue-rotate(-13deg)}
-#pw-room[data-sky=rain] .floorplan {filter:saturate(.8) brightness(.95)}
+#life .sky-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+#life .sky-choices button {display:grid;grid-template-columns:auto 1fr;align-items:center;position:relative;margin:0;padding:0 0 7px;overflow:hidden;border:2px solid transparent;gap:6px 3px;text-align:left}
+#life .sky-preview {grid-column:1/-1;display:grid;width:100%;aspect-ratio:16/10;overflow:hidden}
+#life .sky-preview img {grid-area:1/1;width:100%;height:100%;min-height:0;object-fit:cover}
+#life .sky-preview img:first-child:not(:only-child) {clip-path:polygon(0 0,41% 0,25% 100%,0 100%)}
+#life .sky-preview img:nth-child(2) {clip-path:polygon(41% 0,75% 0,59% 100%,25% 100%)}
+#life .sky-preview img:nth-child(3) {clip-path:polygon(75% 0,100% 0,100% 100%,59% 100%)}
+#life .sky-choices b {margin-left:8px;font-size:14px}
+#life .sky-choices small {font-size:12px;text-align:right;margin-right:8px}
+#life .sky-choices button[aria-pressed=true] {border-color:var(--p-accent)}
+#life .sky-choices button[aria-pressed=true]:after {content:'✓';position:absolute;top:5px;right:5px;border-radius:50%;background:var(--p-accent);color:var(--p-accent-ink);width:23px;line-height:23px;text-align:center;box-shadow:0 1px 4px #44281766}
+@media(max-width:400px){#life .sky-choices button {grid-template-columns:1fr;text-align:center;gap:0}#life .sky-choices small,#life .sky-choices b {text-align:center;margin:0}#life .sky-choices b {margin-top:4px}}
 #pw-room #lf-furniture {position:absolute;inset:0;pointer-events:none}
-#pw-room[data-sky=night] #lf-furniture {background:radial-gradient(circle at 45% 21%,#ffdc7f99,transparent 15%),radial-gradient(circle at 59% 49%,#ffeb9c99,transparent 16%),radial-gradient(circle at 18% 19%,#66639f96 2%,transparent 21%),linear-gradient(150deg,#41366570,#66579033)}
-#lf-furniture svg {position:absolute;transform:translate(-50%,-74%);filter:drop-shadow(0 2px 1px #603a233b)}
 #lf-furniture [data-item="2"] {filter:drop-shadow(0 0 10px #ffda74)}
-#pw-room .lf-flakes {position:absolute;inset:0;pointer-events:none;overflow:hidden;mask-image:linear-gradient(#0009,transparent 45%);z-index:1}
-#pw-room .lf-flakes i {display:none;position:absolute;top:-6%;width:5px;height:5px;background:white;border-radius:50%}
-#pw-room[data-drops=snow] .lf-flakes i {display:block;animation:lf-snow 5s linear infinite}
-#pw-room[data-drops=rain] .lf-flakes i {display:block;animation:lf-rain 1.3s linear infinite;width:2px;height:14px;background:#769cbb}
-#pw-room.is-still .lf-flakes {display:none}
-@keyframes lf-snow {to{transform:translate(28px,245px)}}
-@keyframes lf-rain {to{transform:translate(-40px,245px) rotate(12deg)}}
+#pw-room .floorplan img,#pw-room .sky-outside {position:absolute;inset:0;width:100%;height:100%}
+#pw-room .sky-outside i {position:absolute;overflow:hidden}
+#pw-room.is-still .sky-outside {display:none}
+#pw-room .sky-outside i:before {content:'';position:absolute;inset:-44px}
+#pw-room[data-sky=rain] .sky-outside i:before {
+  background:linear-gradient(105deg,transparent 44%,#e7faffcc 46% 51%,transparent 54%) 0 0/16px 12px;
+  mask-image:repeating-linear-gradient(transparent 0 3px,black 6px 12px,transparent 15px 24px);
+  animation:sky-rain .66s linear infinite}
+#pw-room[data-sky=snow] .sky-outside i:before {
+  background:radial-gradient(circle at 15% 26%,white 1.7px,transparent 2px),radial-gradient(circle at 80% 72%,#fff9 1px,transparent 1.6px),radial-gradient(circle at 42% 90%,white 1.2px,transparent 1.6px);
+  background-size:34px 41px;animation:sky-snow 3.6s linear infinite}
+@keyframes sky-rain {to{transform:translate(-16px,24px)}}
+@keyframes sky-snow {50%{transform:translate(6px,20px)}to{transform:translateY(41px)}}
+#pw-room[data-sky=night] .sky-outside i:before {background:radial-gradient(circle at 25% 30%,#fffee2 1px,#ffdc7599 2px,transparent 5px),radial-gradient(circle at 67% 72%,white 1px,transparent 2px);background-size:53px 58px;animation:sky-fly 3.2s ease-in-out infinite alternate}
+@keyframes sky-fly {from{opacity:.08;transform:translate(-3px,3px)}to{opacity:1;transform:translate(3px,-3px)}}
+#pw-room[data-sky=day] .sky-outside i:before,#pw-room[data-sky=dusk] .sky-outside i:before {background:radial-gradient(ellipse 3px 1.8px at 20% 15%,var(--leaf,#ffbbcc) 84%,transparent 98%),radial-gradient(ellipse 2px 3px at 68% 76%,var(--leaf,#ffeaf1) 84%,transparent 98%);background-size:44px 43px;animation:sky-leaf 5.4s linear infinite}
+#pw-room[data-sky=dusk] .sky-outside {--leaf:#d9602a}
+@keyframes sky-leaf {35%{transform:translate(8px,15px)}78%{transform:translate(-6px,34px)}to{transform:translateY(43px)}}
+#pw-room[data-sky=night] {--scene-tone:brightness(.88) saturate(.88) hue-rotate(-12deg)}
+#pw-room[data-sky=dusk] {--scene-tone:sepia(.17) saturate(1.16)}
+#pw-room[data-sky=rain] {--scene-tone:saturate(.87) brightness(.98)}
+#pw-room:not(.renovating) :is(.room-rug,.house-actor,[data-floor="1"] .room-floor,[data-floor="3"] .room-floor) {filter:var(--scene-tone,none)}
 #pw-room .lf-reaction {position:absolute;pointer-events:none;z-index:6;left:50%;top:-14%;width:44%;transform:translateX(-50%);animation:lf-arrive .5s both}
 #pw-room .lf-reaction .lf-icon {width:100%}
 #pw-room .lf-reaction[data-type="4"] {top:42%;width:75%}

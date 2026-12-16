@@ -67,7 +67,7 @@ function mountApartment(root,art){
     return `scale(${W/w}) translate(${px(-x)},${py(-y)})`;
   }
   function follow(r,trip,changed){
-    const prior=stage.style.transform,final=camera(views[r]);
+    const prior=stage.style.transform,final=camera(garden?[585,127,439]:views[r]);
     if(!changed&&prior&&!stopped)return;
     pan?.cancel();stage.style.transform=final;
     if(!prior||stopped||prior===final)return;
@@ -94,7 +94,7 @@ function mountApartment(root,art){
     return layer;
   });
   const lastPoints=[];
-  let pan;
+  let pan,garden=false;
   const walks=[[],[]];
   function address(p){
     const {pose,position}=pair[roles[p]],act=pose.split('-')[1],r=activity[act];
@@ -147,9 +147,16 @@ function mountApartment(root,art){
       const b=button(places[i],()=>go(i),'map-'+i);
       b.append(el('small','',who.join(' · ')));b.setAttribute('aria-current',String(current===i));map.append(b);
     }
-    map.append(el('span','map-guide','点房间前往'));
+    if(!draft){
+      const peek=button('',()=>viewGarden(true),'map-guide');
+      peek.append(el('span','','看庭院'));map.append(peek);
+    }else map.append(el('span','map-guide','点房间装修'));
   }
-  title.onclick=()=>showMap(map.hidden);
+  function viewGarden(open){
+    showMap(false);garden=open;root.classList.toggle('in-garden',open);
+    follow(current,null,true);controls();title.focus({preventScroll:true});
+  }
+  title.onclick=()=>garden?viewGarden(false):showMap(map.hidden);
   async function move(act,position){
     if(busy||draft||!pair||pan?.playState==='running')return;
     const pet=pair[pair.me],data={name:pet.name,pose:pet.pose.split('-')[0]+'-'+act};
@@ -170,6 +177,7 @@ function mountApartment(root,art){
   function controls(){
     title.textContent=places[current]+' ⌄';
     signs.replaceChildren();rail.replaceChildren();
+    if(garden){title.textContent='返回'+places[current];note('庭院 · 点画面回到房间');return}
     if(draft){editor();return}
     for(const [r,label] of doors[current])signs.append(button(label,()=>go(r)));
     const pet=pair[pair.me],other=pair[roles[1-me]],there=address(1-me)[0];
@@ -213,7 +221,7 @@ function mountApartment(root,art){
       }
     }
     const trips=points.map((point,p)=>actor(p,point));
-    follow(current,trips[me],changed);
+    if(!garden)follow(current,trips[me],changed);
     display();controls();Wardrobe.refresh();
     if(!map.hidden)showMap(true);
   }
@@ -229,6 +237,7 @@ function mountApartment(root,art){
     return -1;
   }
   stage.onclick=e=>{
+    if(garden){viewGarden(false);return}
     if(!map.hidden){showMap(false);return}
     if(busy||draft||pan?.playState==='running')return;
     const pos=coords(e),r=hit(pos);
@@ -245,6 +254,7 @@ function mountApartment(root,art){
   };
   function decorate(item=null){
     if(!state||busy||saving||pan?.playState==='running')return;
+    if(garden)viewGarden(false);
     if(draft&&item!==null&&own(state,item)){
       tab=0;pick(item);return;
     }

@@ -1,7 +1,7 @@
 /* One 1024 × 1536 world. Its percentage transform tracks the responsive viewport. */
 #pw-room .home-viewport {cursor:default;background:#fce8d1;aspect-ratio:710/752}
 #pw-room .home-diorama {isolation:isolate;cursor:pointer;transform-origin:0 0;user-select:none;-webkit-user-select:none;inset:0 auto auto 0;width:100%;aspect-ratio:2/3;transition:none}
-#pw-room .floorplan {position:absolute;inset:0;background:url(home-world.png) center/100% 100% no-repeat}
+#pw-room .floorplan {position:absolute;inset:0;pointer-events:none;overflow:hidden}
 #pw-room .home-diorama:before,#pw-room .home-diorama:after {display:none}
 #pw-room .home-diorama .house-actor {transition:none}
 #pw-room .house-actor[hidden],#pw-room .room-map[hidden],#pw-room.renovating .room-signs {display:none}
@@ -23,6 +23,9 @@
 #pw-room .map-1,#pw-room .map-4,#pw-room .map-2,#pw-room .map-3 {grid-column:1}
 #pw-room .map-0 {grid-area:4/2}
 #pw-room .map-guide {grid-area:1/2/4/3;align-self:center;text-align:center;font-size:13px;color:#92634a}
+#pw-room .room-map button.map-guide {background:var(--garden) 100% 0/260% auto;display:grid;place-items:end center;padding:6px;overflow:hidden}
+#pw-room .map-guide span {background:#fff9edef;padding:5px 9px;border-radius:14px;color:#74472f;font-size:13px}
+#pw-room.in-garden :is(.room-signs,.room-rail){display:none}
 .room-floor,.room-rug,.room-light {position:absolute;pointer-events:none}
 .room-floor {border-radius:5%;mask-image:linear-gradient(transparent,#000 14%,#000 88%,transparent)}
 [data-floor="0"] .room-floor {display:none}
@@ -38,7 +41,7 @@
 [data-light="1"] .room-light {background:radial-gradient(circle at 30% 15%,#fffbbb6b,transparent 45%),#ffb32e26}
 [data-light="2"] .room-light {background:linear-gradient(128deg,#b7dcfd44,#44357e66);mix-blend-mode:multiply}
 [data-light="3"] .room-light {background:linear-gradient(55deg,#ef446638,#ffeed32a)}
-.room-item {display:block;flex:none;background:url(room-items.png) no-repeat;background-size:400% 300%;aspect-ratio:9/8;width:52px;filter:drop-shadow(0 2px 1px #673e2244)}
+.room-item {display:block;flex:none;background:url(room-items.png) no-repeat;background-size:400% 300%;aspect-ratio:9/8;width:52px;filter:var(--scene-tone,brightness(1)) drop-shadow(0 2px 1px #673e2244)}
 #lf-furniture .room-item {position:absolute}
 #lf-furniture .room-item.picked {filter:drop-shadow(0 0 3px white) drop-shadow(0 0 5px #ec6035)}
 #pw-room.renovating .home-diorama {touch-action:none;cursor:grab}
