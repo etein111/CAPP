@@ -10,7 +10,7 @@ except ImportError:
 
 
 RULES = '\n'.join(Path(__file__).with_name(name).read_text(encoding='utf-8')
-                  for name in ('market.js','mine.js','extensions.js','living.js','rules.js'))
+                  for name in ('market-worlds.js','market.js','mine.js','extensions.js','living.js','rules.js'))
 BRIDGE = '''
 function handlePlay(raw, role, action) {
   const state = raw ? JSON.parse(raw) : Arcade.fresh();

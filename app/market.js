@@ -1,7 +1,7 @@
 // Pawprint Promenade. This module has no DOM or storage dependencies.
-const Market = (()=>{
+function createMarket(world){
   'use strict';
-  const districts=['春芽里','海盐湾','风铃巷','松果森','橘灯町','月见坡','星河港','云朵山'];
+  const districts=world.districts?.split(' ')||['春芽里','海盐湾','风铃巷','松果森','橘灯町','月见坡','星河港','云朵山'];
   const colors=['#90bc68','#62b9ca','#ed9d91','#56a88a','#f5ac54','#ac92ce','#779bdb','#e87589'];
   // Districts reward neighbours. Industries link shops all across the island.
   const industries={
@@ -13,7 +13,7 @@ const Market = (()=>{
     arts:{name:'文化艺术',benefit:'每次翻开事件卡，领灵感稿费',rate:15}
   };
   // Index in this list is the same in each of the five painted sprite sheets.
-  const businesses=[
+  const businesses=world.shops?worldShops(world):[
     ['花房','garden','花束小推车 花间小屋 四季温室 空中花园楼 繁花植物宫'],
     ['果铺','garden','鲜橙摊 甜橙果铺 鲜榨果屋 丰收果行 山海果园庄园'],
     ['面包坊','food','可颂车 街角面包坊 柴炉烘焙屋 麦香烘焙楼 金麦面包工厂'],
@@ -47,12 +47,17 @@ const Market = (()=>{
     7:['tax','清洁日','支付 75 街区清洁费。'],23:['tax','绿化日','支付 95 绿化费。'],
     17:['gift','野餐地','捡到 1 张免租券，下次遇到租金时自动使用。'],37:['gift','萤火谷','捡到 1 张免租券，下次遇到租金时自动使用。']};
   for (const i of [3,13,27,33,8,18,28,38]) specials[i]=['card',i%2?'风来信':'星邮局',i%2?'停在这里抽风来信。可能改道、翻新店铺或遇到一笔意外开销。路过不抽。':'停在这里抽星邮卡。可能一起领奖、触发租金加成，或由对方替你做选择。路过不抽。'];
+  if(world.special){
+    worldSpecials(world,specials);
+    industries.garden.benefit=`到${specials[20][1]}，额外收摊位分红`;
+    industries.resort.name='休闲度假';industries.voyage.name='远行探索';
+  }
   let n=0;
   const map=Array.from({length:40},(_,i)=>{
-    if(specials[i]) {const [kind,name,desc]=specials[i];return {kind,name,desc,i};}
+    if(specials[i]) {const [kind,name,desc]=specials[i];return {kind,name,desc,i,world:world.id};}
     const d=Math.floor(n/3),price=120+30*d+10*(n%3);
-    const [name,industry,names]=businesses[n];
-    return {kind:'shop',i,d,art:n++,name,industry,path:names.split(' '),price,build:60+d*10,loan:price/2};
+    const [name,industry,names,building]=businesses[n];
+    return {kind:'shop',i,d,art:n++,world:world.id,building,name,industry,path:names.split(' '),price,build:60+d*10,loan:price/2};
   });
   // Existing IDs 0–15 are stable: a saved game can be reopened mid-reveal.
   const letters=[
@@ -73,6 +78,7 @@ const Market = (()=>{
     ['野餐邀约','邀请对方来野餐，由对方决定带什么。','picnic'],['骑车送餐','去前方最近的空店，或直接收下配送费。','courier'],
     ['潮汐宝箱','退潮了！开出现金，或留一张重新掷骰的机会。','treasure'],['海风安可','Encore！选择一次巡演，或把报酬分给彼此。','encore']
   ];
+  if(world.cards)worldLetters(world,letters);
   const pools=[[0,1,3,6,7,9,10,11,16,17,19,20,23,25,26,29],
                [2,4,5,8,12,13,14,15,18,21,22,24,27,28,30,31]];
   const asksPartner=id=>['photo','share','picnic'].includes(letters[id][2]);
@@ -110,7 +116,24 @@ const Market = (()=>{
     const shield={label:'免租券 +1',op:'shield'},again={label:'重掷券 +1',op:'reroll'};
     const coupon=n=>({label:`建设券 +${Math.min(n,100-g.coupon[p])}`,op:'coupon',n});
     const surge={label:'下次收租 +50%',op:'surge'};
+    const upgrades=()=>shops.filter(t=>g.level[t.i]<5&&!locked(g,t.i)).map(t=>({label:`${t.name} → ${title(t,g.level[t.i]+1)}`,op:'remodel',n:t.i}));
+    const nearest=predicate=>map.findIndex((_,d)=>d>0&&predicate(map[(pos+d)%map.length]));
     switch(type){
+      case 'reef':return [cash(75+50*shops.filter(t=>t.industry==='garden').length),shield];
+      case 'divers':return [cash(90+45*g.shield[p]),both(80)];
+      case 'current':return [{label:`慢行券 +${Math.min(2,3-g.ticket[p])}`,op:'ticket',n:2},go(3)];
+      case 'port':return [cash(95),go(nearest(t=>t.kind==='train'))];
+      case 'orbit':return [cash(55+35*new Set(shops.map(t=>t.d)).size),...(g.surge[p]?[again]:[surge])];
+      case 'signal':return [cash(90),go(nearest(t=>t.kind==='card'&&eventType(t.i)===1))];
+      case 'nectar':return [cash(100),{label:`建设券 +${Math.min(60,100-g.coupon[p])} · 重掷券 +1`,op:type}];
+      case 'council':return [cash(60+55*shops.filter(t=>g.level[t.i]>=3).length),{label:'两人各领慢行券（上限 3）',op:'both'}];
+      case 'moonlight':return [cash(100),{label:'双方建设券 +50（上限 100）',op:type}];
+      case 'pearl':return [cash(120+35*g.shield[p]),go(nearest(t=>t.kind==='gift'))];
+      case 'wormhole':{
+        const d=nearest(t=>t.kind==='shop'&&g.owner[t.i]===-1);
+        return [d>0?go(d):cash(90),go(-2)];
+      }
+      case 'wish':return [{label:'两人各得免租券',op:'share'},...upgrades()];
       case 'cash':return [cash(a)];
       case 'pair':return [both(a)];
       case 'travel':return [go(a)];
@@ -135,11 +158,11 @@ const Market = (()=>{
       case 'surge':return g.surge[p]?[cash(90)]:[surge,cash(65)];
       case 'shelter':return [shield,cash(80)];
       case 'share':return [{label:'两人各得免租券',op:type},both(100)];
-      case 'remodel':return [cash(60),...shops.filter(t=>g.level[t.i]<5&&!locked(g,t.i)).map(t=>({label:`${t.name} → ${title(t,g.level[t.i]+1)}`,op:type,n:t.i}))];
+      case 'remodel':return [cash(60),...upgrades()];
       case 'districts':return [cash(90),cash(35*new Set(shops.map(t=>t.d)).size)];
       case 'picnic':return [{label:'野餐篮 · 各得重掷券',op:type},both(75)];
       case 'courier':{
-        const n=map.findIndex((_,d)=>{const t=map[(pos+d)%40];return t.kind==='shop' && g.owner[t.i]===-1;});
+        const n=nearest(t=>t.kind==='shop'&&g.owner[t.i]===-1);
         return n>0?[cash(85),go(n)]:[cash(85)];
       }
       case 'treasure':return [cash(100),again];
@@ -176,6 +199,8 @@ const Market = (()=>{
       case 'surge':grant(g,'surge',p);break;
       case 'share':grant(g,'shield',0);grant(g,'shield',1);break;
       case 'remodel':construct(g,n,p,0);break;
+      case 'nectar':grant(g,'coupon',p,60);grant(g,'reroll',p);break;
+      case 'moonlight':grant(g,'coupon',0,50);grant(g,'coupon',1,50);break;
       case 'picnic':grant(g,'reroll',0);grant(g,'reroll',1);break;
       default:require(false);
     }
@@ -309,6 +334,12 @@ const Market = (()=>{
   function roll(g){
     g.rollNo++;g.dice=[1,1].map(()=>1+Math.floor(Math.random()*6));g.phase='walk';
   }
+  function station(g){
+    const p=g.actor;
+    if(world.id==='sea')return {label:'卖珍珠',n:70+35*g.shield[p]};
+    if(world.id==='space')return {label:`跃迁 4 格 · ${map[(g.pos[p]+4)%map.length].name}`,steps:4};
+    if(world.id==='grove')return {label:'树灵建设券',n:Math.min(60,100-g.coupon[p])};
+  }
   function action(g,p,v){
     const a=g.actor,i=g.pos[a],t=map[i];
     if(Array.isArray(v)){
@@ -349,6 +380,14 @@ const Market = (()=>{
       }
       case 'rest': require(v==='end');return end(g);
       case 'station':
+        if(v==='special'){
+          const offer=station(g);require(offer);
+          if(offer.steps)return travel(g,offer.steps);
+          require(offer.n>0);
+          if(world.id==='grove')grant(g,'coupon',p,offer.n);
+          else post(g,offer.label,p,offer.n);
+          log(g,`${offer.label} +${offer.n}`);return end(g);
+        }
         if(v==='ticket'){require(g.cash[p]>=60 && g.ticket[p]<3);post(g,'买慢行券',p,-60);grant(g,'ticket',p);log(g,'买慢行券 −60');}
         else{require(v==='cash');post(g,'车站旅费',p,40);log(g,'旅费 +40');}return end(g);
       case 'draw':require(v==='draw');return draw(g,0);
@@ -377,5 +416,12 @@ const Market = (()=>{
       delete g.deck;delete g.legacy;
     }
   };
-  return {game,map,letters,options,eventType,asksPartner,due,districts,colors,industries,title,benefit,partners,owned,open,district,rent,worth,liquid,refund,redeem,upgrade,locked,value};
+  return {world,station,game,map,letters,options,eventType,asksPartner,due,districts,colors,industries,title,benefit,partners,owned,open,district,rent,worth,liquid,refund,redeem,upgrade,locked,value};
+}
+
+// One immutable board definition per world; match state only stores its ID.
+const Market=(()=>{
+  const boards=new Map(MarketWorlds.map(world=>[world.id,createMarket(world)]));
+  const forGame=g=>boards.get(g.world??'island');
+  return {...boards.get('island'),forGame,worlds:MarketWorlds};
 })();

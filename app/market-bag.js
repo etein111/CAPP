@@ -47,7 +47,13 @@ function marketBag({g,previous,pad,area,names,me,sound}){
   async function collect(home){
     const batch=items.filter(i=>i.home===home);
     if(!batch.length||!pad.isConnected)return;
-    const {key,p}=batch.find(i=>i.amount&&i.p===me)??batch.find(i=>i.amount)??batch[0];show(p);
+    for(const key of new Set(batch.map(i=>i.key))){
+      if(!pad.isConnected)return;
+      await awardItem(home,key,batch.filter(i=>i.key===key));
+    }
+  }
+  async function awardItem(home,key,batch){
+    const {p}=batch.find(i=>i.amount&&i.p===me)??batch.find(i=>i.amount)??batch[0];show(p);
     const [name,color]=catalogue[key],cell=cells[key];
     const label=i=>!i.amount?'已满':key==='surge'?'+50%':'+'+i.amount;
     const award=el('div','mb-award');award.setAttribute('role','status');award.style.setProperty('--ink',color);
@@ -56,7 +62,7 @@ function marketBag({g,previous,pad,area,names,me,sound}){
     for(const item of batch){
       const entry=el('b');entry.append(pet(item.p),el('span','',names[item.p]),el('strong','',label(item)));owners.append(entry);
     }
-    const source=home?'小窝补给':g.motion.event&&g.motion.event!=='travel'?Market.letters[g.album[0].id][0]:key==='shield'?'街角惊喜':'车站补给';
+    const source=home?'小窝补给':g.motion.event&&g.motion.event!=='travel'?Market.forGame(g).letters[g.album[0].id][0]:key==='shield'?'街角惊喜':'车站补给';
     award.append(el('small','',source),card,owners);area.append(award);
     pad.querySelector('.m-actions').dataset.busy=source+' · '+name;
     const earned=batch.some(i=>i.amount);

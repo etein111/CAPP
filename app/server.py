@@ -22,7 +22,7 @@ POSES = {
     'cat': tuple('cat-' + s for s in ('work', 'game', *DAILY)) + SHARED_POSES,
     'dog': tuple('samoyed-' + s for s in ('calligraphy', 'school', *DAILY)) + SHARED_POSES,
 }
-FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/items.webp','mine-art/valley.webp','market.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 for f in ('memory.css','memory.js','memory-graph.js','memory-index.js',
@@ -37,7 +37,7 @@ for sky in ('day','rain','snow','dusk','night'):
         FILES['/weather/'+name]=APP/'weather'/name
 for track in ('afternoon', 'window', 'market'):
     FILES[f'/music/{track}.m4a']=APP/'music'/f'{track}.m4a'
-for sheet in ('island', 'promenade', 'shops', 'tokens', 'postcards', 'rank1', 'rank3', 'rank4', 'rank5'):
+for sheet in ('atlas', 'world-shops', 'island', 'promenade', 'shops', 'tokens', 'postcards', 'rank1', 'rank3', 'rank4', 'rank5'):
     FILES[f'/market-art/{sheet}.webp']=APP/'market-art'/f'{sheet}.webp'
 for k in set().union(*POSES.values()):
     FILES['/motion/'+k+'.rig']=APP/'motion'/(k+'.rig')

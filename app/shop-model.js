@@ -29,6 +29,9 @@ const shopModel=(()=>{
       }
       function location(a,r=1){return [Math.cos(a+angle)*143*r,Math.sin(a+angle)*55*r];}
       function paint(image,index,cols,x,y,size,shear=0){
+        if(image instanceof HTMLCanvasElement){
+          ctx.save();ctx.translate(x,y);ctx.transform(1,0,shear,1,0,0);ctx.drawImage(image,-size/2,-size,size,size);ctx.restore();return;
+        }
         if(!image.naturalWidth)return;
         const tile=image.naturalWidth/cols;
         ctx.save();ctx.translate(x,y);ctx.transform(1,0,shear,1,0,0);
@@ -76,7 +79,7 @@ const shopModel=(()=>{
       for(const item of items.sort((a,b)=>a.y-b.y))item.draw(item.x,item.y);
     }
     function setLevel(n){
-      level=Math.max(n,1);shop=texture(level===2?'shops':`rank${level}`);watch(shop);
+      level=Math.max(n,1);shop=plot.building!=null?worldBuilding(plot,level):texture(level===2?'shops':`rank${level}`);watch(shop);
       canvas.setAttribute('aria-label',`${Market.title(plot,level)}，左右拖动或用方向键旋转展台`);render();
     }
     canvas.onpointerdown=e=>{down={id:e.pointerId,x:e.clientX,a:angle};canvas.setPointerCapture(e.pointerId);};

@@ -1,7 +1,7 @@
 // Unroll a small part of the circular route around the camera. Positions are
 // measured in plots, not pixels, so 39 -> 0 and reverse cards stay continuous.
 function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling,die,sprite,sound,scorePanel}){
-  const {el,button,pet}=Tables,{map,title,districts,colors}=Market;
+  const {el,button,pet}=Tables,{map,title,districts,colors,world}=Market.forGame(g);
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap=n=>(n%map.length+map.length)%map.length;
   const delta=(a,b)=>wrap(a-b+20)-20;
@@ -22,6 +22,7 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
   const back=button('‹',()=>look(focus-1),'ms-arrow prev'),next=button('›',()=>look(focus+1),'ms-arrow next');
   back.setAttribute('aria-label','上一格');next.setAttribute('aria-label','下一格');
   const locate=button('',()=>look(focus===here?g.pos[1-g.actor]:here),'ms-locate');
+  if(world.id!=='island')marketScenery(area,world.id,bay,street,garden);
   area.append(bay,street,garden,track,...actors,badge,locate,back,caption,next,park);
   if(g.phase==='walk'){
     const dice=el('div',`m-dice${rolling?' rolling':''}`);
@@ -60,7 +61,7 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
   function label(i){
     focus=i;const t=map[i],lv=g.level[i];
     const d=t.d??map[wrap(i+1)].d??map[wrap(i-1)].d;
-    badge.textContent=districts[d]||'海岛商街';badge.style.setProperty('--district',colors[d]||'#ffda85');
+    badge.textContent=districts[d]||world.name;badge.style.setProperty('--district',colors[d]||'#ffda85');
     caption.replaceChildren(el('strong','',`${i+1} 号 · ${title(t,lv)} ›`),el('small','',describe(i)));
     const home=i===here;
     locate.hidden=home&&g.pos[0]===g.pos[1];

@@ -1,40 +1,34 @@
 // Sprite indices correspond to the source sheets in design/paw-market.
+function marketSprite(sheet,id){
+  if(sheet==='postcards')id%=16;
+  const art=Tables.el('span',`m-sprite m-${sheet}`),cols=sheet==='world-shops'||sheet==='shops'||sheet.startsWith('rank')?5:4;
+  art.style.backgroundPosition=`${id%cols*100/(cols-1)}% ${Math.floor(id/cols)*100/(cols-1)}%`;
+  art.setAttribute('aria-hidden','true');return art;
+}
+function marketModel(t,level){
+  const wrap=Tables.el('span','m-model'),sprite=marketSprite;
+  if(t.building!=null){wrap.append(worldBuilding(t,level));return wrap;}
+  if(t.world&&t.world!=='island'&&['home','train','fair'].includes(t.kind)){
+    const ids={sea:[24,4,6],space:[24,12,8],grove:[24,23,17]};
+    wrap.append(sprite('world-shops',ids[t.world][{home:0,train:1,fair:2}[t.kind]]));return wrap;
+  }
+  if(t.kind==='shop'){
+    wrap.append(sprite(level && level!==2?`rank${level}`:'shops',t.art));
+  }else if(t.kind==='home')wrap.append(sprite('shops',24));
+  else wrap.append(sprite('tokens',{card:Market.eventType(t.i),train:2,fair:3,gift:t.i===17?7:4,tax:t.i===7?5:6}[t.kind]));
+  return wrap;
+}
+
 (()=>{
   'use strict';
   const {el,button,pet,line,row}=Tables;
-  const {map,districts,industries,title,colors,due:rent,owned,open,letters,district,upgrade,locked,refund,redeem}=Market;
   const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
   Tables.travelDuration=count=>Math.min(3800,260*count);
-  function sprite(sheet,id){
-    const art=el('span',`m-sprite m-${sheet}`),cols=sheet==='shops'||sheet.startsWith('rank')?5:4;
-    art.style.backgroundPosition=`${id%cols*100/(cols-1)}% ${Math.floor(id/cols)*100/(cols-1)}%`;
-    art.setAttribute('aria-hidden','true');return art;
-  }
-  function model(t,level){
-    const wrap=el('span','m-model');
-    if(t.kind==='shop'){
-      wrap.append(sprite(level && level!==2?`rank${level}`:'shops',t.art));
-    }else if(t.kind==='home')wrap.append(sprite('shops',24));
-    else wrap.append(sprite('tokens',{card:Market.eventType(t.i),train:2,fair:3,gift:t.i===17?7:4,tax:t.i===7?5:6}[t.kind]));
-    return wrap;
-  }
-  function nextEvent(pos,type){
+  function nextEvent(map,pos,type){
     for(let n=1;n<=map.length;n++){
       const t=map[(pos+n)%map.length];
       if(t.kind==='card' && Market.eventType(t.i)===type)return {t,n};
     }
-  }
-  function payoff(g,t,p){
-    if(t.kind==='card')return Market.benefit(g,p,'arts')?`抽卡 +${Market.benefit(g,p,'arts')}`:'停下抽卡';
-    if(t.kind==='shop'){
-      if(g.owner[t.i]===-1)return `售价 ${t.price}`;
-      if(g.lien[t.i])return '抵押免租';
-      if(g.shield[p]&&g.owner[t.i]!==p)return '用券免租';
-      if(g.owner[t.i]===p){const n=t.industry==='food'?Market.benefit(g,p,'food'):0;return n?`招牌菜 +${n}`:'自家免租';}
-      return `付租 ${rent(g,t.i)}`;
-    }
-    const bonus=k=>Market.benefit(g,p,k);
-    return {home:`补给 +${200+bonus('voyage')}`,gift:'免租券 +1',fair:`收入 ${100+15*open(g,p).length+bonus('garden')}`,train:bonus('resort')?`接待费 +${bonus('resort')}`:'车站补给',tax:`支出 ${t.i===7?75:95}`}[t.kind];
   }
   function die(n){
     const die=el('span','m-die');die.setAttribute('aria-label',`${n} 点`);
@@ -45,6 +39,22 @@
   }
   let ui={};
   Tables.draw.market=({g,previous,move,pad,names,playable,me,scorePanel,sound,onLand})=>{
+    const board=Market.forGame(g),model=marketModel;
+    pad.dataset.world=board.world.id;
+    const {map,districts,industries,title,colors,due:rent,owned,open,letters,district,upgrade,locked,refund,redeem}=board;
+    const sprite=(sheet,id)=>sheet==='postcards'&&board.world.id!=='island'?worldCard(board.world.id,id):marketSprite(sheet,id);
+    function payoff(g,t,p){
+      if(t.kind==='card')return board.benefit(g,p,'arts')?`抽卡 +${board.benefit(g,p,'arts')}`:'停下抽卡';
+      if(t.kind==='shop'){
+        if(g.owner[t.i]===-1)return `售价 ${t.price}`;
+        if(g.lien[t.i])return '抵押免租';
+        if(g.shield[p]&&g.owner[t.i]!==p)return '用券免租';
+        if(g.owner[t.i]===p){const n=t.industry==='food'?board.benefit(g,p,'food'):0;return n?`招牌菜 +${n}`:'自家免租';}
+        return `付租 ${rent(g,t.i)}`;
+      }
+      const bonus=k=>board.benefit(g,p,k);
+      return {home:`补给 +${200+bonus('voyage')}`,gift:'免租券 +1',fair:`收入 ${100+15*open(g,p).length+bonus('garden')}`,train:bonus('resort')?`接待费 +${bonus('resort')}`:'车站补给',tax:`支出 ${t.i===7?75:95}`}[t.kind];
+    }
     if(!MarketFX.fresh(g,previous))previous=null;
     const p=g.actor,here=g.pos[p];
     const rolling=previous&&previous.rollNo!==g.rollNo&&!reduce();
@@ -60,6 +70,7 @@
     }
     const {area,park,look,play}=marketStreet({g,previous,pad,names,model,describe,routes,rolling,die,sprite,sound,scorePanel,
       select:i=>{select(i);revealPanel();}});
+    if(board.world.id!=='island')pad.style.setProperty('--panorama',area.style.getPropertyValue('--panorama'));
     const bag=marketBag({g,previous,pad,area,names,me,sound});
     const panel=el('div','m-panel'),actions=el('div','m-actions');
     const act=(title,v,cls='a-primary',blocked=false)=>button(title,()=>move(v),cls,!playable||blocked);
@@ -98,7 +109,7 @@
       }
       summary.textContent=`${lv||1} 级 · ${title(t,lv||1)}`;
       perk.append(el('b','',industry.name),el('span','',`${industry.benefit}。三级起 ${industry.rate} 枚，五级 ${industry.rate*2} 枚。${t.industry==='craft'?'折后价至少比降级收入多 1 枚。':''}`));
-      const partner=owner===-1?null:Market.partners(g,i)[0];
+      const partner=owner===-1?null:board.partners(g,i)[0];
       panel.append(line(`${districts[t.d]} · ${owner===-1?'待售':'店主 '+names[owner]} · 原价 ${t.price} · 每级 ${t.build}`),
         models,line('点选等级看外观 · 数字为营业时的租金'),display,perk);
       if(lv<5)panel.append(line(partner?`五级搭档：${title(partner,g.level[partner.i])}`:`升到${title(t,5)}，需再有一家同街区或同行业的店营业。`));
@@ -123,7 +134,7 @@
         ui.category=kind;
         const industry=industries[kind];
         for(const b of picker.children)b.setAttribute('aria-pressed',String(b.textContent===industry.name));
-        info.replaceChildren(el('b','',`我的加成 ${Market.benefit(g,me,kind)}`),el('span','',`${industry.benefit}。三级起 ${industry.rate} 枚，五级翻倍。`));
+        info.replaceChildren(el('b','',`我的加成 ${board.benefit(g,me,kind)}`),el('span','',`${industry.benefit}。三级起 ${industry.rate} 枚，五级翻倍。`));
         grid.replaceChildren();
         for(const t of map.filter(t=>t.industry===kind)){
           const lv=g.level[t.i],b=button('',()=>{select(t.i);revealPanel();},'a-choice');
@@ -154,7 +165,7 @@
       ui.panel='offer';panel.replaceChildren(el('b','','和对方换店或买卖'));
       function menu(side,title){
         const node=el('select','a-field');node.setAttribute('aria-label',title);node.append(new Option(`${title} · 不含店铺`,''));
-        for(const t of open(g,side))node.append(new Option(`${title} · ${Market.title(t,g.level[t.i])} ${g.level[t.i]} 级（${Market.value(g,t.i)}）`,t.i));
+        for(const t of open(g,side))node.append(new Option(`${title} · ${board.title(t,g.level[t.i])} ${g.level[t.i]} 级（${board.value(g,t.i)}）`,t.i));
         panel.append(node);return node;
       }
       const give=menu(me,'送出'),take=menu(1-me,'换回');
@@ -185,26 +196,26 @@
           fan.append(back);
         }
         stage.append(title,fan,el('b','m-instruction',playable?'点一张牌，翻开奇遇':`等${names[p]}翻牌`));
-        actions.append(el('strong','',`${names[p]}停在${shop.name}`),line(type?'星邮卡 · 双人奇遇、经营奖励与星夜巴士':'风来信 · 路线变化、街区生意与意外开销'));
+        actions.append(el('strong','',`${names[p]}停在${shop.name}`),line(shop.name+(type?' · 双人奇遇、经营奖励与旅行':' · 路线变化、街区生意与意外开销')));
       }else{
         const [name,text]=letters[g.card],face=el('div','m-face');
-        face.append(sprite('postcards',g.card%16),el('strong','',name));stage.append(title,face);
+        face.append(sprite('postcards',g.card),el('strong','',name));stage.append(title,face);
         if(!reduce())MarketFX.flip(stage,face,g,previous,sprite);
-        if(Market.asksPartner(g.card))actions.append(el('b','m-ask',`这张卡由${names[g.turn]}决定`));
+        if(board.asksPartner(g.card))actions.append(el('b','m-ask',`这张卡由${names[g.turn]}决定`));
         actions.append(el('div','m-question',text));
-        const choices=Market.options(g),r=el('div','m-decisions');
+        const choices=board.options(g),r=el('div','m-decisions');
         choices.forEach(({label},n)=>r.append(act(label,['resolve',n],n?'a-choice':'a-primary')));
         actions.append(r);
       }
       park.append(stage);
     }
     function album(){
-      ui.panel='album';panel.replaceChildren(el('strong','',`岛上奇遇 · 本局已结算 ${g.album.length} 张`));
+      ui.panel='album';panel.replaceChildren(el('strong','',`${board.world.name}奇遇 · 本局已结算 ${g.album.length} 张`));
       if(!g.album.length)panel.append(line('棋子停在金色问号或蓝色星月格，就会翻开一次奇遇。经过时不抽卡。'));
       for(const {id,p,by,i,day,label} of g.album){
         const item=el('div','m-entry'),copy=el('div');
         copy.append(el('small','',`第 ${day} 天 · ${map[i].name} · ${names[p]}${by===p?'':' / '+names[by]+'选'}`),el('strong','',letters[id][0]),line(label));
-        item.append(sprite('postcards',id%16),copy);panel.append(item);
+        item.append(sprite('postcards',id),copy);panel.append(item);
       }
     }
     function toggle(fn){
@@ -223,7 +234,7 @@
         const ahead=el('div','m-ahead');
         ahead.append(el('span','','停下抽卡'));
         for(const type of [0,1]){
-          const {t,n}=nextEvent(here,type);
+          const {t,n}=nextEvent(map,here,type);
           const link=button(`${t.name} · ${n} 步`,()=>{select(t.i);},'m-guide');
           link.prepend(sprite('tokens',type));ahead.append(link);
         }
@@ -250,10 +261,15 @@
         heading(`${shop.name} · ${g.bid.leader===null?'底价 '+min:names[g.bid.leader]+' 已出 '+g.bid.price}`);
         actions.append(row(act(`出 ${min}`,['bid',min],'a-primary',g.cash[g.turn]<min),alt(`出 ${min+40}`,['bid',min+40],g.cash[g.turn]<min+40),alt('弃拍','pass')));break;
       }
-      case 'station':heading(`抵达${shop.name}`);actions.append(row(alt('慢行券 −60','ticket',g.ticket[p]===3||g.cash[p]<60),act('领旅费 +40','cash')));break;
+      case 'station':{
+        heading(`抵达${shop.name}`);
+        const special=board.station(g);
+        if(special)actions.append(line(board.world.feature),act(special.label+(special.steps?'':` +${special.n}`),'special','a-primary',special.n===0));
+        actions.append(row(alt('慢行券 −60','ticket',g.ticket[p]===3||g.cash[p]<60),act('领旅费 +40','cash')));break;
+      }
       case 'draw':case 'letter':showEvent();break;
       case 'debt':{
-        const {amount,reason}=g.debt,max=Market.liquid(g,p);
+        const {amount,reason}=g.debt,max=board.liquid(g,p);
         heading(`${reason} · 待付 ${amount}　现金 ${g.cash[p]}`);
         if(max<amount)actions.append(line(`降级并抵押全部店铺也只有 ${max} 枚。`),act('清算并结束本局','bankrupt'));
         else if(g.cash[p]>=amount)actions.append(act(`支付 ${amount} 枚`,'pay'));

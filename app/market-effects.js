@@ -15,7 +15,7 @@ const MarketFX=(()=>{
   function owner(g,i,names){
     const p=g.owner[i],tag=el('span','ms-owner');
     tag.dataset.owner=p;
-    if(p===-1)tag.append(el('b','','待售 · '+Market.map[i].price));
+    if(p===-1)tag.append(el('b','','待售 · '+Market.forGame(g).map[i].price));
     else{
       tag.append(pet(p),el('b','',names[p]));
       if(g.lien[i])tag.classList.add('mortgaged');
@@ -52,7 +52,7 @@ const MarketFX=(()=>{
     const x=g.motion.flip-(previous.fan-1)/2;
     back.style.setProperty('--pick',x*28+'cqw');back.style.setProperty('--tilt',x*10+'deg');
     face.classList.add('mx-unfold');stage.append(back);
-    particles(stage,theme(g.card,Market.letters[g.card][2]));
+    particles(stage,theme(g.card,Market.forGame(g).letters[g.card][2]));
   }
   function mount({g,previous,pad,area,scorePanel,names,sprite,sound}){
     const action=g.motion,entries=action.entries;
@@ -117,13 +117,13 @@ const MarketFX=(()=>{
     async function scene(){
       const record=g.album[0];
       const style=theme(record.id,action.event);
-      const name=Market.letters[record.id][0];
+      const name=Market.forGame(g).letters[record.id][0];
       const text=g.debt&&action.event!=='travel'?`待付 ${g.debt.amount} 枚 · 还没扣款`:record.label;
       const stage=el('div','mx-event '+style);stage.setAttribute('role','status');
       const art=el('div','mx-art');
       if(style==='photo'||style==='picnic')art.append(pet(0),pet(1));
       else if(style==='gift'||style==='rail'||style==='fair')art.append(sprite('tokens',{gift:4,rail:2,fair:3}[style]));
-      else art.append(sprite('postcards',record.id%16));
+      else art.append(sprite('postcards',record.id));
       particles(stage,style);
       stage.append(art,el('b','',name),el('strong','',text));area.append(stage);
       status(name);sound.effect(style==='concert'?'festival':style==='rail'?'whistle':style==='photo'?'shutter':style==='rain'?'drizzle':'reveal');
@@ -134,7 +134,7 @@ const MarketFX=(()=>{
       const panel=el('div','mx-transfer');panel.append(el('strong','','交易成交 · 新店主'));
       for(const i of action.trade){
         const row=el('div');
-        row.append(sprite('shops',Market.map[i].art),el('b','',Market.map[i].name),pet(previous.owner[i]),el('span','','→'),owner(g,i,names));panel.append(row);
+        row.append(marketModel(Market.forGame(g).map[i],g.level[i]),el('b','',Market.forGame(g).map[i].name),pet(previous.owner[i]),el('span','','→'),owner(g,i,names));panel.append(row);
       }
       area.append(panel);status('店铺过户');sound.effect('lock');await wait(1280);panel.remove();
     }

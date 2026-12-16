@@ -277,7 +277,7 @@ const Arcade = (() => {
   games.mine=Mine.game(check);
   const advanced=ArcadePlus.build({games,range,shuffle,pick,check,index,next,finish,compare,ray,
     directions,flips,legal,sealed,questions,hands,borders,neighbors,slide,solved});
-  function engine(g){return g.plus?advanced[g.kind]:games[g.kind];}
+  function engine(g){return g.kind==='market'?Market.forGame(g).game:g.plus?advanced[g.kind]:games[g.kind];}
   const modes={mine:[3,5,8,103,105,108],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6],boxes:[3,4,5],
     puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8],snacks:[1,3],auction:[6,9],four:[7,9]};
   const pools={
@@ -308,7 +308,7 @@ const Arcade = (() => {
     s.stars+=stars;g.result.stars=stars;
     Living.progress(s,w==='miss'?1:g.plus?4:3,g.kind);
     s.stats[[0,1,'tie','team','miss'].indexOf(w)]++;
-    s.history.unshift({id:g.id,kind:g.kind,winner:w,stars,why:g.result.why});
+    s.history.unshift({id:g.id,kind:g.kind,winner:w,stars,why:g.kind==='market'?Market.forGame(g).world.name+' · '+g.result.why:g.result.why});
     s.history=s.history.slice(0,20);
     const issue=(type,owner)=>{
       const text=pick(options(s,type));
@@ -350,22 +350,26 @@ const Arcade = (() => {
   function matches(s) {
     return [s.game,...Object.values(s.saved||{})].filter(Boolean);
   }
+  // Each destination keeps a separate board. Keep the original key for legacy games.
+  function slot(g){return g.kind==='market' && g.world && g.world!=='island'?'market:'+g.world:g.kind;}
   function foreground(s,g) {
     if(s.game===g)return;
     s.saved ||= {};
-    if(s.game && s.game.kind!==g.kind)s.saved[s.game.kind]=s.game;
-    delete s.saved[g.kind];
+    if(s.game && slot(s.game)!==slot(g))s.saved[slot(s.game)]=s.game;
+    delete s.saved[slot(g)];
     s.game=g;
   }
   function start(s,p,choice) {
-    const [kind,mode,plus=false]=Array.isArray(choice)?choice:[choice];
+    const [kind,mode,plus=false,world]=Array.isArray(choice)?choice:[choice];
     check(typeof plus==='boolean'&&(!plus||Object.hasOwn(advanced,kind)));
     check(typeof kind==='string' && Object.prototype.hasOwnProperty.call(games,kind));
-    const previous=matches(s).find(game=>game.kind===kind);
+    check(world===undefined || (kind==='market' && typeof world==='string' && Market.worlds.some(w=>w.id===world)),'地图不存在。');
+    const previous=matches(s).find(game=>slot(game)===slot({kind,world}));
     check(!previous || previous.result,'这款游戏已有进行中的对局，请直接继续。');
     check(mode===undefined || modes[kind].includes(mode));
     const first=previous?1-previous.first:p;
     const g={id:++s.serial,kind,mode:mode??modes[kind][0],first,turn:first,notes:[],score:[0,0],result:null};
+    if(kind==='market')g.world=world??'island';
     if(replayable.includes(kind))g.record=[];
     if(plus)g.plus=true;
     engine(g).init(g);foreground(s,g);
@@ -390,7 +394,7 @@ const Arcade = (() => {
         break;
       case 'leave': {
         check(g && !g.result && v===g.id);
-        if(g!==s.game)delete s.saved[g.kind];
+        if(g!==s.game)delete s.saved[slot(g)];
         else {
           s.game=null;
           const remaining=matches(s).reverse();

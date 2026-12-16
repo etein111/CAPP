@@ -8,9 +8,9 @@ function mountArcade(token,onState) {
   let selectedKind,selectedMode,s,raw,pair,me,names,view='lobby',category='全部',handoff=false,confirmLeave=false;
   let pending=false,reading=false,refreshQueued=false,focusTable=false,cardSection='约定',lastRole;
   const drafts={};
-  let plus=false;
+  let plus=false,selectedWorld='island';
   const drawGame=ctx=>ctx.g.plus?Advanced.draw(ctx):draw[ctx.g.kind](ctx);
-  const selectedGame=state=>state && Arcade.matches(state).find(g=>g.kind===selectedKind);
+  const selectedGame=state=>state && Arcade.matches(state).find(g=>g.kind===selectedKind&&(g.kind!=='market'||(g.world??'island')===selectedWorld));
   const hasTurn=()=>Arcade.matches(s).some(g=>!g.result && (g.turn===me || g.turn===null && !g.ready[me]));
   function restore() {
     const state=Arcade.fresh();
@@ -115,6 +115,11 @@ function mountArcade(token,onState) {
   }
   function openGame(kind) {
     selectedKind=kind;
+    if(kind==='market'){
+      const boards=Arcade.matches(s).filter(g=>g.kind==='market');
+      selectedWorld=(boards.find(g=>!g.result)||boards[0])?.world??'island';
+      selectedMode=Arcade.modes.market[0];plus=false;go('intro');return;
+    }
     const g=selectedGame(s);
     if(!g || g.result) {
       selectedMode=Arcade.modes[kind][0];
@@ -124,6 +129,7 @@ function mountArcade(token,onState) {
   }
   function resume(g) {
     selectedKind=g.kind;
+    if(g.kind==='market')selectedWorld=g.world??'island';
     if(offline){
       // Shared-phone views must be rebuilt for this game's next player.
       s=localView();
@@ -154,7 +160,7 @@ function mountArcade(token,onState) {
     area.append(top);
     if(g) {
       const shortcut=button('',()=>resume(g),'a-resume');shortcut.append(art(g.kind));
-      const body=el('div');body.append(el('small','',g.result?'上一局 · '+outcome(g.result.winner):turnText(g)),el('strong','',catalog[g.kind][0]));
+      const body=el('div');body.append(el('small','',g.result?'上一局 · '+outcome(g.result.winner):turnText(g)),el('strong','',g.kind==='market'?Market.forGame(g).world.name:catalog[g.kind][0]));
       shortcut.append(body,el('b','',g.result?'看结果 ›':'继续玩 ›'));area.append(shortcut);
     }
     area.append(controls(['全部','经营','棋盘','益智','合作'],category,t=>{category=t;render();}));
@@ -170,7 +176,7 @@ function mountArcade(token,onState) {
       if(kind==='market')graphic.append(pet(0),pet(1));
       const text=el('div','a-tile-caption');
       const active=ongoing.has(kind);
-      text.append(el('strong','',title),el('span','',Advanced.info[kind]?.[0]||tag),el('small',active?'a-continue':'',active?'继续玩 ›':`${cat} · ${time} 分钟`));
+      text.append(el('strong','',title),el('span','',Advanced.info[kind]?.[0]||tag),el('small',active?'a-continue':'',kind==='market'?'世界地图 ›':active?'继续玩 ›':`${cat} · ${time} 分钟`));
       b.append(graphic,text);grid.append(b);
     }
     area.append(grid);
@@ -192,6 +198,12 @@ function mountArcade(token,onState) {
     const kind=selectedKind;
     if(!kind){view='lobby';lobby();return;}
     const [name,cat,tag,time,rule]=catalog[kind];
+    if(kind==='market'){
+      area.append(back('商街 · 世界地图'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
+        choose:id=>{selectedWorld=id;render();area.querySelector('.mw-pin[aria-pressed=true]').focus({preventScroll:true});},
+        setMode:n=>{selectedMode=n;render();},resume,controls,rules:rule,
+        begin:()=>act('start',[kind,selectedMode,false,selectedWorld],offline?Number(pair.me==='dog'):me)}));return;
+    }
     const pane=el('div','a-pad a-intro');
     pane.append(art(kind),el('h2','',name),line(`${cat} · ${time} 分钟 · ✦ ${Arcade.bonuses[kind]} 星星`));
     if(Advanced.info[kind])pane.append(controls(['经典','进阶'],plus?'进阶':'经典',value=>{plus=value==='进阶';render();}));
@@ -254,7 +266,11 @@ function mountArcade(token,onState) {
     if(!g){view='lobby';lobby();return;}
     const [title,,,,rules]=catalog[g.kind];
     const header=back(title);area.append(header);
-    if(g.kind==='market')header.querySelector('h3').append(el('small','m-day',`第 ${Math.ceil(g.step/2)} / ${g.days} 天`));
+    if(g.kind==='market'){
+      const world=Market.forGame(g).world;
+      header.querySelector('h3').replaceChildren(button(`${world.name} · 地图 ▾`,()=>{selectedMode=g.mode;go('intro');},'mw-switch'),
+        el('small','m-day',`第 ${Math.ceil(g.step/2)} / ${g.days} 天`));
+    }
     if(!g.result)header.append(button('结束',()=>{confirmLeave=!confirmLeave;render();},'a-plain'));
     if(confirmLeave&&!g.result) {
       const alert=el('div','a-warning');alert.append(line('结束后双方都无法继续本局，不结算奖惩。回游乐场可以保留进度。'),
@@ -263,6 +279,7 @@ function mountArcade(token,onState) {
     }
     const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.mode)].join(' ')));
     if(g.plus)rule.append(challenge(g.kind));
+    if(g.kind==='market')rule.querySelector('summary').after(el('p','',Market.forGame(g).world.feature));
     const casting=g.kind==='mine' && MineView.animating(g,previous);
     const touring=g.kind==='market' && MarketFX.animating(g,previous);
     const score=meeting(casting||touring?previous:g);
@@ -275,7 +292,7 @@ function mountArcade(token,onState) {
     if(g.result && !casting && !touring) {
       const result=el('div','a-finish');
       result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
-        row(button('再来一局',()=>act('start',[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
+        row(button('再来一局',()=>act('start',g.kind==='market'?[g.kind,g.mode,false,g.world??'island']:[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
       if(g.result.honor)result.prepend(el('strong','',`★ ${g.result.honor}${g.result.firstBonus?' · 首次达成，含 3 颗奖励星':''}`));
       area.append(result);
     } else {
