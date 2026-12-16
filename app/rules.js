@@ -306,6 +306,7 @@ const Arcade = (() => {
     if(extra)g.result.firstBonus=extra;
     const stars=(w==='miss'?2:bonuses[g.kind])+extra;
     s.stars+=stars;g.result.stars=stars;
+    Station.game(s,g);
     Living.progress(s,w==='miss'?1:g.plus?4:3,g.kind);
     s.stats[[0,1,'tie','team','miss'].indexOf(w)]++;
     s.history.unshift({id:g.id,kind:g.kind,winner:w,stars,why:g.kind==='market'?Market.forGame(g).world.name+' · '+g.result.why:g.result.why});
@@ -378,7 +379,7 @@ const Arcade = (() => {
     if(plus)g.plus=true;
     engine(g).init(g);foreground(s,g);
   }
-  function change(s,p,cmd) {
+  function change(s,p,cmd,talk) {
     check(index(p,2) && cmd && typeof cmd==='object');
     const {op,v,rev}=cmd,g=matches(s).find(game=>game.id===cmd.id);
     // Simultaneous submissions may cross in flight. Only merge the other
@@ -428,6 +429,7 @@ const Arcade = (() => {
         break;
       }
       case 'life': Living.action(s,p,v,check);break;
+      case 'station': Station.action(s,p,v,check,pick,talk);break;
       case 'card':
         cardAction(s,p,v);
         if(s.cards.find(c=>c.id===v[0])?.status==='done')Living.progress(s,2);
@@ -453,6 +455,7 @@ const Arcade = (() => {
   }
   function view(state,p) {
     const s=clone(state);
+    Station.hide(s);
     for(const g of matches(s)) {
       if(!g.result || g.kind==='market')engine(g).hide?.(g,p);
     }

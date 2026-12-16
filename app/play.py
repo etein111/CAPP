@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import sqlite3
 import notifications
+import chat
 
 try:
     import quickjs
@@ -11,12 +12,12 @@ except ImportError:
 
 
 RULES = '\n'.join(Path(__file__).with_name(name).read_text(encoding='utf-8')
-                  for name in ('market-worlds.js','market.js','mine.js','extensions.js','living.js','rules.js'))
+                  for name in ('market-worlds.js','market.js','mine.js','extensions.js','living.js','station.js','rules.js'))
 BRIDGE = '''
-function handlePlay(raw, role, action) {
+function handlePlay(raw, role, action, talk) {
   const state = raw ? JSON.parse(raw) : Arcade.fresh();
   if (action) {
-    try { Arcade.change(state, role, JSON.parse(action)); }
+    try { Arcade.change(state, role, JSON.parse(action), JSON.parse(talk)); }
     catch (e) { return JSON.stringify({error:e.message}); }
   }
   return JSON.stringify({raw:action ? JSON.stringify(state) : null, view:Arcade.view(state,role)});
@@ -30,13 +31,13 @@ def init(db):
     db.execute("INSERT OR IGNORE INTO arcade VALUES(1,0,'')")
 
 
-def evaluate(raw, role, action=''):
+def evaluate(raw, role, action='', talk=None):
     # Context and call stay on the request thread. Treat payloads as data, never source.
     ctx = quickjs.Context()
     ctx.set_memory_limit(24 * 1024 * 1024)
     ctx.set_time_limit(0.5)
     ctx.eval(RULES + BRIDGE)
-    return json.loads(ctx.get('handlePlay')(raw, role, action))
+    return json.loads(ctx.get('handlePlay')(raw, role, action, json.dumps(talk)))
 
 
 def request(handler, write):
@@ -63,7 +64,9 @@ def request(handler, write):
         rev, raw = db.execute('SELECT revision,state FROM arcade WHERE id=1').fetchone()
         if not write and handler.headers.get('X-Play-Revision') == str(rev):
             return handler.reply(204)
-        reply = evaluate(raw, int(who == 'dog'), action)
+        # Recount inside the same write transaction as the award. Ignore client counters.
+        talk = chat.today(db) if write and data.get('op') == 'station' else None
+        reply = evaluate(raw, int(who == 'dog'), action, talk)
         if 'error' in reply:
             code = 409 if data['rev'] != rev else 400
             body = reply

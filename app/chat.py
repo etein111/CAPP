@@ -25,7 +25,16 @@ def init(db):
     if 'recalled' not in columns:
         db.execute('ALTER TABLE messages ADD COLUMN recalled INTEGER NOT NULL DEFAULT 0')
     db.execute('CREATE INDEX IF NOT EXISTS recall_order ON messages(recalled) WHERE recalled>0')
+    db.execute('CREATE INDEX IF NOT EXISTS daily_messages ON messages(sent_at) WHERE recalled=0')
     db.execute('CREATE TABLE IF NOT EXISTS chat_reads(role TEXT PRIMARY KEY, through_id INTEGER NOT NULL)')
+
+
+def today(db):
+    now = time.time()
+    start = (int((now + 28800) // 86400) * 86400 - 28800) * 1000
+    count = db.execute('SELECT count(*) FROM (SELECT 1 FROM messages WHERE recalled=0 '
+                       'AND sent_at>=? AND sent_at<? LIMIT 15)', (start, start+86400000)).fetchone()[0]
+    return dict(day=time.strftime('%Y-%m-%d', time.gmtime(now+28800)), count=count)
 
 
 def status(db, me):
@@ -34,7 +43,7 @@ def status(db, me):
     seen = reads.get(me, 0)
     unread = db.execute('SELECT count(*) FROM messages WHERE sender=? AND id>? AND recalled=0',
                         (peer, seen)).fetchone()[0]
-    return dict(seen=seen, peerSeen=reads.get(peer, 0), unread=unread,
+    return dict(seen=seen, peerSeen=reads.get(peer, 0), unread=unread, talk=today(db),
                 latest=db.execute('SELECT max(id) FROM messages').fetchone()[0] or 0,
                 revision=db.execute('SELECT max(recalled) FROM messages WHERE recalled>0').fetchone()[0] or 0)
 

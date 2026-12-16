@@ -1,7 +1,8 @@
 // One household ledger. Date.now runs in the trusted engine for paired homes.
 const Living=(()=>{
   // Stable IDs: [headpiece, clothing, sparkle]. 4 is the original blind-box gift.
-  const outfits=['原装','莓果奶霜','海盐水手','月光兔兔',null,'棒球小子','高街套装','恐龙睡衣','星月魔法师'];
+  const outfits=['原装','莓果奶霜','海盐水手','月光兔兔',null,'棒球小子','高街套装','恐龙睡衣','星月魔法师',
+    '蜂蜜小熊','莓莓甜点师','云朵小羊','铃兰花仙','深海水母','星轨邮差'];
   function look(l,p){
     const a=[...(l.looks?.[p]||[0,0,0])];
     if(l.worn[p])a[p]=4;
@@ -119,7 +120,7 @@ const Living=(()=>{
       return;
     }
     if(op==='dress'){
-      const free=i=>valid(i,outfits)&&outfits[i]!==null;
+      const free=i=>valid(i,outfits)&&outfits[i]!==null&&Station.unlocked(s,i);
       check(id===p && free(c));
       for(const [slot,i] of [a,b].entries()){
         check(free(i)||(slot===p&&i===4&&s.collection.includes(p)));

@@ -92,8 +92,11 @@ class ArcadeTest(unittest.TestCase):
         for i in [1, 14, 2, 28, 3, 42, 4, 56]:
             self.move(i)
         self.finished(0)
+        self.assertEqual(self.g['result']['coins'],4)
+        self.assertEqual(self.call(1)['station']['coins'],16)
         self.assertEqual(set(self.g['line']), {0, 14, 28, 42, 56})
         self.start('gomoku')
+        self.assertEqual(self.state['station']['coins'],16)
         self.assertEqual(self.g['turn'], 1)
 
     def test_gomoku_and_market_keep_independent_progress(self):

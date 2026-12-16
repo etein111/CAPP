@@ -34,8 +34,12 @@ function mountLife(home,gifts,save,markReleases){
     });
     return r;
   }
-  function open(next){
+  function open(next,suit){
     fitting=null;edit=null;page=next;dirty=false;
+    if(next==='衣柜'&&suit){
+      fitting={pieces:[suit,suit,suit],pose:pair[pair.me].pose.split('-')[0]+'-idle',slot:0};
+      dirty=true;
+    }
     expanded='';onlyUnread=false;draft='';
     if(!dialog.open)dialog.showModal();
     render();dialog.scrollTop=0;
@@ -100,8 +104,9 @@ function mountLife(home,gifts,save,markReleases){
       for(const i of [...items.keys()].sort((a,b)=>Number(b>=5)-Number(a>=5))){
         const name=ThemeSkins.details[i]?.[f.slot]||items[i];
         if(!name)continue;
+        const locked=!Station.unlocked(state,i);
         const on=f.slot?f.pieces[f.slot-1]===i:f.pieces.every(k=>k===i);
-        const b=btn(i?name:(f.slot?'取下':'原装'),()=>{
+        const b=btn((locked?'试穿 · ':'')+(i?name:(f.slot?'取下':'原装')),()=>{
           if(f.slot)f.pieces[f.slot-1]=i;else f.pieces.fill(i);
           if(i>=5&&(!f.slot||f.slot===2))f.pose=pet+'-idle';
           update();
@@ -114,7 +119,11 @@ function mountLife(home,gifts,save,markReleases){
         grid.append(b);
       }
       const matched=f.pieces[0]&&f.pieces[0]===f.pieces[1]&&Living.look(l,1-me).slice(0,2).every(i=>i===f.pieces[0]);
-      const save=btn('穿去小窝',()=>act(['dress',me,...f.pieces],()=>dialog.close()),true);
+      const locked=f.pieces.find(i=>!Station.unlocked(state,i));
+      const save=locked?btn('去惊喜站开套装',()=>{
+        dialog.close();q('[data-page="box"]').click();
+        window.dispatchEvent(new CustomEvent('show-suit',{detail:locked}));
+      },true):btn('穿去小窝',()=>act(['dress',me,...f.pieces],()=>dialog.close()),true);
       save.classList.add('closet-save');
       controls.append(note(matched?'♡ 和对方穿成一对啦！':(ThemeSkins.details[f.pieces[1]]?.[4]||'切换动作只做预览，穿搭会跟随你的状态。')),save);
     }
@@ -409,7 +418,7 @@ function mountLife(home,gifts,save,markReleases){
     const tabs=['家具','盲盒图鉴'];
     body.append(choose(tabs,tabs.indexOf(tab),i=>{tab=tabs[i];render();}));
     if(tab==='盲盒图鉴'){
-      body.append(note(`收集 ${state.collection.length} / 6 · 已拆 ${state.draws} 份 · 第五抽优先送未拥有的装饰。`));
+      body.append(note(`经典收藏 ${state.collection.length} / 6 · 套装与完整图鉴请到惊喜站查看。`));
       gifts.forEach((g,i)=>{
         const has=state.collection.includes(i);
         const c=card(row(i===2||i===3?icon(catalog[i+6][3]):icon(['heart','star','','','case','letter'][i]),
@@ -427,7 +436,7 @@ function mountLife(home,gifts,save,markReleases){
     if(own(state,item)){
       detail.append(note(where<0?'可以自由摆放、移动或翻转。':'现在在'+places[where]+'，可移动到其他房间。'),
         btn('去装修',()=>{dialog.close();home.decorate(item)},true));
-    }else if(cost===null)detail.append(note('这是惊喜站的盲盒限定家具。'));
+    }else if(cost===null)detail.append(note('这是惊喜站的扭蛋限定家具。'));
     else detail.append(btn(available<min?`两只达到 Lv.${min} 解锁`:
       state.stars<cost?`还差 ${cost-state.stars} 颗星`:`用 ${cost} 颗星兑换`,()=>act(['buy',item]),true,available<min||state.stars<cost));
     catalog.forEach(([name,price,n,key],i)=>{
@@ -550,5 +559,5 @@ function mountLife(home,gifts,save,markReleases){
       });
     };
   }
-  return {paint,pairChanged};
+  return {paint,pairChanged,open};
 }

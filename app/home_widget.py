@@ -19,7 +19,7 @@ def portrait(pose, head, body, sparkle):
     if not re.fullmatch('[a-z]+-[a-z]+', pose):
         raise ValueError('Invalid pose')
     with Image.open(Path(__file__).parent / 'widget-art' / (pose + '.webp')) as atlas:
-        size = atlas.width // 9
+        size = atlas.height // (4 if pose.endswith('-idle') else 3)
 
         def tile(row, col):
             return atlas.crop((col*size, row*size, (col+1)*size, (row+1)*size))

@@ -87,15 +87,26 @@ function offlineChat() {
     const tx=(await open()).transaction(['messages','reads','recalls']);
     const msgs=tx.objectStore('messages'),reads=tx.objectStore('reads');
     const peer=me==='cat'?'dog':'cat';
-    const [seen=0,peerSeen=0,revision,latest]=await Promise.all([
+    const day=Living.day(Date.now());
+    const today=new Promise((resolve,reject)=>{
+      const cursor=msgs.openCursor(null,'prev');let count=0;
+      cursor.onerror=()=>reject(cursor.error);
+      cursor.onsuccess=()=>{
+        const c=cursor.result;
+        if(!c||Living.day(c.value.sentAt)!==day)return resolve(count);
+        if(!c.value.recalled&&++count===15)return resolve(count);
+        c.continue();
+      };
+    });
+    const [seen=0,peerSeen=0,revision,latest,count]=await Promise.all([
       read(reads.get(me)),read(reads.get(peer)),read(tx.objectStore('recalls').count()),
-      read(msgs.openKeyCursor(null,'prev'))]);
+      read(msgs.openKeyCursor(null,'prev')),today]);
     let unread=0;
     if(latest?.key>seen){
       const rows=await read(msgs.getAll(IDBKeyRange.lowerBound(seen,true)));
       unread=rows.filter(m=>m.sender===peer&&!m.recalled).length;
     }
-    return {seen,peerSeen,revision,unread,latest:latest?.key||0};
+    return {seen,peerSeen,revision,unread,latest:latest?.key||0,talk:{day,count}};
   }
   return {
     summary,
@@ -266,6 +277,7 @@ function mountChat(token) {
     if(!data)return;
     if(summary&&(data.latest<summary.latest||data.revision<summary.revision||data.seen<summary.seen||data.peerSeen<summary.peerSeen))return;
     const old=summary;summary=data;
+    if(data.talk)window.dispatchEvent(new CustomEvent('station-talk',{detail:data.talk}));
     if(token&&(!old||old.latest!==data.latest||old.revision!==data.revision)){
       if(!old||old.revision!==data.revision)clearWarm();
       else {warm=null;clearTimeout(warmTimer);}
@@ -644,6 +656,7 @@ function mountChat(token) {
     clientId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     try {
       await store.send(sender,{clientId,text:draftText.trim(),image:draftImage,replyTo:quote?.id});
+      if(!token)localSummary();
       if (me===sender) {warm=null;clearDraft();bottom();await refresh(true);}
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
     finally {saving=false;updateSend();}

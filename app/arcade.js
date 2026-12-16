@@ -89,7 +89,7 @@ function mountArcade(token,onState) {
       if(notice.textContent.startsWith('连接暂时')||notice.textContent.startsWith('双人游乐场'))showNotice('');
     }catch(e){showNotice(e.message);}finally{reading=false;if(refreshQueued&&!pending)sync();}
   }
-  async function act(op,v,role=me) {
+  async function act(op,v,role=me,talk) {
     if(pending||!s)return false;
     const g=selectedGame(s), cmd={rev:s.rev,id:g?.id,round:g?.round,op,v};
     pending=true;showNotice('');area.setAttribute('aria-busy','true');
@@ -99,7 +99,7 @@ function mountArcade(token,onState) {
     try {
       let result;
       if(offline) {
-        const next=Arcade.change(JSON.parse(JSON.stringify(raw)),role,cmd);
+        const next=Arcade.change(JSON.parse(JSON.stringify(raw)),role,cmd,talk);
         try{localStorage.setItem(storeKey,JSON.stringify(next));}catch{showNotice('本机存储不可用，这局只能保留到关闭页面。');}
         raw=next;result=localView();
       } else result=await request(cmd);
@@ -387,7 +387,7 @@ function mountArcade(token,onState) {
     const status=el('strong','',casting?`${names[g.last.p]}正在收钩…`:touring?`${names[previous.turn]}的行动 · 结算中`:turnText(g));
     if(g.result && !casting && !touring) {
       const result=el('div','a-finish');
-      result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
+      result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`+(g.result.coins?` · 惊喜币 +${g.result.coins}`:'')),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
         row(button('再来一局',()=>act('start',g.kind==='market'?[g.kind,g.mode,false,g.world??'island']:[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
       if(g.result.honor)result.prepend(el('strong','',`★ ${g.result.honor}${g.result.firstBonus?' · 首次达成，含 3 颗奖励星':''}`));
       area.append(result);
@@ -428,7 +428,7 @@ function mountArcade(token,onState) {
   function promiseCard(c) {
     const box=el('div',`a-promise ${c.type}`);
     const title=c.owner===null?'两个人':names[c.owner];
-    box.append(el('small','',`第 ${c.match} 局 · ${catalog[c.kind][0]} · ${title}`),el('h3','',types[c.type]));
+    box.append(el('small','',c.kind==='station'?'惊喜站 · 约会券':`第 ${c.match} 局 · ${catalog[c.kind][0]} · ${title}`),el('h3','',types[c.type]));
     const closed=c.status==='sealed';
     if(c.text)box.append(el('p','',c.text));
     if(resolved(c)) {box.append(line(c.status==='done'?'两个人都确认了 ✓':'已跳过，不扣星星'));return box;}
@@ -522,11 +522,13 @@ function mountArcade(token,onState) {
     setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},15000);
     document.addEventListener('visibilitychange',sync);
   }
-  return {setPair,act,page(){
+  return {setPair,act,sound,book(){cardSection='约定';go('book');},page(){
     root.classList.toggle('at-table',!area.hidden&&view==='table');
     if(!area.hidden){tab.classList.remove('has-turn');render();sync();}
     else {
-      sound.select(null);
+      const station=!document.getElementById('pw-box').hidden;
+      sound.select(station?'station':null);
+      if(station)sync();
       if(s)tab.classList.toggle('has-turn',hasTurn());
     }
   }};

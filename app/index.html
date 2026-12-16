@@ -34,6 +34,7 @@
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="life.css">
+<link rel="stylesheet" href="station.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>我们的小窝</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="market.css"><link rel="stylesheet" href="mine.css"><link rel="stylesheet" href="memory.css"><link rel="stylesheet" href="phone.css"><link rel="stylesheet" href="rooms.css"></head>
@@ -138,17 +139,20 @@
 </div>
 <div class="pw-actions"><button class="pw-button" id="pw-feed" type="button">给它们准备小点心</button></div><p class="pw-feedback" id="pw-feed-status" role="status"></p></article>
 <article hidden id="pw-game" aria-label="双人游乐场"></article>
-<article hidden class="pw-phone pw-box" id="pw-box" aria-label="惊喜站的圆角风格">
-
-        <h2>今天，会开出什么？</h2><p class="pw-sub">给小家伙的，也有给我们的。</p>
-        <div class="pw-box-stage"><div class="pw-box-halo"></div><div class="pw-gift" aria-hidden="true"><div class="pw-ribbon"></div><div class="pw-bow"></div><span class="pw-gift-mark">♡</span></div><div class="pw-box-result" id="pw-box-result" aria-live="polite" hidden><span class="pw-label" id="pw-box-rarity">小小惊喜</span><span class="pw-result-icon" id="pw-box-icon" aria-hidden="true">🎁</span><span class="pw-prize-name" id="pw-box-name"></span><p class="pw-sub" id="pw-box-desc"></p></div></div>
-        <div class="pw-box-spec"><span class="pw-tag">宠物装扮</span><span class="pw-tag">小窝家具</span><span class="pw-tag">双人约定</span></div>
-        <div class="pw-actions"><button class="pw-button" type="button" id="pw-draw">拆一份惊喜 · 5 星星</button></div>
-        <p class="pw-feedback" id="pw-box-status" aria-live="polite">每第 5 次，优先送你一件未收集的装饰。</p>
-        <div class="pw-mini"><span class="pw-label">我们的收藏 · <span id="pw-collection-count">0</span> 件</span><p class="pw-collection" id="pw-collection">土松的第一顶帽子，会是什么样？</p></div>
-        <p class="pw-sub">完成游戏攒星星，每第 5 抽优先获得未拥有的装饰。</p>
-
-      </article>
+<article hidden id="pw-box" aria-label="惊喜站">
+  <section class="ss shop-front">
+    <div class="shop-title"><strong>两个人的杂货铺</strong><button type="button" data-wallet></button></div>
+    <div class="ss-tabs" role="group" aria-label="惊喜站分区"></div>
+    <div class="ss-scene" hidden>
+      <div class="ss-crank"></div><div class="ss-ball"></div>
+      <b aria-hidden="true">✦</b><b aria-hidden="true">✦</b><b aria-hidden="true">✦</b>
+    </div>
+    <div class="ss-body"><p>正在打开惊喜站…</p></div>
+    <div class="ss-note" role="status"></div>
+    <div class="ss-bottom"></div>
+  </section>
+</article>
+<dialog id="ss-modal" class="ss" aria-labelledby="ss-title"></dialog>
 <dialog id="chat" aria-labelledby="chat-title">
   <div class="chat-top">
     <button type="button" data-close aria-label="返回小窝" autofocus><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
@@ -258,6 +262,8 @@
 <script src="living.js"></script>
 <script src="theme-skins.js"></script>
 <script src="wardrobe.js"></script>
+<script src="station.js"></script>
+<script src="station-view.js"></script>
 <script src="rules.js"></script>
 <script src="tables.js"></script>
 <script src="mine-view.js"></script>

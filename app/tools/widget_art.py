@@ -16,10 +16,11 @@ DRAW = '''async ([id,src,eyes])=>{
   const tile=document.createElement('canvas'),sheet=document.createElement('canvas');
   tile.width=tile.height=288;
   const size=180, rows=id.endsWith('-idle')?4:3;
-  sheet.width=size*9;sheet.height=size*rows;
+  const count=Math.max(...Object.keys(ThemeSkins.details).map(Number))+1;
+  sheet.width=size*count;sheet.height=size*rows;
   const c=tile.getContext('2d'),dest=sheet.getContext('2d');
   dest.imageSmoothingQuality='high';
-  for(let row=0;row<rows;row++)for(let i=0;i<9;i++){
+  for(let row=0;row<rows;row++)for(let i=0;i<count;i++){
     c.clearRect(0,0,288,288);c.save();
     if(row===0)ThemeSkins.base(c,art,id,i);
     // On idle, body 5 selects the raised head anchor without drawing a body.
