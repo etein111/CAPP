@@ -3,6 +3,7 @@ import http.client
 import json
 import time
 import unittest
+from unittest.mock import patch
 from urllib.parse import quote
 
 import phone
@@ -14,12 +15,12 @@ class PhoneTest(unittest.TestCase):
     tearDown = test_chat.ChatTest.tearDown
     start_server = test_chat.ChatTest.start_server
 
-    def call(self,path,auth='',cookie='',body=None,expect=200):
+    def call(self,path,auth='',cookie='',body=None,expect=200,*,scheme='Bearer'):
         c=http.client.HTTPConnection(*self.app.server_address,timeout=4)
         try:
             headers={'Cookie':cookie}
             if auth:
-                headers['Authorization']='Bearer '+auth
+                headers['Authorization']=scheme+' '+auth
             c.request('POST' if body is not None else 'GET',path,body,headers)
             r=c.getresponse()
             self.assertEqual(r.status,expect)
@@ -63,6 +64,58 @@ class PhoneTest(unittest.TestCase):
         self.assertIsNone(headers.get('Set-Cookie'))
         self.call('/api/pair',body=expired,expect=401)
         self.call('/api/pair','install',body='x',expect=400)
+
+    def ticket(self,role):
+        raw,_=self.call('/api/widget/issue','phone-'+role,self.enroll(role),body='')
+        return json.loads(raw)['ticket']
+
+    def redeem(self,ticket,expect=200):
+        raw,_=self.call('/api/widget/pair',ticket,body='',expect=expect,scheme='WidgetPair')
+        return json.loads(raw)['key'] if raw else None
+
+    def test_widget_can_only_read_names_and_poses(self):
+        self.call('/api/widget/issue',body='',expect=401)
+        self.call('/api/widget/issue','phone-dog',self.enroll('cat'),body='',expect=401)
+        ticket=self.ticket('cat')
+        key=self.redeem(ticket)
+        self.redeem(ticket,401)
+        self.call('/api/widget',ticket,scheme='Widget',expect=401)
+        self.call('/api/widget',key,expect=401)
+        for path in ('/api/messages','/api/status','/api/changes','/api/play','/api/memory'):
+            self.call(path,key,scheme='Widget',expect=401)
+            self.call(path,key,expect=401)
+        for action in ('issue','revoke'):
+            self.call('/api/widget/'+action,key,scheme='Widget',body='',expect=401)
+        test_chat.ChatTest.call(self,'dog','/api/status',{'pose':'pig-work','name':'桃子'})
+        self.tearDown()
+        self.start_server()
+        raw,_=self.call('/api/widget',key,scheme='Widget')
+        data=json.loads(raw)
+        self.assertEqual(set(data),{'me','cat','dog'})
+        self.assertEqual(data['me'],'cat')
+        self.assertEqual(set(data['cat']),{'name','pose'})
+        self.assertEqual(data['dog'],{'name':'桃子','pose':'pig-work'})
+        for role in ('cat','dog'):
+            self.call('/design/pet-states-v1/'+data[role]['pose']+'.png')
+        template,_=self.call('/widget-script.js')
+        for secret in (key,ticket,*self.app.tokens.values()):
+            self.assertNotIn(secret.encode(),template+raw)
+
+    def test_widget_expiry_replacement_and_independent_revocation(self):
+        first=self.redeem(self.ticket('cat'))
+        other=self.redeem(self.ticket('dog'))
+        ticket=self.ticket('cat')
+        with patch('home_widget.time.time',return_value=time.time()+601):
+            self.redeem(ticket,401)
+        self.call('/api/widget',first,scheme='Widget')
+        updated=self.redeem(self.ticket('cat'))
+        self.call('/api/widget',first,scheme='Widget',expect=401)
+        self.call('/api/widget',updated,scheme='Widget')
+        pending=self.ticket('cat')
+        self.call('/api/widget/revoke','phone-cat',self.enroll('cat'),body='')
+        self.redeem(pending,401)
+        self.call('/api/widget',updated,scheme='Widget',expect=401)
+        self.call('/api/widget',other,scheme='Widget')
 
     def test_pwa_entry_is_public_but_contains_no_pairing_data(self):
         raw,headers=self.call('/manifest.webmanifest')

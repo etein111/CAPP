@@ -140,3 +140,75 @@ async function phoneSession(ready) {
   if(invite && !/^[A-Z2-7]{12}$/.test(invite))return ask('配对链接不完整，请输入你的配对码。');
   await open(invite);
 }
+
+// Only the one-time ticket goes into the copied script. Never export the paired browser token.
+function widgetGuide(token) {
+  const guide=document.getElementById('widget-guide'), open=document.getElementById('widget-open');
+  const q=s=>guide.querySelector(s), sizes=guide.querySelectorAll('[data-size]');
+  const issue=q('[data-create]'), copy=q('[data-copy]'), revoke=q('[data-revoke]'), tip=q('[data-tip]');
+  const allowed=!!token && location.protocol==='https:';
+  let pair, small=false, script='', expires=0, pending;
+  q('[data-widget-actions]').hidden=!allowed;
+  q('[data-install-hint]').hidden=allowed;
+  function paint(){
+    q('.wg-card').classList.toggle('small',small);
+    q('.wg-card strong').textContent=small?'♥ 此刻':'♥ 我们此刻';
+    for(const b of sizes)b.setAttribute('aria-pressed',String(small===(b.dataset.size==='small')));
+    const roles=small?[pair.me==='cat'?'dog':'cat']:['cat','dog'];
+    q('.wg-people').replaceChildren(...roles.map(role=>{
+      const {pose,name}=pair[role], box=document.createElement('div'), img=new Image();
+      const who=document.createElement('strong'), what=document.createElement('span');
+      box.className=role;img.alt='';img.src=`../design/pet-states-v1/${pose}.png`;
+      who.textContent=name;what.textContent=petProfiles[pose.split('-')[0]].find(([id])=>id===pose)[2];
+      box.append(img,who,what);return box;
+    }));
+  }
+  for(const b of sizes)b.onclick=()=>{small=b.dataset.size==='small';paint();};
+  open.onclick=()=>{paint();guide.showModal();guide.scrollTop=0;};
+  q('[data-close]').onclick=()=>guide.close();
+  function reset(){
+    script='';tip.textContent='';q('textarea').value='';q('textarea').hidden=true;
+    copy.hidden=true;issue.hidden=false;
+  }
+  guide.onclose=()=>{pending?.abort();reset();};
+  async function manage(action){
+    if(!allowed||pending)return;
+    reset();issue.disabled=revoke.disabled=true;
+    const controller=pending=new AbortController(), signal=controller.signal;
+    const timeout=setTimeout(()=>controller.abort(),12000);
+    try {
+      let template;
+      if(action==='issue'){
+        const file=await fetch('/widget-script.js',{cache:'no-store',signal});
+        if(!file.ok)throw Error();
+        template=await file.text();
+        if(!template.includes('__CAPP_TICKET__')||!template.includes('__CAPP_ORIGIN__'))throw Error();
+      }
+      const res=await fetch('/api/widget/'+action,{method:'POST',signal,cache:'no-store',headers:{Authorization:'Bearer '+token}});
+      if(!res.ok)throw Error();
+      const data=await res.json();
+      if(!guide.open)return;
+      if(action==='revoke'){
+        tip.textContent='已停用。桌面可能保留上次画面，长按组件即可移除。';return;
+      }
+      if(!/^[\w-]{32}$/.test(data.ticket))throw Error();
+      script=template.replace('__CAPP_ORIGIN__',location.origin).replace('__CAPP_TICKET__',data.ticket);
+      expires=Date.now()+600000;
+      copy.hidden=false;issue.hidden=true;copy.focus();tip.textContent='准备好了，复制后请在 10 分钟内运行。';
+    } catch {if(guide.open)tip.textContent='暂时没能连接小窝，请检查网络再试。';}
+    finally {clearTimeout(timeout);pending=null;issue.disabled=revoke.disabled=false;}
+  }
+  issue.onclick=()=>manage('issue');
+  revoke.onclick=()=>{if(confirm('停用后，你的桌面组件将不再同步。另一位不受影响。'))manage('revoke');};
+  copy.onclick=async()=>{
+    if(Date.now()>=expires){reset();tip.textContent='安装脚本已过期，请重新生成。';return;}
+    try {
+      await navigator.clipboard.writeText(script);
+      tip.textContent='已复制。去 Scriptable 新建脚本，粘贴后点 ▶︎。';
+    }catch{
+      const area=q('textarea');area.hidden=false;area.value=script;area.focus();area.select();
+      tip.textContent='请长按上方脚本，全选并复制。';
+    }
+  };
+  return next=>{pair=next;open.hidden=false;if(guide.open)paint();};
+}

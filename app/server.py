@@ -4,6 +4,7 @@ import chat
 import memory
 import play
 import phone
+import home_widget
 import deployment
 import maintenance
 import notifications
@@ -23,6 +24,7 @@ POSES = {
 }
 FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['market.js','shop-model.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
+FILES['/widget-script.js']=APP/'widget-script.js'
 for f in ('memory.css','memory.js','memory-graph.js','memory-index.js',
           'extensions.js','advanced.js','arcade-teatime.webp',
           'living.js','life.js','life.css','keepsakes.svg',
@@ -59,6 +61,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers();self.wfile.write(body)
     def do_GET(self):
         path=urlsplit(self.path).path
+        if path=='/api/widget':return home_widget.request(self,'read')
         if path=='/api/version':
             return self.reply(200,json.dumps(dict(version=deployment.VERSION,dev=deployment.DEV)).encode())
         if path=='/api/push':return notifications.request(self,False)
@@ -91,6 +94,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)
     def do_POST(self):
+        if self.path in ('/api/widget/issue','/api/widget/pair','/api/widget/revoke'):
+            return home_widget.request(self,self.path.rsplit('/',1)[1])
         if self.path=='/api/push':return notifications.request(self,True)
         if self.path=='/api/pair':return phone.pair(self)
         if self.path=='/api/memory':return memory.request(self,True)
@@ -170,6 +175,7 @@ def create(host,port,dbfile,*,managed=False):
         memory.init(db)
         play.init(db)
         notifications.init(db)
+        home_widget.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS pets (role TEXT PRIMARY KEY, name TEXT, pose TEXT, token TEXT)')
         for p,n in [('cat','三花'),('dog','萨摩耶')]:
             db.execute('INSERT OR IGNORE INTO pets VALUES (?,?,?,?)',(p,n,POSES[p][0],secrets.token_urlsafe(32)))

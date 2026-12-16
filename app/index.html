@@ -151,7 +151,36 @@
   </dialog>
 </dialog>
 <dialog id="photo-view" aria-label="查看聊天图片"><button aria-label="关闭图片" autofocus>×</button><img alt="聊天图片大图"></dialog>
-<footer><span id="mode"></span> · <button id="release" data-version="1.6.0" disabled>v1.6.0</button>
+<dialog id="widget-guide" aria-labelledby="widget-heading">
+  <div class="wg-title"><h2 id="widget-heading">把小窝放上桌面</h2><button type="button" data-close>完成</button></div>
+  <div class="wg-demo" aria-label="桌面组件效果预览">
+    <div class="wg-card">
+      <div><strong>♥ 我们此刻</strong><small>预览</small></div>
+      <div class="wg-people"></div>
+    </div>
+    <div class="wg-sizes" role="group" aria-label="小组件尺寸">
+      <button type="button" data-size="small" aria-pressed="false">小号 · 看对方</button>
+      <button type="button" data-size="medium" aria-pressed="true">中号 · 看两人</button>
+    </div>
+  </div>
+  <p>桌面显示状态插画，点一下回小窝。刷新时间由 iOS 决定，离线时显示上次同步的状态。</p>
+  <ol>
+    <li>在 iPhone 上安装 <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener noreferrer">Scriptable</a>，保持 Tailscale 已连接。</li>
+    <li>在这里生成并复制脚本。打开 Scriptable，点右上角「＋」，粘贴后在 10 分钟内点 ▶︎ 预览，命名为「我们的小窝」并保存。</li>
+    <li>长按 iPhone 桌面空白处，点「编辑 → 添加小组件」，选 Scriptable 和尺寸。再长按组件，选「编辑小组件 → Script → 我们的小窝」。</li>
+  </ol>
+  <p data-install-hint>本机体验仅供预览。用 iPhone 打开已配对的 HTTPS 小窝即可生成脚本。</p>
+  <div data-widget-actions hidden>
+    <p>每人单独安装。脚本中的配对码只能用一次，请勿转发。新组件配对成功后，自己的旧组件会失效。</p>
+    <button class="pw-button" type="button" data-create>生成我的安装脚本</button>
+    <button class="pw-button" type="button" data-copy hidden>复制安装脚本</button>
+    <textarea hidden readonly aria-label="安装脚本"></textarea>
+    <p data-tip role="status"></p>
+    <button type="button" data-revoke>停用我的桌面组件</button>
+  </div>
+</dialog>
+<footer><span id="mode"></span> · <button id="release" data-version="1.6.1" disabled>v1.6.1</button>
+<button type="button" id="widget-open" aria-haspopup="dialog" hidden>桌面组件</button>
 <button id="push-opt" hidden></button><small id="push-info" role="status"></small></footer></main>
 <script src="status.js"></script>
 <script src="memory-index.js"></script>

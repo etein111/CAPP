@@ -90,10 +90,12 @@ function launchPresence(onPair,token=''){
   document.getElementById('mode').textContent=token?'双人小窝':'本机体验';
   const chat=mountChat(token);
   phoneTools(token);
+  const updateWidget=widgetGuide(token);
   const listen=store.listen;
   store.listen=fn=>listen(pair=>{
     document.getElementById('connecting').hidden=true;document.getElementById('both-now').hidden=false;
     updatePetAvatars(pair);onPair(pair,token);chat.setPair(pair);fn(pair);
+    updateWidget(pair);
     window.dispatchEvent(new Event('capp-ready'));
   });
   mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`);
