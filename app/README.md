@@ -98,4 +98,4 @@ python3.11 -m venv .venv
 
 ### 商街美术素材
 
-网页直接读取 `market-art/` 下的 WebP。原画在 `../design/paw-market/`，当前场景是 `harbor-anime.png`；`harbor-day.png` 只作为早期概念对照。五套店铺图集的格位与 `market.js` 中的商户顺序对应，`shop-atlas.png` 为二级及店铺默认图。`shop-model.js` 将绘制好的建筑、猫狗和装饰放到可旋转的 2.5D 展台上，建筑本身是正面立绘。需要修改素材时，在项目根目录以带 Pillow 的 Python 3.11 运行 `python3.11 app/tools/market_art.py` 重新切图。运行游戏不依赖 Pillow。
+网页直接读取 `market-art/` 下的 WebP。原画在 `../design/paw-market/`，街景为 `promenade.png`（手机使用 `promenade.webp`），大厅与展台背景为 `harbor-anime.png`；`harbor-day.png` 只作为早期概念对照。五套店铺图集的格位与 `market.js` 中的商户顺序对应，`shop-atlas.png` 为二级及店铺默认图。`shop-model.js` 将绘制好的建筑、猫狗和装饰放到可旋转的 2.5D 展台上，建筑本身是正面立绘。需要修改素材时，在项目根目录以带 Pillow 的 Python 3.11 运行 `python3.11 app/tools/market_art.py` 重新切图（不含单独编码的街景全图）。运行游戏不依赖 Pillow。

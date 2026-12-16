@@ -70,7 +70,7 @@ function mountArcade(token,onState) {
       if(!force && !changed)return;
       if(changed && !area.hidden && (!force||prev))sound.change(prev,g,offline?null:me);
     }
-    if(!area.hidden)render();
+    if(!area.hidden)render(prev?.id===g?.id && !force ? prev : null);
   }
   async function sync() {
     if(offline || !pair || document.hidden)return;
@@ -240,7 +240,7 @@ function mountArcade(token,onState) {
     }
     return panel;
   }
-  function table() {
+  function table(previous) {
     const g=selectedGame(s);
     if(!g){view='lobby';lobby();return;}
     const [title,,,,rules]=catalog[g.kind];
@@ -272,7 +272,7 @@ function mountArcade(token,onState) {
     const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
     const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
-    const context={g,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
+    const context={g,previous,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
     drawGame(context);
     if(g.result && g.record)review(context);
     area.append(pad);
@@ -353,7 +353,7 @@ function mountArcade(token,onState) {
       }
     }
   }
-  function render() {
+  function render(previous) {
     if(area.hidden)return;
     sound.select(view==='table'||view==='intro'?selectedKind:'lobby');
     const old=area.querySelector('input:focus');
@@ -362,7 +362,7 @@ function mountArcade(token,onState) {
     if(!s) {area.append(button('重新连接游乐场',sync,'a-primary'));return;}
     const match=selectedGame(s);
     area.dataset.match=`${match?.id}/${match?.tries?.length}/${match?.guesses?.length}`;
-    ({lobby,book,table,intro})[view]();
+    ({lobby,book,table,intro})[view](previous);
     root.classList.toggle('at-table',view==='table');
     if(field && field.key===area.dataset.match) {
       const input=[...area.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')===field.label);

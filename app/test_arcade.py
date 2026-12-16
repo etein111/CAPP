@@ -307,6 +307,7 @@ class ArcadeTest(unittest.TestCase):
         self.move(['bid', 90])
         self.move('pass')
         self.assertEqual(self.g['owner'][4], 0)
+        self.assertEqual(self.g['receipt'], dict(kind='build', i=4, p=0, before=0, cost=90))
         self.assertEqual(self.g['cash'], [1110, 1200])
         self.assertEqual(self.g['turn'], 1)
         self.call(1, self.command('move', ['loan', 4]), 400)
@@ -334,17 +335,20 @@ class ArcadeTest(unittest.TestCase):
         self.fixture(owner=owners, level=levels, cash=[12, 700], phase='walk', dice=[2, 2])
         self.move(4)
         self.assertEqual(self.g['debt']['amount'], 104)
+        self.assertNotIn('receipt', self.g)
         self.assertEqual(self.g['cash'], [12, 700])
         for bad in ['pay', 'bankrupt', 'roll', ['loan', 1]]:
             self.call(0, self.command('move', bad), 400)
         self.move(['sell', 1])
         self.move(['loan', 1])
         self.move('pay')
+        self.assertEqual(self.g['receipt'], dict(kind='rent', i=4, p=0, to=1, amount=104))
         self.assertEqual(self.g['cash'], [4, 804])
         self.assertEqual(self.g['turn'], 1)
         self.fixture(phase='walk', dice=[1, 2])
         self.move(1)
         self.assertEqual(self.g['phase'], 'rest')  # mortgaged shops collect no rent
+        self.assertNotIn('receipt', self.g)
         self.move('end')
         self.fixture(phase='walk', pos=[0, 1], dice=[2, 2])
         self.move(4)
@@ -427,6 +431,17 @@ class ArcadeTest(unittest.TestCase):
         self.assertEqual(decks[0] | decks[1], set(range(32)))
         self.assertEqual(len(self.g['album']), 34)
 
+    def test_market_receipt_separates_passing_home_from_boosted_rent(self):
+        self.start('market')
+        owners, levels = self.g['owner'], self.g['level']
+        owners[1], levels[1] = 1, 1
+        self.fixture(owner=owners, level=levels, pos=[39, 0], phase='walk', dice=[1, 1], surge=[False, True])
+        self.move(2)
+        self.assertEqual(self.g['cash'], [1364, 1236])
+        self.assertEqual(self.g['receipt'], dict(kind='rent', i=1, p=0, to=1, amount=36))
+        self.move('roll')
+        self.assertNotIn('receipt', self.g)
+
     def test_market_rent_surge_waits_for_payment_and_debt(self):
         self.start('market')
         owners, levels = self.g['owner'], self.g['level']
@@ -439,6 +454,7 @@ class ArcadeTest(unittest.TestCase):
         self.move(1)
         self.assertEqual(self.g['shield'], [0, 0])
         self.assertTrue(self.g['surge'][0])
+        self.assertEqual(self.g['receipt'], dict(kind='shield', i=1, p=1, amount=36))
         self.fixture(phase='walk', dice=[1, 1], pos=[8, 0], turn=1, actor=1, cash=[1200, 35])
         self.move(1)
         self.assertEqual(self.g['debt']['amount'], 36)
@@ -456,6 +472,7 @@ class ArcadeTest(unittest.TestCase):
         self.call(0, self.command('move', ['resolve', 2]), 400)  # No single-shop landmark.
         self.move(['resolve', 1])
         self.assertEqual((self.g['level'][1], self.g['level'][5]), (4, 3))
+        self.assertEqual(self.g['receipt'], dict(kind='build', i=5, p=0, before=2, cost=0))
         self.fixture(phase='walk', dice=[1, 2])
         self.move(3)
         self.move(['draw', 0])
