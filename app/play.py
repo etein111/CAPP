@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import sqlite3
+import notifications
 
 try:
     import quickjs
@@ -71,4 +72,6 @@ def request(handler, write):
             if write:
                 db.execute('UPDATE arcade SET revision=?,state=? WHERE id=1',
                            (body['rev'], reply['raw']))
+    if write and code==200 and data.get('op')=='invite':
+        notifications.notify(handler.server,who,'invite')
     handler.reply(code, json.dumps(body, separators=(',', ':')).encode())

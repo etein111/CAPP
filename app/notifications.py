@@ -1,5 +1,6 @@
 """Private, opt-in Web Push. No message text or identities in the payload."""
 import base64
+import chat
 import json
 import re
 import sqlite3
@@ -86,7 +87,7 @@ def request(handler, write):
     handler.reply(200,json.dumps(result).encode())
 
 
-def deliver(path, rows):
+def deliver(path, rows, event):
     if not webpush or not rows:
         return
     with sqlite3.connect(path) as db:
@@ -95,7 +96,7 @@ def deliver(path, rows):
         session.max_redirects=0
         for endpoint,record in rows:
             try:
-                webpush(subscription(json.loads(record)),data='chat',vapid_private_key=key,
+                webpush(subscription(json.loads(record)),data=json.dumps(event),vapid_private_key=key,
                         vapid_claims={'sub':'mailto:etein111@users.noreply.github.com'},
                         timeout=8,ttl=3600,requests_session=session)
             except WebPushException as error:
@@ -106,18 +107,23 @@ def deliver(path, rows):
                 continue
 
 
-def notify(server, sender):
+def notify(server, sender, kind='chat'):
     if not webpush:
         return
     try:
         with sqlite3.connect(server.db,timeout=.2) as db:
+            peer='dog' if sender=='cat' else 'cat'
+            event={'kind':kind}
+            if kind=='chat':
+                event['unread']=chat.status(db,peer)['unread']
+                if not event['unread']:return
             rows=db.execute('SELECT endpoint,record FROM subscriptions WHERE role<>?',(sender,)).fetchall()
     except sqlite3.Error:
         return
     if rows and server.push_slots.acquire(blocking=False):
         def task():
             try:
-                deliver(server.db,rows)
+                deliver(server.db,rows,event)
             finally:
                 server.push_slots.release()
         threading.Thread(target=task,daemon=True).start()

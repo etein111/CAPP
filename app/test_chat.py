@@ -135,3 +135,52 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(self.call('cat',path),jpeg)
         for bad in [self.draft(3,' '), self.draft(4,'x'*2001),self.draft(5,image='oops')]:
             self.call('cat',data=bad,expect=400)
+
+    def test_receipts_only_advance_for_the_reader_and_survive_restart(self):
+        for i in range(3):
+            self.call('dog',data=self.draft(i))
+        path='/api/messages/read'
+        self.call('stranger',path,{'id':2},401)
+        for invalid in (0, -1, True, 4, '1'):
+            self.call('cat',path,{'id':invalid},400)
+        self.assertEqual(self.call('cat','/api/status')['chat']['unread'],3)
+        self.assertEqual(self.call('cat',path,{'id':2})['unread'],1)
+        self.assertEqual(self.call('cat',path,{'id':1})['seen'],2)
+        self.tearDown()
+        self.start_server()
+        self.assertEqual(self.call('dog','/api/status')['chat']['peerSeen'],2)
+        self.assertEqual(self.call('cat','/api/status')['chat']['unread'],1)
+        self.call('dog','/api/messages/recall',{'id':3})
+        self.assertEqual(self.call('cat','/api/status')['chat']['unread'],0)
+
+    def test_recall_scrubs_photo_quotes_memory_and_duplicate_retries(self):
+        import sqlite3
+        jpeg=(Path(__file__).resolve().parents[1]/'design/home-scene-v1/idle.jpg').read_bytes()
+        draft=self.draft(1,'原始照片',base64.b64encode(jpeg).decode())
+        original=self.call('cat',data=draft)
+        reply=dict(self.draft(2,'好看'),replyTo=original['id'])
+        self.assertEqual(self.call('dog',data=reply)['quote'],original)
+        self.call('dog','/api/memory',{'op':'star','id':1})
+        self.call('cat','/api/memory',{'op':'like','id':1})
+        with sqlite3.connect(self.path) as db:
+            db.execute("INSERT INTO memory_notes VALUES(1,'{}')")
+            db.execute("INSERT INTO memory_diaries VALUES('2026-01-01','原始照片','[1,2]')")
+        route='/api/messages/recall'
+        self.call('dog',route,{'id':1},400)
+        self.assertEqual(self.call('cat',route,{'id':1})['revision'],1)
+        self.assertEqual(self.call('cat',route,{'id':1})['revision'],1)
+        self.assertEqual(self.call('dog','/api/messages/recalled?after=0'),[[1,1]])
+        self.call('dog','/api/messages/1/image',expect=404)
+        self.call('dog',data=dict(self.draft(3),replyTo=1),expect=400)
+        self.assertTrue(self.call('cat',data=draft)['recalled'])
+        self.assertTrue(self.call('dog',data=reply)['quote']['recalled'])
+        self.assertNotIn('原始照片',str(self.call('dog')))
+        self.assertEqual([m['id'] for m in self.call('dog','/api/memory?after=0')['items']],[2])
+        memory=self.call('cat','/api/memory')
+        for key in ('notes','diaries','marks','likes'):
+            self.assertFalse(memory[key])
+        self.call('cat','/api/memory',{'op':'star','id':1},400)
+        with sqlite3.connect(self.path) as db:
+            db.execute('UPDATE messages SET sent_at=0 WHERE id=2')
+        self.call('dog',route,{'id':2},409)
+        self.assertEqual(self.call('cat')['items'][1]['text'],'好看')

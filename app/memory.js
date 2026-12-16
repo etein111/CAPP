@@ -71,12 +71,14 @@ function mountMemory({token,store,avatar,pair,row}) {
       else {
         data=plain();try{data.marks=JSON.parse(localStorage.getItem(localKey))||{};data.likes=JSON.parse(localStorage.getItem(localKey+'.likes'))||{};}catch{}
       }
-      let more=true;
+      let more=true,cursorId=0;
       while(more){
-        const cursor=messages.at(-1)?.id||0;
+        const cursor=Math.max(cursorId,messages.at(-1)?.id||0);
         const part=token?await api(null,cursor):await store.memoryPage(cursor);
         if(epoch!==owner)return;
-        messages.push(...part.items);more=part.more;
+        messages.push(...part.items.filter(m=>!m.recalled));more=part.more;
+        // Advance over withdrawn messages on offline pages as well.
+        if(more)cursorId=part.items.at(-1).id;
       }
       index();busy=false;
       if(id)context(id);else render();
@@ -397,6 +399,13 @@ function mountMemory({token,store,avatar,pair,row}) {
   dialog.onclose=()=>{epoch++;busy=false;main.replaceChildren();notice.textContent='';};
   return {
     open(id){sample=false;reset();dialog.showModal();load(id);},
+    invalidate(ids){
+      if(!token)for(const key of [localKey,localKey+'.likes']){
+        try{const obj=JSON.parse(localStorage.getItem(key))||{};for(const id of ids)delete obj[id];localStorage.setItem(key,JSON.stringify(obj));}catch{}
+      }
+      epoch++;messages=[];data=plain();indexed=[];busy=false;reset();
+      if(dialog.open){sample=false;load();}
+    },
     incoming(id){
       if(!dialog.open||busy||sample||id<=(messages.at(-1)?.id||0))return;
       notice.replaceChildren(button('有新消息 · 更新记忆',()=>{reset();load();}));

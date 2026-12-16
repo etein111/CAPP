@@ -132,8 +132,8 @@ def organize(db, server, automatic=False):
             if automatic and enabled(db)!=since:
                 return 0
             db.executemany('''INSERT OR IGNORE INTO memory_notes(id,note)
-                SELECT ?,? WHERE NOT EXISTS (SELECT 1 FROM memory_marks WHERE id=? AND mark='hide')''',
-                [(i, notes.get(i), i) for i in ids])
+                SELECT ?,? FROM messages WHERE id=? AND recalled=0 AND NOT EXISTS (SELECT 1 FROM memory_marks WHERE id=? AND mark='hide')''',
+                [(i, notes.get(i), i, i) for i in ids])
         return len(items)
     finally:
         server.memory_lock.release()
@@ -179,9 +179,10 @@ def change(db, server, cmd, role):
     if not isinstance(cmd,dict) or set(cmd)!={'op','id'} or cmd['op'] not in ('star','hide','reset','like','dismiss'):
         raise ValueError
     i = cmd['id']
-    if type(i) is not int or not 0<i<2**63 or not db.execute('SELECT 1 FROM messages WHERE id=?',(i,)).fetchone():
-        raise ValueError
     with db:
+        db.execute('BEGIN IMMEDIATE')
+        if not chat.valid_id(i) or not db.execute('SELECT 1 FROM messages WHERE id=? AND recalled=0',(i,)).fetchone():
+            raise ValueError
         if cmd['op'] in ('like','dismiss'):
             db.execute('''INSERT OR REPLACE INTO memory_likes SELECT ?,? WHERE NOT EXISTS
                 (SELECT 1 FROM memory_marks WHERE id=? AND mark='hide')''',(i,int(cmd['op']=='like'),i))
@@ -301,7 +302,7 @@ def request(handler, write):
                 match = re.fullmatch(r'after=([0-9]{1,18})',query)
                 if write or not match:
                     raise ValueError
-                rows = db.execute(f'SELECT {chat.FIELDS} FROM messages WHERE id>? ORDER BY id LIMIT 501',
+                rows = db.execute(f'SELECT {chat.FIELDS} FROM messages WHERE id>? AND recalled=0 ORDER BY id LIMIT 501',
                                   (int(match[1]),)).fetchall()
                 data = dict(items=[chat.encode(r) for r in rows[:500]], more=len(rows)>500)
             else:

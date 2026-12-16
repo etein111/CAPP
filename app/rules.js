@@ -356,13 +356,17 @@ const Arcade = (() => {
     delete s.saved[g.kind];
     s.game=g;
   }
-  function start(s,p,choice) {
+  function choiceFor(choice) {
     const [kind,mode,plus=false]=Array.isArray(choice)?choice:[choice];
     check(typeof plus==='boolean'&&(!plus||Object.hasOwn(advanced,kind)));
     check(typeof kind==='string' && Object.prototype.hasOwnProperty.call(games,kind));
+    check(mode===undefined || modes[kind].includes(mode));
+    return [kind,mode??modes[kind][0],plus];
+  }
+  function start(s,p,choice) {
+    const [kind,mode,plus]=choiceFor(choice);
     const previous=matches(s).find(game=>game.kind===kind);
     check(!previous || previous.result,'这款游戏已有进行中的对局，请直接继续。');
-    check(mode===undefined || modes[kind].includes(mode));
     const first=previous?1-previous.first:p;
     const g={id:++s.serial,kind,mode:mode??modes[kind][0],first,turn:first,notes:[],score:[0,0],result:null};
     if(replayable.includes(kind))g.record=[];
@@ -378,6 +382,26 @@ const Arcade = (() => {
       cmd.id===g.id && cmd.round===g.round && rev===s.rev-1;
     check(rev===s.rev || merge,'局面刚更新，请确认后再试。');
     switch (op) {
+      case 'invite': {
+        const [kind,mode,plus]=choiceFor(v),match=matches(s).find(m=>m.kind===kind&&!m.result);
+        check(!match||match.mode===mode&&!!match.plus===plus,'请从正在玩的对局邀请对方。');
+        check(s.invite?.status!=='pending'||s.invite.from===p,'先回应对方的邀请吧。');
+        s.invite={id:s.rev+1,from:p,kind,mode,plus,match:match?.id||null,status:'pending'};
+        break;
+      }
+      case 'accept':case 'decline':case 'cancelInvite': {
+        const card=s.invite;
+        check(card?.status==='pending'&&v===card.id,'邀请已更新。');
+        check((op==='cancelInvite')===(card.from===p));
+        if(op==='accept'){
+          if(card.match){
+            const target=matches(s).find(m=>m.id===card.match&&!m.result);
+            check(target,'这局已经结束了。');foreground(s,target);
+          }else start(s,card.from,[card.kind,card.mode,card.plus]);
+          card.match=s.game.id;card.status='accepted';
+        }else card.status=op==='decline'?'declined':'cancelled';
+        break;
+      }
       case 'start': start(s,p,v);break;
       case 'move':
         check(g && !g.result && cmd.id===g.id,'这局已经结束了。');
@@ -414,6 +438,11 @@ const Arcade = (() => {
       case 'feed': check(!s.fed);s.fed=true;s.stars+=5;break;
       case 'gift': gift(s);break;
       default: check(false);
+    }
+    const card=s.invite;
+    if(card&&['pending','accepted'].includes(card.status)){
+      const active=matches(s).find(m=>m.kind===card.kind&&!m.result);
+      if(card.match?active?.id!==card.match:active)delete s.invite;
     }
     s.rev++;return s;
   }

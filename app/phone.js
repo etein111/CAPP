@@ -22,11 +22,13 @@ async function phoneTools(token){
     if(!pending)return;
     const b=document.getElementById('chat-open');
     if(b.disabled)return;
+    if(document.querySelector('dialog[open]')&&!document.getElementById('chat').open)return;
     pending=false;
     if(location.hash==='#chat')history.replaceState(null,'',location.pathname+location.search);
     if(!document.querySelector('dialog[open]'))b.click();
   }
   window.addEventListener('capp-ready',openChat);
+  document.addEventListener('close',openChat,true);
   navigator.serviceWorker?.addEventListener('message',e=>{
     if(e.data==='open-chat'){pending=true;openChat();}
   });
@@ -44,7 +46,12 @@ async function phoneTools(token){
     const reg=await navigator.serviceWorker.ready;
     let sub=await reg.pushManager.getSubscription();
     const register=async()=>api({op:'subscribe',subscription:sub.toJSON()});
+    const bell=document.getElementById('chat-alerts');
+    bell.onclick=()=>btn.click();
     function update(){
+      bell.hidden=false;bell.disabled=false;
+      bell.setAttribute('aria-pressed',String(!!sub));
+      bell.setAttribute('aria-label',sub?'关闭消息提醒':'开启消息提醒');
       btn.hidden=false;btn.disabled=false;
       btn.textContent=sub?'关闭消息提醒':'开启消息提醒';
       btn.setAttribute('aria-pressed',String(!!sub));
@@ -52,11 +59,11 @@ async function phoneTools(token){
     if(sub)await register();
     update();
     btn.onclick=async()=>{
-      btn.disabled=true;status.textContent='';
+      btn.disabled=bell.disabled=true;status.textContent='';
       try{
         if(sub){
           await api({op:'unsubscribe',subscription:sub.toJSON()});
-          await sub.unsubscribe();sub=null;
+          await sub.unsubscribe();sub=null;status.textContent='已关闭这台设备的消息提醒。';
         }else{
           if(await Notification.requestPermission()!=='granted'){
             status.textContent='请在系统设置中允许小窝发送通知。';return;
@@ -65,10 +72,16 @@ async function phoneTools(token){
           const key=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')),s=>s.charCodeAt(0));
           sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
           try{await register();}catch(e){await sub.unsubscribe();sub=null;throw e;}
-          status.textContent='只提醒有新消息，锁屏不展示正文。';
+          status.textContent='已开启新消息和游戏邀请提醒，锁屏不展示正文。';
         }
       }catch{status.textContent='暂时没有设置成功，请稍后再试。';}
-      finally{update();}
+      finally{
+        update();
+        if(document.getElementById('chat').open){
+          const hint=document.querySelector('[data-chat-error]');hint.textContent=status.textContent;
+          const text=hint.textContent;setTimeout(()=>{if(hint.textContent===text)hint.textContent='';},3500);
+        }
+      }
     };
   }catch{status.textContent='通知服务连接失败，重新打开小窝后再试。';}
 }

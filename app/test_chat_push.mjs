@@ -1,0 +1,37 @@
+// No real subscriptions: simulate iOS background delivery and notification taps.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const worker=readFileSync(new URL('sw.js',import.meta.url),'utf8');
+
+test('chat badge and game invitation have separate notification targets',async()=>{
+  const handlers={},notifications=[],badges=[],visits=[];
+  const self={
+    addEventListener:(type,fn)=>{handlers[type]=fn;},
+    registration:{async showNotification(_,info){notifications.push(info);}},
+    navigator:{async setAppBadge(n){badges.push(n);}},
+    clients:{async matchAll(){return [];},openWindow:url=>visits.push(url)}
+  };
+  vm.runInNewContext(worker,{self});
+  async function fire(type,fields){
+    let result;
+    handlers[type]({...fields,waitUntil:promise=>{result=promise;}});
+    await result;
+  }
+  await fire('push',{data:{json:()=>({kind:'chat',unread:3})}});
+  await fire('push',{data:{json:()=>({kind:'invite'})}});
+  assert.deepEqual(badges,[3]);
+  assert.match(notifications[0].body,/3 条未读/);
+  assert.match(notifications[1].body,/游戏邀请/);
+  assert.notEqual(notifications[0].tag,notifications[1].tag);
+  const tap=n=>fire('notificationclick',{notification:{...notifications[n],close(){}}});
+  await tap(0);await tap(1);
+  self.clients.matchAll=async()=>[{async focus(){},postMessage:id=>visits.push(id)}];
+  await tap(0);await tap(1);
+  assert.deepEqual(visits,['/?app=1#chat','/?app=1#invite','open-chat','open-invite']);
+  delete self.navigator.setAppBadge;
+  await fire('push',{data:{json:()=>JSON.parse('chat')}});
+  assert.match(notifications.at(-1).body,/未读消息/);
+});

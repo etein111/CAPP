@@ -62,7 +62,7 @@ function mountArcade(token,onState) {
       if(view==='table' && !g)view='lobby';
       confirmLeave=false;
     }
-    s=state;onState(s);
+    s=state;onState(s);updateInvite();
     tab.classList.toggle('has-turn',area.hidden && hasTurn());
     // Moves on another board must not interrupt aiming a stone or drawing a stroke.
     if(view==='table' && g) {
@@ -184,6 +184,83 @@ function mountArcade(token,onState) {
     if(kind==='puzzle')return `共 ${{3:40,4:100,5:180}[n]} 步`;
     return '';
   }
+  const inviteDialog=document.getElementById('game-invite'),inviteNote=document.getElementById('invite-note');
+  const chatInvite=document.getElementById('chat-invite');
+  let inviteKey='',dismissed='',wantInvite=location.hash==='#invite';
+  function modeUnit(kind){
+    return {market:'天',sketch:'幅',gomoku:'路',reversi:'路',memory:'列',boxes:'列',puzzle:'阶',code:'位',cafe:'天',snacks:'盘',four:'列'}[kind]||'轮';
+  }
+  function enterMatch(card){
+    const match=Arcade.matches(s).find(g=>g.id===card.match);
+    if(!match)return;
+    inviteDialog.close();
+    document.getElementById('chat').close();
+    dismissed=inviteKey;inviteNote.hidden=chatInvite.hidden=true;
+    tab.click();resume(match);
+  }
+  function showInvite(card){
+    const role=Number(pair.me==='dog'),mine=card.from===role;
+    const {kind,mode,plus,status}=card,name=catalog[kind][0];
+    const titles={draft:`邀请${names[1-role]}一起玩`,pending:mine?`等${names[1-role]}回应…`:`${names[card.from]}邀请你`,
+      accepted:'约好啦，一起玩吧！',declined:'这次先不玩啦',cancelled:'邀请已取消'};
+    const title=el('h3','',titles[status]);title.id='invite-title';
+    const band=el('div','invite-band');band.append(pet(card.from),el('span','','♥'),pet(1-card.from));
+    const detail=el('div','invite-game');
+    detail.append(el('strong','',name),line(`${card.match&&status!=='accepted'?'继续本局 · ':''}${plus?'进阶':'经典'} · ${mode} ${modeUnit(kind)} · 约 ${catalog[kind][3]} 分钟`));
+    inviteDialog.replaceChildren(band,title,detail);
+    const hint=el('p','invite-hint');hint.setAttribute('role','status');inviteDialog.append(hint);
+    const action=(title,op,value,primary=false)=>button(title,async()=>{
+      if(pending)return;
+      const b=inviteDialog.querySelectorAll('button');b.forEach(n=>n.disabled=true);
+      const ok=await act(op,value,role);
+      b.forEach(n=>n.disabled=false);
+      if(!ok){hint.textContent=notice.textContent||'邀请有变化，请再试一次。';return;}
+      if(op==='accept')enterMatch(s.invite);
+      if(op==='decline'||op==='cancelInvite')inviteDialog.close();
+    },primary?'yes':'');
+    const close=button(status==='pending'?'稍后再看':'关闭',()=>inviteDialog.close());
+    if(status==='draft'){
+      if(s.invite?.status==='pending')hint.textContent='发送后会替换上一份邀请。';
+      inviteDialog.append(action('发送邀请','invite',[kind,mode,plus],true),close);
+    }else if(status==='pending'){
+      if(offline)hint.textContent='本机体验：关闭后切换视角即可回应。';
+      if(mine)inviteDialog.append(close,action('取消邀请','cancelInvite',card.id));
+      else inviteDialog.append(action('接受并进入','accept',card.id,true),action('这次不玩','decline',card.id),close);
+    }else{
+      if(status==='accepted')inviteDialog.append(button('进入对局',()=>enterMatch(card),'yes'));
+      close.onclick=()=>{dismissed=inviteKey;inviteNote.hidden=chatInvite.hidden=true;inviteDialog.close();};
+      inviteDialog.append(close);
+    }
+    if(!inviteDialog.open)inviteDialog.showModal();
+  }
+  function offer(kind,mode,plus,match=null){
+    const from=Number(pair.me==='dog'),card=s.invite;
+    if(card?.status==='pending'&&(card.from!==from||card.kind===kind&&card.mode===mode&&card.plus===plus))showInvite(card);
+    else showInvite({kind,mode,plus,from,match,status:'draft'});
+  }
+  function updateInvite(){
+    if(!s||!pair)return;
+    const card=s.invite,role=Number(pair.me==='dog'),mine=card?.from===role;
+    const key=card?`${card.id}:${card.status}:${role}`:'';
+    const changed=key!==inviteKey;inviteKey=key;
+    const visible=card&&dismissed!==key&&(card.status==='pending'||mine&&['declined','accepted'].includes(card.status));
+    inviteNote.hidden=chatInvite.hidden=!visible;
+    if(!card){if(changed&&inviteDialog.open)inviteDialog.close();return;}
+    const text={pending:mine?'等待回应':`${names[card.from]}邀你玩`,declined:'对方这次先不玩',accepted:'邀请已接受',cancelled:'邀请已取消'};
+    inviteNote.textContent=chatInvite.textContent=`${text[card.status]} · ${catalog[card.kind][0]}  ›`;
+    inviteNote.onclick=chatInvite.onclick=()=>showInvite(card);
+    const received=card.status==='pending'&&!mine;
+    if((changed&&inviteDialog.open)||((changed&&received||wantInvite)&&visible&&!document.querySelector('dialog[open]'))){
+      showInvite(card);
+    }
+    if(wantInvite){
+      if(location.hash==='#invite')history.replaceState(null,'',location.pathname+location.search);
+      wantInvite=false;
+    }
+  }
+  navigator.serviceWorker?.addEventListener('message',event=>{
+    if(event.data==='open-invite'){wantInvite=true;sync().then(updateInvite);}
+  });
   function intro() {
     const kind=selectedKind;
     if(!kind){view='lobby';lobby();return;}
@@ -198,11 +275,12 @@ function mountArcade(token,onState) {
       pane.append(line('这局已经开始啦。'),button('继续玩',()=>resume(match),'a-primary'));
       area.append(back('玩法'),pane);return;
     }
-    const unit={market:'天',sketch:'幅',gomoku:'路',reversi:'路',memory:'列',boxes:'列',puzzle:'阶',code:'位',cafe:'天',snacks:'盘',four:'列'}[kind]||'轮';
+    const unit=modeUnit(kind);
     const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
     pane.append(controls(modes.map(n=>`${n} ${unit}`),`${selectedMode} ${unit}`,label=>{selectedMode=parseInt(label);render();}));
     const hint=plus?Advanced.info[kind][0]:modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
-    pane.append(button(offline?'同屏开一局':'开局，等对方加入',()=>act('start',[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-primary'));
+    pane.append(button('邀请一起玩',()=>offer(kind,selectedMode,plus),'a-primary'));
+    pane.append(button(offline?'同屏开一局':'直接开局',()=>act('start',[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-plain'));
     if(match)pane.append(button('查看上一局',()=>resume(match),'a-plain'));
     pane.append(line(cat==='合作'?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
     area.append(back('玩法'),pane);
@@ -246,6 +324,7 @@ function mountArcade(token,onState) {
     const [title,,,,rules]=catalog[g.kind];
     const header=back(title);area.append(header);
     if(g.kind==='market')header.querySelector('h3').append(el('small','m-day',`第 ${Math.ceil(g.step/2)} / ${g.days} 天`));
+    if(!g.result)header.append(button('邀请',()=>offer(g.kind,g.mode,!!g.plus,g.id),'a-plain'));
     if(!g.result)header.append(button('结束',()=>{confirmLeave=!confirmLeave;render();},'a-plain'));
     if(confirmLeave&&!g.result) {
       const alert=el('div','a-warning');alert.append(line('结束后双方都无法继续本局，不结算奖惩。回游乐场可以保留进度。'),

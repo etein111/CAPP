@@ -7,7 +7,8 @@ from urllib.parse import parse_qs
 
 PAGE = 30
 MAX_IMAGE = 1_500_000
-FIELDS = 'id, sender, sent_at, body, image IS NOT NULL'
+FIELDS = 'id, sender, sent_at, body, image IS NOT NULL, reply_to, recalled'
+RECALL_MS = 120_000
 
 
 def init(db):
@@ -18,11 +19,67 @@ def init(db):
         body TEXT NOT NULL, image BLOB,
         UNIQUE(sender, client_id))''')
     db.execute('CREATE INDEX IF NOT EXISTS messages_sender ON messages(sender, id)')
+    columns = {r[1] for r in db.execute('PRAGMA table_info(messages)')}
+    if 'reply_to' not in columns:
+        db.execute('ALTER TABLE messages ADD COLUMN reply_to INTEGER REFERENCES messages(id)')
+    if 'recalled' not in columns:
+        db.execute('ALTER TABLE messages ADD COLUMN recalled INTEGER NOT NULL DEFAULT 0')
+    db.execute('CREATE INDEX IF NOT EXISTS recall_order ON messages(recalled) WHERE recalled>0')
+    db.execute('CREATE TABLE IF NOT EXISTS chat_reads(role TEXT PRIMARY KEY, through_id INTEGER NOT NULL)')
 
 
-def encode(row):
-    seq, sender, sent_at, text, image = row
-    return dict(id=seq, sender=sender, sentAt=sent_at, text=text, hasImage=bool(image))
+def status(db, me):
+    peer = 'dog' if me == 'cat' else 'cat'
+    reads = dict(db.execute('SELECT role,through_id FROM chat_reads'))
+    seen = reads.get(me, 0)
+    unread = db.execute('SELECT count(*) FROM messages WHERE sender=? AND id>? AND recalled=0',
+                        (peer, seen)).fetchone()[0]
+    return dict(seen=seen, peerSeen=reads.get(peer, 0), unread=unread,
+                latest=db.execute('SELECT max(id) FROM messages').fetchone()[0] or 0,
+                revision=db.execute('SELECT max(recalled) FROM messages WHERE recalled>0').fetchone()[0] or 0)
+
+
+def valid_id(i):
+    return type(i) is int and 0 < i < 2**63
+
+
+def action(db, me, op, raw):
+    data = json.loads(raw)
+    if not isinstance(data, dict) or set(data) != {'id'} or not valid_id(data['id']):
+        raise ValueError
+    i = data['id']
+    db.execute('BEGIN IMMEDIATE')
+    msg = db.execute('SELECT sender,sent_at,recalled FROM messages WHERE id=?',(i,)).fetchone()
+    if not msg:
+        raise ValueError
+    if op == 'read':
+        db.execute("""INSERT INTO chat_reads VALUES(?,?) ON CONFLICT(role) DO UPDATE
+                      SET through_id=excluded.through_id WHERE through_id<excluded.through_id""", (me,i))
+    elif op == 'recall' and msg[0] == me:
+        if not msg[2]:
+            if time.time_ns() // 1_000_000 - msg[1] > RECALL_MS:
+                raise TimeoutError
+            # Keep the original id and nonce for references and idempotent retries.
+            rev = status(db, me)['revision'] + 1
+            db.execute("UPDATE messages SET body='',image=NULL,reply_to=NULL,recalled=? WHERE id=?",(rev,i))
+            for table in ('memory_marks','memory_likes','memory_notes'):
+                db.execute(f'DELETE FROM {table} WHERE id=?',(i,))
+            db.execute('DELETE FROM memory_diaries WHERE EXISTS (SELECT 1 FROM json_each(sources) WHERE value=?)',(i,))
+    else:
+        raise ValueError
+    return status(db, me)
+
+
+def encode(row, db=None):
+    seq, sender, sent_at, text, image, reply_to, recalled = row
+    item = dict(id=seq, sender=sender, sentAt=sent_at, text=text, hasImage=bool(image))
+    if recalled:
+        item['recalled'] = True
+    elif reply_to and db is not None:
+        # Resolve a single level on demand. No second copy of private text or images.
+        item['quote'] = encode(db.execute(f'SELECT {FIELDS} FROM messages WHERE id=?',(reply_to,)).fetchone())
+        item['quote']['text'] = item['quote']['text'][:120]
+    return item
 
 
 def history(db, query):
@@ -39,7 +96,7 @@ def history(db, query):
     direction = 'id > ? ORDER BY id ASC' if key == 'after' else 'id < ? ORDER BY id DESC'
     rows = db.execute(f'SELECT {FIELDS} FROM messages WHERE {direction} LIMIT ?',
                       (cursor, PAGE + 1)).fetchall()
-    items = [encode(row) for row in rows[:PAGE]]
+    items = [encode(row, db) for row in rows[:PAGE]]
     if key == 'before':
         items.reverse()
     return dict(items=items, more=len(rows) > PAGE)
@@ -47,7 +104,7 @@ def history(db, query):
 
 def send(db, sender, raw):
     data = json.loads(raw)
-    if not isinstance(data, dict) or set(data) != {'clientId', 'text', 'image'}:
+    if not isinstance(data, dict) or set(data) - {'replyTo'} != {'clientId', 'text', 'image'}:
         raise ValueError
     nonce, text, image = data['clientId'], data['text'], data['image']
     if not isinstance(nonce, str) or not re.fullmatch('[0-9a-f]{32}', nonce):
@@ -64,9 +121,18 @@ def send(db, sender, raw):
             raise ValueError
     elif not text:
         raise ValueError
-    # A retried request may have committed even if the sender lost the response.
-    db.execute('''INSERT INTO messages(sender, client_id, sent_at, body, image)
-                  VALUES (?,?,?,?,?) ON CONFLICT(sender, client_id) DO NOTHING''',
-               (sender, nonce, time.time_ns() // 1_000_000, text, image))
+    reply = data.get('replyTo')
+    db.execute('BEGIN IMMEDIATE')
+    # Resolve a retry before checking whether the quoted message was since withdrawn.
+    existing = db.execute(f'SELECT {FIELDS} FROM messages WHERE sender=? AND client_id=?',
+                          (sender, nonce)).fetchone()
+    if existing:
+        return encode(existing, db)
+    if reply is not None and (not valid_id(reply) or not db.execute(
+            'SELECT 1 FROM messages WHERE id=? AND recalled=0', (reply,)).fetchone()):
+        raise ValueError
+    db.execute('''INSERT INTO messages(sender, client_id, sent_at, body, image, reply_to)
+                  VALUES (?,?,?,?,?,?)''',
+               (sender, nonce, time.time_ns() // 1_000_000, text, image, reply))
     return encode(db.execute(f'SELECT {FIELDS} FROM messages WHERE sender=? AND client_id=?',
-                             (sender, nonce)).fetchone())
+                             (sender, nonce)).fetchone(), db)

@@ -688,3 +688,33 @@ class ArcadeTest(unittest.TestCase):
             self.sealed(i, i)
         self.finished('tie')
         self.assertEqual(self.state['cards'][0]['type'], 'together')
+
+    def test_invite_requires_peer_and_resumes_exact_table(self):
+        self.start('gomoku')
+        self.move(0)
+        original=self.g
+        self.send('invite',['gomoku',13,False])
+        ticket=self.state['invite']['id']
+        self.call(0,self.command('accept',ticket),400)
+        self.call(1,self.command('cancelInvite',ticket),400)
+        self.call(1,self.command('accept',ticket+1),400)
+        self.send('start','market')
+        self.send('accept',ticket,p=1)
+        self.assertEqual(self.g,original)
+        self.assertEqual(self.state['invite']['status'],'accepted')
+        self.assertIn('market',self.state['saved'])
+        self.call(1,self.command('accept',ticket),400)
+
+    def test_invite_does_not_start_or_replace_games_before_acceptance(self):
+        self.send('invite',['rps',5,True],p=1)
+        self.assertIsNone(self.g)
+        self.send('decline',self.state['invite']['id'])
+        self.assertIsNone(self.g)
+        self.send('invite',['rps',5,True])
+        self.send('cancelInvite',self.state['invite']['id'])
+        self.assertIsNone(self.g)
+        self.send('invite',['rps',5,True])
+        self.send('accept',self.state['invite']['id'],p=1)
+        self.assertEqual((self.g['kind'],self.g['mode'],self.g['plus']),('rps',5,True))
+        self.send('leave',self.g['id'])
+        self.assertNotIn('invite',self.state)

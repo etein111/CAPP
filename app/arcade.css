@@ -220,3 +220,19 @@
 #arcade-sound output,#arcade-sound small {font-size:13px;color:var(--p-muted);font-variant-numeric:tabular-nums}
 #arcade-sound small {display:block;text-align:center}
 @media(max-width:374px){#sound-open span {display:none}}
+#pet-couple-world #invite-note,#chat #chat-invite {display:block;width:100%;border-radius:16px;font:inherit;font-size:14px;font-weight:600;line-height:1.4;color:var(--p-accent);background:var(--p-peach);padding:10px;border:0;margin:0 0 8px;min-height:44px;overflow-wrap:anywhere}
+#game-invite {width:min(340px,92vw);border-radius:28px;border:2px solid var(--p-paper);color:var(--p-ink);background:var(--p-paper);text-align:center;padding:0 18px 13px;box-shadow:0 14px 60px #401f2340}
+#game-invite::backdrop {background:#40271c66;backdrop-filter:blur(4px)}
+#game-invite .invite-band {display:flex;align-items:center;justify-content:center;gap:4px;margin:0 -18px 16px;background:linear-gradient(130deg,var(--p-peach),var(--p-green));border-radius:0 0 50% 50%/0 0 22% 22%;color:var(--p-accent);font-size:22px}
+#game-invite img {height:96px;width:96px}
+#game-invite #invite-title {font-weight:600;font-size:16px;overflow-wrap:anywhere}
+#game-invite .invite-game {background:var(--p-bg);border-radius:17px;padding:14px;margin:13px 0}
+#game-invite strong {font-size:21px}
+#game-invite .a-tip,#game-invite .invite-hint {font-size:13px;color:var(--p-muted);margin-top:5px}
+#game-invite .invite-hint:not(:empty) {margin-bottom:10px}
+#game-invite button {font:inherit;font-weight:600;font-size:14px;width:100%;background:none;border:none;color:var(--p-muted);border-radius:15px;min-height:44px}
+#game-invite .yes {background:var(--p-accent);color:var(--p-accent-ink)}
+#pw-game .a-bar h3 {text-align:center}
+#pw-game:has([data-kind=market]) .a-bar button.a-plain {width:auto;min-width:44px}
+#pw-game:has([data-kind=market]) .a-bar h3 {white-space:nowrap}
+@media(max-width:365px){#pw-game .a-bar .a-plain{padding-inline:3px}#pw-game .a-bar h3{font-size:15px}}

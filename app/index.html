@@ -64,11 +64,17 @@
 </section>
 
 <nav aria-label="小窝导航"><button data-page="home" aria-pressed="true">小窝</button><button data-page="game" aria-pressed="false">双人游乐场</button><button data-page="box" aria-pressed="false">惊喜站</button>
+  <button id="quick-chat" type="button" aria-label="聊天" aria-haspopup="dialog" aria-controls="chat" disabled>
+    <svg aria-hidden="true" viewBox="0 0 28 28"><path d="M6 20C-2 11 5 4 14 4s13 5 12 11c-1 6-8 9-15 7l-6 3z" fill="#f4b8a8" stroke="#844f42" stroke-width="1.8"/><path d="M14 18C4 12 12 8 14 12c3-4 10 0 0 6" fill="#fff9ed"/></svg>
+    <span data-unread hidden></span>
+  </button>
   <button id="sound-open" type="button" aria-haspopup="dialog" aria-controls="arcade-sound" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V6l11-2v11M9 10l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="17" cy="16" rx="3" ry="2.5"/><path class="sound-slash" d="M3 3l18 18"/></svg>
     <span>声音</span>
   </button>
 </nav>
+<button type="button" id="invite-note" hidden aria-haspopup="dialog"></button>
+<dialog id="game-invite" aria-labelledby="invite-title"></dialog>
 <p id="play-notice" role="status" hidden></p>
 <dialog id="life" aria-labelledby="life-title">
   <div class="lf-head"><strong id="life-title">我们的日子</strong><button type="button" data-dismiss>完成</button></div>
@@ -84,7 +90,7 @@
   <div class="home-viewport">
     <button id="chat-open" type="button" aria-haspopup="dialog" aria-controls="chat" disabled>
       <svg aria-hidden="true" viewBox="0 0 28 28"><path d="M6 20C-2 11 5 4 14 4s13 5 12 11c-1 6-8 9-15 7l-6 3z" fill="#f4b8a8" stroke="#844f42" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 18C4 12 12 8 14 12c3-4 10 0 0 6" fill="#fff9ed"/></svg>
-      聊天<span hidden aria-label="有新消息"></span>
+      聊天<span data-unread hidden aria-label="有新消息"></span>
     </button>
     <div class="home-diorama">
       <div class="floorplan" aria-hidden="true"></div>
@@ -118,6 +124,9 @@
   <div class="chat-top">
     <button type="button" data-close aria-label="返回小窝" autofocus><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <div><strong id="chat-title"></strong><small data-chat-info></small></div>
+    <button type="button" id="chat-alerts" aria-label="开启消息提醒" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zm5 10q2 3 4 0"/></svg>
+    </button>
     <button type="button" data-memory aria-label="我们的记忆" aria-haspopup="dialog">
       <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 6l5 5m4 1 5-5m-7 8 3 5M5 17l4-3"/><circle cx="4" cy="5" r="2"/><circle cx="20" cy="5" r="2"/><circle cx="4" cy="18" r="1.5"/><path d="M12 16c-8-5-2-10 0-6 3-4 8 1 0 6Z" fill="currentColor"/></svg>记忆
     </button>
@@ -129,7 +138,9 @@
   </div>
   <button type="button" data-latest hidden>新消息 ↓</button>
   <div class="chat-bottom">
+    <button id="chat-invite" type="button" hidden></button>
     <div role="status" data-chat-error></div>
+    <div class="chat-reply" hidden><div></div><button type="button" aria-label="取消引用">×</button></div>
     <div class="chat-attachment" hidden><img alt="待发送的照片"><button type="button" aria-label="取消图片">×</button></div>
     <form class="chat-compose">
       <input type="file" hidden accept="image/*" aria-label="选择图片">
@@ -140,6 +151,15 @@
     </form>
     <div id="face-tray" role="group" aria-label="选择表情" hidden></div>
   </div>
+  <dialog id="message-actions" aria-label="消息操作">
+    <p></p>
+    <div class="message-options">
+      <button data-reply>引用回复</button><button data-copy>复制文字</button>
+      <button data-collect>查看或收藏</button><button data-recall>撤回消息</button>
+    </div>
+    <button data-confirm hidden>确认撤回这条消息</button>
+    <button data-cancel>取消</button>
+  </dialog>
   <dialog id="memory" aria-labelledby="mem-title">
     <div class="mem-head">
       <button type="button" data-back aria-label="返回聊天" autofocus><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>

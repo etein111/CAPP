@@ -105,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/api/pair':return phone.pair(self)
         if self.path=='/api/memory':return memory.request(self,True)
         if self.path=='/api/play':return play.request(self,True)
-        if self.path!='/api/messages':return self.reply(404)
+        if self.path not in ('/api/messages','/api/messages/read','/api/messages/recall'):return self.reply(404)
         self.messages(True)
 
     def identity(self):
@@ -125,10 +125,19 @@ class Handler(BaseHTTPRequestHandler):
                 if not 1<=length<=2_030_000:return self.reply(413)
                 raw=self.rfile.read(length)
             with sqlite3.connect(self.server.db) as db:
-                if write:
+                if write and url.path!='/api/messages':
+                    result=chat.action(db,me,url.path.rsplit('/',1)[1],raw)
+                    created=False
+                elif write:
                     result=chat.send(db,me,raw)
                     created=db.total_changes>0
+                elif url.path=='/api/messages/recalled':
+                    match=re.fullmatch('after=([0-9]{1,18})',url.query)
+                    if not match:raise ValueError
+                    result=list(db.execute('SELECT recalled,id FROM messages WHERE recalled>? AND recalled>0 ORDER BY recalled',
+                                           (int(match[1]),)))
                 elif url.path=='/api/messages':
+                    db.execute('BEGIN')
                     result=chat.history(db,url.query)
                 else:
                     match=re.fullmatch('/api/messages/([0-9]{1,18})/image',url.path)
@@ -138,6 +147,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200,row[0],'image/jpeg')
         except (ValueError, TypeError, RecursionError):
             return self.reply(400)
+        except TimeoutError:
+            return self.reply(409)
+        if write and url.path!='/api/messages' and db.total_changes:
+            changed(self.server)
         if write and created:
             notifications.notify(self.server,me)
         self.reply(200,json.dumps(result).encode())
@@ -166,12 +179,14 @@ class Handler(BaseHTTPRequestHandler):
                 db.execute('DELETE FROM room_positions WHERE role=?',(me,))
                 if 'position' in data:
                     db.execute('INSERT INTO room_positions VALUES (?,?,?,?)',(me,*data['position']))
+            if not db.in_transaction:db.execute('BEGIN')
+            summary=chat.status(db,me)
             pair={p:{'name':n,'pose':s} for p,n,s in db.execute('SELECT role,name,pose FROM pets')}
             for role,room,x,y in db.execute('SELECT role,room,x,y FROM room_positions'):
                 pair[role]['position']=[room,x,y]
             play_rev=db.execute('SELECT revision FROM arcade WHERE id=1').fetchone()[0]
-            incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=?',('dog' if me=='cat' else 'cat',)).fetchone()[0]
-        self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,**pair}).encode())
+            incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=? AND recalled=0',('dog' if me=='cat' else 'cat',)).fetchone()[0]
+        self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,'chat':summary,**pair}).encode())
     def log_message(self,*args):pass
 
 def changed(server):

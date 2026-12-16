@@ -46,6 +46,9 @@ function onlineChat(token) {
   }
   return {
     history: (where, id) => request(id ? `?${where}=${id}` : ''),
+    seen: (_,id) => request('/read',{id}),
+    recall: (_,id) => request('/recall',{id}),
+    recalled: after => request(`/recalled?after=${after}`),
     image: id => request(`/${id}/image`, undefined, true),
     send: async (_, draft) => request('', {
       ...draft, image: draft.image ? (await asDataURL(draft.image)).split(',')[1] : null
@@ -58,8 +61,11 @@ function offlineChat() {
   let db;
   function open() {
     if (!db) db = new Promise((resolve, reject) => {
-      const req = indexedDB.open('capp-chat', 1);
-      req.onupgradeneeded = () => {
+      const req = indexedDB.open('capp-chat', 2);
+      req.onupgradeneeded = e => {
+        req.result.createObjectStore('reads');
+        req.result.createObjectStore('recalls',{autoIncrement:true});
+        if(e.oldVersion>=1)return;
         const messages = req.result.createObjectStore('messages', {keyPath:'id', autoIncrement:true});
         messages.createIndex('sender','sender');
         req.result.createObjectStore('images');
@@ -73,44 +79,82 @@ function offlineChat() {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+  const complete = tx => new Promise((resolve,reject)=>{
+    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+  });
+  async function summary(me) {
+    const tx=(await open()).transaction(['messages','reads','recalls']);
+    const msgs=tx.objectStore('messages'),reads=tx.objectStore('reads');
+    const peer=me==='cat'?'dog':'cat';
+    const [seen=0,peerSeen=0,revision,latest]=await Promise.all([
+      read(reads.get(me)),read(reads.get(peer)),read(tx.objectStore('recalls').count()),
+      read(msgs.openKeyCursor(null,'prev'))]);
+    let unread=0;
+    if(latest?.key>seen){
+      const rows=await read(msgs.getAll(IDBKeyRange.lowerBound(seen,true)));
+      unread=rows.filter(m=>m.sender===peer&&!m.recalled).length;
+    }
+    return {seen,peerSeen,revision,unread,latest:latest?.key||0};
+  }
   return {
+    summary,
+    async seen(me,id){
+      const tx=(await open()).transaction('reads','readwrite'),reads=tx.objectStore('reads');
+      reads.put(Math.max(id,await read(reads.get(me))||0),me);
+      await complete(tx);return summary(me);
+    },
+    async recalled(after){
+      const tx=(await open()).transaction('recalls');
+      return (await read(tx.objectStore('recalls').getAll(IDBKeyRange.lowerBound(after,true)))).map((id,i)=>[after+i+1,id]);
+    },
+    async recall(me,id){
+      const tx=(await open()).transaction(['messages','images','recalls'],'readwrite');
+      const messages=tx.objectStore('messages'),m=await read(messages.get(id));
+      if(!m||m.sender!==me||Date.now()-m.sentAt>120000)throw Error('409');
+      if(!m.recalled){
+        messages.put({...m,text:'',hasImage:false,recalled:true,replyTo:null});
+        tx.objectStore('images').delete(id);tx.objectStore('recalls').add(id);
+      }
+      await complete(tx);return summary(me);
+    },
     async memoryPage(id) {
       const conn=await open();
       const items=await read(conn.transaction('messages').objectStore('messages').getAll(IDBKeyRange.lowerBound(id,true),501));
       return {items:items.slice(0,500),more:items.length>500};
     },
     async history(where,id) {
-      const conn = await open();
-      const next = where === 'after' && id > 0;
-      const range = id ? (next ? IDBKeyRange.lowerBound(id,true) : IDBKeyRange.upperBound(id,true)) : null;
-      const rows = [];
-      return new Promise((resolve, reject) => {
-        const req = conn.transaction('messages').objectStore('messages').openCursor(range, next ? 'next' : 'prev');
-        req.onerror = () => reject(req.error);
-        req.onsuccess = () => {
-          const cur = req.result;
-          if (!cur || rows.length === 30) return resolve({items: next ? rows : rows.reverse(), more:!!cur});
-          rows.push(cur.value); cur.continue();
+      const conn=await open(),next=where==='after'&&id>0;
+      const range=id?(next?IDBKeyRange.lowerBound(id,true):IDBKeyRange.upperBound(id,true)):null;
+      const rows=[],messages=conn.transaction('messages').objectStore('messages');
+      const more=await new Promise((resolve,reject)=>{
+        const req=messages.openCursor(range,next?'next':'prev');
+        req.onerror=()=>reject(req.error);
+        req.onsuccess=()=>{
+          const cur=req.result;
+          if(!cur||rows.length===30)return resolve(!!cur);
+          rows.push(cur.value);cur.continue();
         };
       });
-    },
-    async incoming(other) {
-      const conn = await open();
-      const cur = await read(conn.transaction('messages').objectStore('messages').index('sender').openKeyCursor(other,'prev'));
-      return cur?.primaryKey || 0;
+      await Promise.all(rows.filter(m=>m.replyTo).map(async m=>{m.quote=await read(messages.get(m.replyTo));}));
+      return {items:next?rows:rows.reverse(),more};
     },
     async image(id) {
       const conn = await open();
       return read(conn.transaction('images').objectStore('images').get(id));
     },
-    async send(sender, {text, image}) {
+    async send(sender, {text, image, replyTo}) {
       const conn = await open();
-      const msg = {sender, text, hasImage:!!image, sentAt:Date.now()};
+      const msg = {sender, text, replyTo, hasImage:!!image, sentAt:Date.now()};
       return new Promise((resolve, reject) => {
         const tx = conn.transaction(['messages','images'], 'readwrite');
         tx.oncomplete = () => resolve(msg);
         tx.onabort = () => reject(tx.error);
-        const req = tx.objectStore('messages').add(msg);
+        const messages=tx.objectStore('messages');
+        if(replyTo){
+          const check=messages.get(replyTo);
+          check.onsuccess=()=>{if(!check.result||check.result.recalled)tx.abort();};
+        }
+        const req = messages.add(msg);
         req.onsuccess = () => {
           msg.id = req.result;
           if (image) tx.objectStore('images').add(image, msg.id);
@@ -155,22 +199,85 @@ function mountChat(token) {
   const history = q('.chat-history'), log = q('[data-log]'), older = q('[data-older]'), latest = q('[data-latest]');
   const form = q('form'), input = q('.chat-input'), picker = q('input'), tray = q('#face-tray');
   const attachment = q('.chat-attachment'), send = q('[type=submit]'), faces = q('[data-faces]');
-  const dot = open.querySelector('span');
-  let me, other, pair, seen = 0, incoming = 0, first, last, session = 0;
+  const quick=document.getElementById('quick-chat'),home=document.querySelector('[data-page=home]');
+  const actions=q('#message-actions'),reply=q('.chat-reply');
+  let me, other, pair, first, last, session = 0;
   let draftImage = null, clientId, reading = false, saving = false, preparing = false, rerun = false;
-  const urls = new Set();
+  const urls = new Map(),removed=new Set();
+  let quote=null,selected=null,summary=null,revision=0,acknowledging=false,updating=false;
   const nearEnd = () => history.scrollHeight - history.scrollTop - history.clientHeight < 64;
-  const readKey = () => `capp.chat.${token ? 'pair' : 'local'}.${me}.seen`;
   const notice = q('[data-chat-error]');
   const error = (text, source = '') => { notice.textContent = text; notice.dataset.source = source; };
-  const showUnread = n => { incoming = Math.max(incoming, n); dot.hidden = incoming <= seen; };
-  function markRead() {
-    if (!chat.open || q('#memory').open || document.hidden || !last || !nearEnd()) return;
-    latest.hidden = true;
-    if (seen >= last.id) return;
-    seen = last.id;
-    try { localStorage.setItem(readKey(), String(seen)); } catch {}
-    showUnread(0);
+  function badges(count){
+    for(const button of [open,quick]){
+      const dot=button.querySelector('[data-unread]');dot.hidden=!count;
+      dot.textContent=count>99?'99+':String(count);
+      button.setAttribute('aria-label',count?`聊天，${count} 条未读消息`:'聊天');
+    }
+    home.classList.toggle('has-message',count>0);
+    if(!token)return;
+    if(count)navigator.setAppBadge?.(count).catch(()=>{});
+    else {
+      navigator.clearAppBadge?.().catch(()=>{});
+      navigator.serviceWorker?.getRegistration().then(async reg=>{
+        if(!reg?.getNotifications)return;
+        const notices=await reg.getNotifications({tag:'little-home-chat'});
+        if(!summary?.unread)notices.forEach(n=>n.close());
+      }).catch(()=>{});
+    }
+  }
+  function receipts(){
+    for(const el of log.querySelectorAll('[data-receipt]')){
+      const read=Number(el.dataset.receipt)<=summary.peerSeen;
+      el.textContent=read?'已读':'未读';el.classList.toggle('read',read);
+    }
+  }
+  async function syncRecalls(){
+    if(updating||!summary||revision>=summary.revision)return;
+    updating=true;
+    try{
+      const rows=await store.recalled(revision);
+      if(rows.length){
+        revision=rows.at(-1)[0];
+        for(const [,id] of rows)removeMessage(id);
+        memory.invalidate(rows.map(([,id])=>id));
+      }
+    }catch{error('正在重新同步撤回记录…','refresh');}
+    finally{updating=false;}
+  }
+  function applySummary(data){
+    if(!data)return;
+    if(summary&&(data.latest<summary.latest||data.revision<summary.revision||data.seen<summary.seen||data.peerSeen<summary.peerSeen))return;
+    const old=summary;summary=data;
+    // Older clients only kept the last visible message on this device.
+    if(!old&&data.latest&&!data.seen){
+      const role=me;
+      try{
+        const id=Number(localStorage.getItem(`capp.chat.${token?'pair':'local'}.${me}.seen`));
+        if(id>0&&id<=data.latest)store.seen(role,id).then(next=>{if(role===me)applySummary(next);}).catch(()=>{});
+      }catch{}
+    }
+    if(!old||old.unread!==data.unread||old.seen!==data.seen)badges(data.unread);
+    if(!old||old.peerSeen!==data.peerSeen)receipts();
+    if(!old&&!chat.open)revision=data.revision;
+    syncRecalls();
+    if(chat.open&&data.latest>(last?.id||0))refresh();
+  }
+  async function localSummary(){
+    const role=me;
+    try{const data=await store.summary(role);if(role===me)applySummary(data);}catch{}
+  }
+  function canRead(){
+    return chat.open&&!q('#memory').open&&!actions.open&&!view.open&&!document.hidden&&last&&nearEnd();
+  }
+  async function markRead() {
+    if(!canRead())return;
+    latest.hidden=true;
+    if(!summary||summary.seen>=last.id||acknowledging)return;
+    const role=me,id=last.id;acknowledging=true;
+    try{const data=await store.seen(role,id);if(me===role)applySummary(data);}
+    catch{ /* Retry on the next visible history refresh. */ }
+    finally{acknowledging=false;if(last&&last.id>id)markRead();}
   }
   function bottom() { history.scrollTop = history.scrollHeight; markRead(); }
   function resize() {
@@ -189,26 +296,20 @@ function mountChat(token) {
     pair = next;
     if (me !== next.me) {
       me = next.me; other = me==='cat'?'dog':'cat';
-      incoming = seen = 0;
-      try { seen = Number(localStorage.getItem(readKey())) || 0; } catch {}
-      clearDraft();
-      if (!token) {
-        const role = me;
-        store.incoming(other).then(n => { if (role===me) showUnread(n); }).catch(()=>{});
-      }
+      summary=null;clearDraft();
     }
-    showUnread(next.incoming || 0);
+    if(token)applySummary(next.chat);else localSummary();
     q('#chat-title').textContent = pair[other].name;
     q('[data-chat-info]').textContent = token ? '我们的小窝' : `本机体验 · 我是${pair[me].name}`;
-    open.disabled = false;
-    if (chat.open && incoming > (last?.id || 0)) refresh();
+    open.disabled=quick.disabled=false;
   }
-  function preview(url) {
+  function preview(url,id) {
+    view.dataset.id=id;
     view.querySelector('img').src = url;
     view.showModal();
   }
   view.onclick = () => view.close();
-  view.onclose = () => view.querySelector('img').removeAttribute('src');
+  view.onclose = () => {view.querySelector('img').removeAttribute('src');markRead();};
   function photoButton(id, inMemory) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'chat-image'; btn.textContent = '照片加载中…';
@@ -217,11 +318,11 @@ function mountChat(token) {
       btn.disabled = true;
       try {
         const blob = await store.image(id);
-        if (!chat.open || epoch !== session) return;
-        const url = URL.createObjectURL(blob); urls.add(url);
+        if (!chat.open || epoch !== session || removed.has(id)) return;
+        const url = URL.createObjectURL(blob); urls.set(url,id);
         const img = new Image(); img.alt = '聊天照片，点开大图'; img.src = url;
         await img.decode();
-        btn.replaceChildren(img); btn.onclick = () => preview(url);
+        if(!removed.has(id)){btn.replaceChildren(img);btn.onclick=()=>preview(url,id);}
       } catch { btn.textContent = '点此重新加载照片'; btn.onclick = load; }
       finally { btn.disabled = false; }
     }
@@ -240,23 +341,99 @@ function mountChat(token) {
       date.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
     return time;
   }
+  function excerpt(item){
+    if(item.recalled||removed.has(item.id))return '原消息已撤回';
+    const who=item.sender===me?'我':pair[other].name;
+    return `${who}：${item.hasImage?'[图片] ':''}${Array.from(item.text).slice(0,80).join('')}`;
+  }
+  function setQuote(item){
+    quote=item;clientId=null;reply.hidden=!item;
+    const preview=reply.querySelector('div');preview.replaceChildren();
+    if(item)writeMessage(preview,excerpt(item));
+  }
+  function tombstone(item){
+    const node=document.createElement('div');node.className='chat-recalled';
+    node.textContent=(item.sender===me?'你':pair[other].name)+'撤回了一条消息';
+    return node;
+  }
+  function removeMessage(id){
+    const end=nearEnd();removed.add(id);
+    if(selected?.id===id)actions.close();
+    if(quote?.id===id){setQuote(null);error('原消息已撤回，草稿已保留。');}
+    const node=log.querySelector(`[data-message="${id}"]`);
+    if(node)node.replaceWith(tombstone({sender:node.classList.contains('mine')?me:other}));
+    for(const b of log.querySelectorAll(`[data-quote="${id}"]`)){
+      b.disabled=true;b.textContent='原消息已撤回';
+    }
+    if(Number(view.dataset.id)===id)view.close();
+    for(const [url,key] of urls)if(key===id){URL.revokeObjectURL(url);urls.delete(url);}
+    if(end&&chat.open)bottom();
+  }
+  function menu(item){
+    if(actions.open||removed.has(item.id))return;
+    selected=item;
+    const label=actions.querySelector('p');label.replaceChildren();writeMessage(label,excerpt(item));
+    actions.querySelector('[data-recall]').hidden=item.sender!==me||Date.now()-item.sentAt>120000;
+    actions.querySelector('[data-copy]').hidden=!item.text;
+    actions.querySelector('[data-confirm]').hidden=true;
+    actions.querySelector('.message-options').hidden=false;
+    actions.showModal();
+  }
+  actions.onclose=()=>{selected=null;actions.querySelector('p').replaceChildren();markRead();};
+  q('[data-cancel]').onclick=()=>actions.close();
+  q('[data-reply]').onclick=()=>{setQuote(selected);actions.close();input.focus();};
+  reply.querySelector('button').onclick=()=>setQuote(null);
+  q('[data-copy]').onclick=async()=>{
+    try{await navigator.clipboard.writeText(selected.text);actions.close();}
+    catch{actions.close();error('复制失败，请长按文字选择复制。');}
+  };
+  q('[data-collect]').onclick=()=>{const id=selected.id;actions.close();memory.open(id);};
+  q('[data-recall]').onclick=()=>{q('.message-options').hidden=true;q('[data-confirm]').hidden=false;};
+  q('[data-confirm]').onclick=async e=>{
+    const btn=e.currentTarget,id=selected.id;btn.disabled=true;
+    try{const data=await store.recall(me,id);actions.close();applySummary(data);}
+    catch(err){actions.close();error(err.message==='409'?'已超过 2 分钟，不能撤回了。':'撤回失败，请重试。');}
+    finally{btn.disabled=false;}
+  };
+  function jump(id){
+    const target=log.querySelector(`[data-message="${id}"]`);
+    if(!target){memory.open(id);return;}
+    target.scrollIntoView({block:'center'});target.classList.add('origin');
+    setTimeout(()=>target.classList.remove('origin'),1400);
+  }
   function row(item, inMemory=false) {
+    if(item.recalled||removed.has(item.id))return tombstone(item);
     const node = document.createElement('div'), bubble = document.createElement('div'), img = petAvatar(item.sender);
     node.className = 'chat-row'+(item.sender === me ? ' mine' : '');
     img.className = 'chat-avatar '+item.sender;
     img.alt = item.sender === me ? '我' : pair[other].name;
     bubble.className = 'bubble';
+    if(item.quote&&!inMemory){
+      const b=document.createElement('button');b.className='quote';b.dataset.quote=item.quote.id;
+      writeMessage(b,excerpt(item.quote));b.disabled=!!item.quote.recalled||removed.has(item.quote.id);
+      b.onclick=()=>jump(item.quote.id);bubble.append(b);
+    }
     if (item.hasImage) {bubble.classList.add('picture');bubble.append(photoButton(item.id,inMemory));}
     if (item.text) {
       const text = document.createElement('span'); writeMessage(text,item.text);
-      if (!item.hasImage && text.childNodes.length===1 && text.firstElementChild) bubble.classList.add('single');
+      if (!item.quote && !item.hasImage && text.childNodes.length===1 && text.firstElementChild) bubble.classList.add('single');
       bubble.append(text);
     }
     node.append(img,bubble);
     if(!inMemory) {
       const action=document.createElement('button');
-      action.className='mem-save';action.textContent='···';action.setAttribute('aria-label','查看或收藏这条消息');
-      action.onclick=()=>memory.open(item.id);node.append(action);
+      node.dataset.message=item.id;
+      action.className='mem-save';action.textContent='···';action.setAttribute('aria-label','消息操作');
+      action.onclick=()=>menu(item);node.append(action);
+      if(item.sender===me){
+        const state=document.createElement('small');state.dataset.receipt=item.id;
+        const avatar=document.createElement('div');avatar.className='chat-author';img.replaceWith(avatar);avatar.append(img,state);
+      }
+      let press;
+      const cancel=()=>clearTimeout(press);
+      bubble.onpointerdown=e=>{if(e.button===0)press=setTimeout(()=>menu(item),500);};
+      for(const event of ['pointerup','pointercancel','pointermove','pointerleave'])bubble.addEventListener(event,cancel);
+      bubble.oncontextmenu=e=>{e.preventDefault();cancel();menu(item);};
     }
     return node;
   }
@@ -276,6 +453,7 @@ function mountChat(token) {
       if (!prepend) last = items[items.length-1];
     }
     q('.chat-empty').hidden = !!last;
+    if(summary)receipts();
   }
   async function refresh(goDown=false) {
     if (!chat.open || document.hidden) return;
@@ -362,6 +540,7 @@ function mountChat(token) {
     input.setAttribute('aria-readonly',String(saving));
     q('[data-photo]').disabled = saving || preparing;
     attachment.querySelector('button').disabled = saving;
+    reply.querySelector('button').disabled=saving;q('[data-reply]').disabled=saving;
   }
   function clearAttachment() {
     const img = attachment.querySelector('img');
@@ -370,7 +549,7 @@ function mountChat(token) {
     draftImage = null; clientId = null; updateSend();
   }
   function clearDraft() {
-    input.replaceChildren();caret=null;draftText='';clearAttachment();toggleFaces(false);error('');
+    setQuote(null);input.replaceChildren();caret=null;draftText='';clearAttachment();toggleFaces(false);error('');
   }
   function changed() {
     draftText=editorText(input);
@@ -421,7 +600,7 @@ function mountChat(token) {
     saving=true;updateSend();error('');
     clientId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     try {
-      await store.send(sender,{clientId,text:draftText.trim(),image:draftImage});
+      await store.send(sender,{clientId,text:draftText.trim(),image:draftImage,replyTo:quote?.id});
       if (me===sender) {clearDraft();bottom();await refresh(true);}
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
     finally {saving=false;updateSend();}
@@ -429,7 +608,9 @@ function mountChat(token) {
   const memory=mountMemory({token,store,avatar:petAvatar,pair:()=>pair,row:item=>row(item,true)});
   q('#memory').addEventListener('close',markRead);
   q('[data-memory]').onclick=()=>memory.open();
-  open.onclick=()=>{
+  open.onclick=quick.onclick=()=>{
+    if(chat.open)return;
+    q('[data-close]').setAttribute('aria-label',document.querySelector('#pw-game').hidden?'关闭聊天':'返回游戏');
     chat.showModal();resize();refresh(true);
   };
   q('[data-close]').onclick=()=>chat.close();
@@ -437,15 +618,16 @@ function mountChat(token) {
     memory.close();
     session++;first=last=undefined;reading=rerun=false;
     log.replaceChildren();older.hidden=latest.hidden=q('.chat-empty').hidden=true;
-    toggleFaces(false);urls.forEach(url=>URL.revokeObjectURL(url));urls.clear();
+    toggleFaces(false);urls.forEach((id,url)=>URL.revokeObjectURL(url));urls.clear();
   };
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){refresh();if(summary)badges(summary.unread);}
+  });
   setInterval(()=>{
     if (document.hidden || !me) return;
     if (chat.open) refresh();
-    else if (!token) {
-      const role=me;store.incoming(other).then(n=>{if(role===me)showUnread(n);}).catch(()=>{});
-    }
+    if(!token)localSummary();
+    syncRecalls();
   },token?15000:2500);
   return {setPair};
 }

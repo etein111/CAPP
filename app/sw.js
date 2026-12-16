@@ -5,17 +5,25 @@ self.addEventListener('install',event=>{
 });
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push',event=>{
-  event.waitUntil(self.registration.showNotification('我们的小窝',{
-    body:'收到了一条新消息，点开看看吧。',icon:'/icon-192.png',tag:'little-home-chat'
-  }));
+  let payload={};
+  try{payload=event.data.json();}catch{} // Also accept older 'chat' pushes.
+  const game=payload.kind==='invite',unread=payload.unread||1;
+  event.waitUntil(Promise.all([
+    self.registration.showNotification('我们的小窝',{
+      body:game?'收到了一份双人游戏邀请。':`你有 ${unread} 条未读消息，点开看看吧。`,
+      icon:'/icon-192.png',tag:game?'little-home-invite':'little-home-chat',data:{game}
+    }),
+    game?null:self.navigator.setAppBadge?.(unread).catch(()=>{})
+  ]));
 });
 self.addEventListener('notificationclick',event=>{
   event.notification.close();
   event.waitUntil((async()=>{
     const [page]=await self.clients.matchAll({type:'window'});
-    if(!page)return self.clients.openWindow('/?app=1#chat');
+    const target=event.notification.data?.game?'invite':'chat';
+    if(!page)return self.clients.openWindow('/?app=1#'+target);
     await page.focus();
-    page.postMessage('open-chat');
+    page.postMessage('open-'+target);
   })());
 });
 self.addEventListener('fetch',event=>{

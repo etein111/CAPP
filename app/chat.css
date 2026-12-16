@@ -64,3 +64,32 @@ body:has(#chat[open]) {overflow:hidden}
 #photo-view button {right:12px;top:max(12px,env(safe-area-inset-top));z-index:1}
 #photo-view img {max-width:100%;max-height:100%;object-fit:contain;min-height:0;min-width:0}
 @media(max-height:500px) {#chat .chat-top {padding:3px 8px}#chat .chat-attachment img {width:46px;height:46px}}
+/* The shared chat stays above the game without floating over the board. */
+#pet-couple-world nav:has([data-page=home][aria-pressed=false]) {position:sticky;top:env(safe-area-inset-top,0);z-index:12;grid-template-columns:minmax(42px,1fr) minmax(82px,1.5fr) minmax(48px,1fr) 44px;box-shadow:0 4px 14px #603b2410}
+#pet-couple-world nav:has([data-page=game][aria-pressed=true]):has(#sound-open:not([hidden])) {grid-template-columns:minmax(42px,1fr) minmax(82px,1.5fr) minmax(48px,1fr) 44px 44px}
+#pet-couple-world nav:has([data-page=home][aria-pressed=true]) #quick-chat,#pet-couple-world nav #sound-open span {display:none}
+#pet-couple-world nav [data-page] {padding:0;white-space:nowrap}
+#pet-couple-world nav #quick-chat {position:relative;background:var(--p-peach);display:grid;place-items:center}
+#quick-chat svg {width:25px}
+#chat-open [data-unread],#quick-chat [data-unread] {position:absolute;right:-4px;top:-4px;min-width:20px;width:auto;height:20px;padding:0 4px;line-height:16px;font-size:11px;font-weight:700;color:white;background:#d6483b;border:2px solid var(--p-paper);border-radius:14px}
+#pet-couple-world nav .has-message:after {content:'';display:inline-block;width:7px;height:7px;background:#d6483b;border-radius:50%;margin:0 0 6px 3px}
+@media(max-width:365px){#pet-couple-world nav [data-page]{font-size:12px}}
+#chat .chat-author {flex:none;display:grid;justify-items:center;gap:2px}
+#chat [data-receipt] {font-size:11px}
+#chat [data-receipt].read {color:light-dark(#52785d,#afd8af)}
+#chat .chat-recalled {margin:14px auto;text-align:center;font-size:12px;color:var(--p-muted)}
+#chat .bubble {-webkit-touch-callout:none}
+#chat .bubble .quote,#chat .chat-reply,#chat #message-actions p {display:block;max-width:100%;min-height:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:8px;border-left:3px solid var(--p-accent);padding:6px 9px;font-size:13px;background:color-mix(in srgb,var(--p-ink) 6%,transparent);color:var(--p-muted);margin-bottom:6px}
+#chat .bubble .quote{max-width:min(100%,53vw,235px);width:100%}
+#chat .chat-reply {display:flex;align-items:center;justify-content:space-between;padding-block:0;padding-right:0;margin-inline:5px}
+#chat .chat-reply div {text-overflow:ellipsis;overflow:hidden}
+#chat .origin .bubble {outline:2px solid var(--p-accent);outline-offset:2px}
+#message-actions {position:fixed;inset:auto 0 max(12px,env(safe-area-inset-bottom));margin:0 auto;width:min(94vw,410px);border:1px solid var(--p-line);background:var(--p-paper);color:var(--p-ink);border-radius:24px;padding:16px;box-shadow:0 8px 30px #432e2433}
+#message-actions::backdrop {background:#39231950}
+#message-actions .message-options {display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+#chat #message-actions button {width:100%;border-radius:13px;background:var(--p-bg);font-size:15px;font-weight:600}
+#chat #message-actions [data-cancel] {background:none;margin-top:6px;color:var(--p-muted)}
+#chat #message-actions :is([data-recall],[data-confirm]) {color:light-dark(#a13a38,#ffaba1);background:var(--p-peach)}
+#chat .chat-top:has(#chat-alerts:not([hidden])) {grid-template-columns:44px minmax(0,1fr) 44px 48px;gap:4px}
+#chat #chat-alerts {color:var(--p-muted);border-radius:16px}
+#chat #chat-alerts[aria-pressed=true] {background:var(--p-peach);color:var(--p-accent)}
