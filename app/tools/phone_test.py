@@ -35,7 +35,7 @@ def dashboard(origin, tokens):
     day = int(time.time() // 86400)
     expires = datetime.fromtimestamp((day + 2) * 86400).strftime('%m 月 %d 日 %H:%M')
     cards = ''
-    for role, name in [('cat', '三花猫'), ('dog', '萨摩耶')]:
+    for role, name in [('cat', '土松'), ('dog', '猪猪')]:
         pin = phone.code(tokens[role], day)
         link = f'{origin}/?app=1#pair={pin}'
         qr = segno.make_qr(link, error='m').png_data_uri(scale=7, dark='#432e25')

@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <!-- Icons share a cocoa pencil outline, 96-unit canvas and rounded joints. -->
+  <symbol id="closet" viewBox="0 0 96 96">
+    <path fill="#ffbcad" d="M32 14Q48 38 64 14L75 18 91 40 76 52 69 45 71 81Q48 87 25 81L27 45 20 52 5 40 21 18Z"/>
+    <path fill="#fff6d7" d="M48 63Q28 49 41 44Q45 42 48 47Q53 40 59 45Q66 51 48 63Z"/>
+  </symbol>
   <symbol id="heart" viewBox="0 0 96 96">
     <path fill="#ffada7" d="M48 82C31 70 5 54 8 32Q13 4 39 17L48 26Q63 4 81 21C104 47 65 70 48 82Z"/>
     <path stroke="#fff9eb" stroke-width="6" d="M20 37Q19 27 29 26"/>

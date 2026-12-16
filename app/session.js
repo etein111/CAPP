@@ -1,11 +1,27 @@
 // Local preview and a paired session share the same UI. Only the server assigns a paired identity.
 const statusKey='capp.presence.v1', localRole='capp.preview.role', deviceKey='capp.pair.token';
-const defaultPair = {cat:{name:'三花',pose:'cat-work'}, dog:{name:'萨摩耶',pose:'samoyed-calligraphy'}};
+const defaultPair = {cat:{name:'土松',pose:'tusong-idle',position:[3,33,79]}, dog:{name:'猪猪',pose:'pig-idle',position:[3,67,79]}};
 function localPair(){
   const pair=structuredClone(defaultPair);
+  // Keep the saved activity and custom nickname when upgrading the local demo.
+  try {
+    if(!localStorage.getItem('capp.tusong-pig')){
+      for(const role of ['cat','dog']){
+        const key=statusKey+'.'+role,data=JSON.parse(localStorage.getItem(key));
+        if(!validPetPose(role,data?.pose))continue;
+        data.pose=defaultPair[role].pose.split('-')[0]+'-'+data.pose.split('-')[1];
+        if(data.name===(role==='cat'?'三花':'萨摩耶'))data.name=defaultPair[role].name;
+        localStorage.setItem(key,JSON.stringify(data));
+      }
+      localStorage.setItem('capp.tusong-pig','1');
+    }
+  }catch{}
   for(const p of ['cat','dog']){
     try { const data=JSON.parse(localStorage.getItem(statusKey+'.'+p));
-      if (validPetPose(p,data?.pose) && typeof data.name==='string' && data.name.trim()) pair[p]={pose:data.pose,name:data.name.trim().slice(0,8)};
+      if (validPetPose(p,data?.pose) && typeof data.name==='string' && data.name.trim()) {
+        pair[p]={pose:data.pose,name:data.name.trim().slice(0,8)};
+        if(Array.isArray(data.position))pair[p].position=data.position;
+      }
     }catch{}
   }
   return pair;
@@ -53,7 +69,7 @@ function pairedSession(token){
     }
   },
     async save(role,data){
-      if (role!==current?.me) throw Error('role');
+      if (saving||role!==current?.me) throw Error('role');
       saving=true;serial++;
       try { current=await request(data);session.connection='已同步';render(current);return current; }
       catch(e){session.connection='等待重连';render(current);throw e;}
@@ -94,7 +110,7 @@ function launchPresence(onPair,token=''){
   const listen=store.listen;
   store.listen=fn=>listen(pair=>{
     document.getElementById('connecting').hidden=true;document.getElementById('both-now').hidden=false;
-    updatePetAvatars(pair);onPair(pair,token);chat.setPair(pair);fn(pair);
+    updatePetAvatars(pair);onPair(pair,token,store);chat.setPair(pair);fn(pair);
     updateWidget(pair);
     window.dispatchEvent(new Event('capp-ready'));
   });

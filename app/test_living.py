@@ -1,5 +1,7 @@
 """Two authenticated phones, restarts, stale edits and redemption invariants."""
 import unittest
+import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 import test_chat
 
@@ -37,6 +39,59 @@ class Household(unittest.TestCase):
         home=self.call('cat','/api/play')
         self.assertEqual(home['life']['placed'],[0,None,None,None])
         self.assertEqual((home['stars'],home['life']['weather']),(14,3))
+
+    def test_room_migration_and_personal_walk(self):
+        self.tearDown()
+        with sqlite3.connect(self.path) as db:
+            db.execute('DROP TABLE home_upgrades')
+            db.execute('DROP TABLE room_positions')
+            db.execute("UPDATE pets SET name='松饼',pose='cat-game' WHERE role='cat'")
+            db.execute("UPDATE pets SET name='萨摩耶',pose='samoyed-calligraphy' WHERE role='dog'")
+        self.start_server()
+        url='/api/status'
+        before=self.call('cat',url)
+        self.assertEqual(before['cat'],dict(name='松饼',pose='tusong-game'))
+        self.assertEqual(before['dog'],dict(name='猪猪',pose='pig-calligraphy'))
+        point=dict(name='松饼',pose='tusong-idle',position=[2,42,77])
+        self.call('cat',url,point)
+        for bad in [[1,0,81],[5,50,80],[0,60,30],[True,66,80]]:
+            self.call('cat',url,dict(point,position=bad),expect=400)
+        self.call('cat',url,dict(point,pose='tusong-cook'),expect=400)
+        self.tearDown();self.start_server()
+        pair=self.call('dog',url)
+        self.assertEqual(pair['cat'],point)
+        self.assertEqual(pair['dog'],before['dog'])
+        self.assertNotIn('position',self.call('cat',url,before['cat'])['cat'])
+
+    def test_shared_layout_conflict_and_inventory(self):
+        self.action('cat','buy',0)
+        self.action('dog','place',0,1)
+        items=[None]*12
+        items[0]=[1,15,69,0]
+        styles=[[0,n,0] for n in (1,2,0,3,0)]
+        old=json.dumps(dict(items=items,styles=styles),separators=(',',':'))
+        items[2]=[0,15,70,0]
+        self.action('cat','decorate',old,items,styles,expect=400)
+        items[2]=None
+        items[10]=[1,19,70,1]
+        self.action('cat','decorate',old,items,styles,expect=400)
+        items[10]=[1,80,70,1]
+        styles[4]=[3,2,1]
+        self.action('cat','decorate',old,items,styles)
+        self.action('dog','decorate',old,[None]*12,styles,expect=400)
+        self.tearDown();self.start_server()
+        self.assertEqual(self.call('dog','/api/play')['life']['layout'],dict(items=items,styles=styles))
+
+    def test_closet_shared_home_separate_owners(self):
+        for invalid in [(1,1,1,1),(0,4,0,0),(0,0,4,0),(0,0,0,4),(0,-1,1,1),(0,True,2,3)]:
+            self.action('cat','dress',*invalid,expect=400)
+        self.action('cat','dress',0,3,1,2)
+        self.assertEqual(self.call('dog','/api/play')['life']['looks'][0],[3,1,2])
+        self.action('dog','dress',1,2,2,0)
+        self.tearDown();self.start_server()
+        self.assertEqual(self.call('cat','/api/play')['life']['looks'],[[3,1,2],[2,2,0]])
+        self.action('cat','dress',0,0,0,0)
+        self.assertEqual(self.call('dog','/api/play')['life']['looks'],[[0,0,0],[2,2,0]])
 
     def test_calendar_and_wishes(self):
         self.action('cat','event',None,'见面',0,'2026-02-29','08:00',expect=400)

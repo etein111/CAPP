@@ -1,16 +1,22 @@
 // One household ledger. Date.now runs in the trusted engine for paired homes.
 const Living=(()=>{
+  // Stable IDs: [headpiece, clothing, sparkle]. 4 is the original blind-box gift.
+  const outfits=['原装','莓果奶霜','海盐水手','月光兔兔',null];
+  function look(l,p){
+    const a=[...(l.looks?.[p]||[0,0,0])];
+    if(l.worn[p])a[p]=4;
+    return a;
+  }
   const weather=['随日子','晴空','小雨','飘雪','晚霞','星夜'];
   const gestures=['抱一抱','摸摸头','送咖啡','留便签','盖被子','送花'];
   const categories=['见面','约会','纪念日','生日','考试','工作','其他'];
-  const places=['客厅','卧室','厨房','玄关'];
-  const slots=[[63,89,12],[11,37,11],[84,41,11],[34,88,12]];
+  const places=['客厅','卧室','厨房','玄关','卫生间'];
   // [name, cost, growth level, symbol]; blind-box pieces have no store price.
   const catalog=[
     ['向日葵花篮',4,1,'basket'],['牛奶猫窝',6,1,'bed'],['星星夜灯',8,1,'lamp'],
     ['木头小画架',9,2,'easel'],['抹茶唱片机',12,2,'gram'],['奶油蛋糕车',14,3,'cart'],
     ['海盐水族箱',16,4,'tank'],['旅行行李箱',18,5,'case'],['云朵地毯',null,1,'cloud'],
-    ['双人拍立得相框',null,1,'frame']
+    ['双人拍立得相框',null,1,'frame'],['午后茶桌',null,1,'tea'],['花盆龟背竹',null,1,'plant']
   ];
   const levels=['初来乍到','形影相随','心有灵犀','甜蜜搭档','小窝守护者'];
   const steps=[0,10,28,56,96];
@@ -26,7 +32,19 @@ const Living=(()=>{
       daily:['',''],owned:[],placed:[null,null,null,null],worn:[false,false],won:[]};
   }
   function own(s,i){
-    return i===8||i===9?s.collection.includes(i-6):get(s).owned.includes(i);
+    return i===10||i===11|| (i===8||i===9?s.collection.includes(i-6):get(s).owned.includes(i));
+  }
+  // One entry per item (room, floor anchor, facing). Legacy homes kept one ID per room.
+  function layout(l){
+    if(l.layout)return l.layout;
+    const items=catalog.map(()=>null);
+    l.placed.forEach((id,r)=>{if(id!==null)items[id]=[r,15,69,0]});
+    return {items,styles:places.map((_,r)=>[0,[1,2,0,3,0][r],0])};
+  }
+  function fits(items,i,point){
+    const [room,x,y]=point;
+    return i===8||items.every((other,j)=>!other||i===j||j===8||other[0]!==room||
+      Math.abs(x-other[1])>=20||Math.abs(y-other[2])>=15);
   }
   function progress(s,points,kind){
     const l=get(s);
@@ -71,9 +89,45 @@ const Living=(()=>{
       s.stars-=price;l.owned.push(id);return;
     }
     if(op==='place'){
-      check(valid(a,places)&&(id===null||valid(id,catalog)&&own(s,id)));
+      check(valid(a,places)&&a<4&&(id===null||valid(id,catalog)&&own(s,id)));
+      if(l.layout){
+        const items=l.layout.items;
+        if(l.placed[a]!==null)items[l.placed[a]]=null;
+        if(id!==null){
+          const point=[a,15,69,0];
+          check(fits(items,id,point),'请在装修中选择空位。');
+          items[id]=point;
+        }
+      }
       l.placed=l.placed.map(i=>i===id?null:i);
       l.placed[a]=id;return;
+    }
+    if(op==='decorate'){
+      const list=(x,n)=>Array.isArray(x)&&x.length===n;
+      const range=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max;
+      check(id===JSON.stringify(layout(l)),'对方已更新装修，请重新打开。');
+      check(list(a,catalog.length)&&list(b,places.length));
+      for(const style of b)check(list(style,3)&&style.every(n=>range(n,0,3)));
+      a.forEach((point,i)=>{
+        if(point===null)return;
+        check(own(s,i)&&list(point,4)&&valid(point[0],places)&&range(point[1],13,87)&&
+          range(point[2],62,94)&&range(point[3],0,1));
+      });
+      a.forEach((point,i)=>{if(point)check(fits(a,i,point),'家具挤在一起啦。')});
+      l.layout={items:a,styles:b};
+      l.placed=l.placed.map((_,r)=>{const i=a.findIndex(pt=>pt?.[0]===r);return i<0?null:i});
+      return;
+    }
+    if(op==='dress'){
+      const free=i=>valid(i,outfits)&&outfits[i]!==null;
+      check(id===p && free(c));
+      for(const [slot,i] of [a,b].entries()){
+        check(free(i)||(slot===p&&i===4&&s.collection.includes(p)));
+      }
+      l.looks??=[[0,0,0],[0,0,0]];
+      l.looks[p]=[a===4?0:a,b===4?0:b,c];
+      l.worn[p]=[a,b][p]===4;
+      return;
     }
     if(op==='wear'){
       check(id===p&&s.collection.includes(p));l.worn[p]=!l.worn[p];return;
@@ -116,5 +170,5 @@ const Living=(()=>{
     }
     check(false);
   }
-  return {weather,gestures,categories,places,slots,catalog,levels,steps,level,day,timestamp,get,own,action,progress};
+  return {outfits,look,weather,gestures,categories,places,layout,fits,catalog,levels,steps,level,day,timestamp,get,own,action,progress};
 })();

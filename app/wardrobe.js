@@ -1,0 +1,197 @@
+// One registration per pose, regardless of how many pieces are in the closet.
+// [hat pivot x/y, angle, scale, badge x/y, visible cloth contour]. Units: 288px.
+const Wardrobe=(()=>{
+  const rig={
+    'pig-idle':[146,53,0,1,145,179,'M94 155Q146 178 196 155L195 190Q145 207 94 190Z'],
+    'pig-work':[138,87,-3,1,151,189,'M75 178Q123 193 165 181L153 209Q136 185 110 192L80 187Z'],
+    'pig-game':[145,52,0,.85,144,201,'M91 185Q106 208 134 193L156 193Q180 209 195 183L198 202Q169 228 97 209Z'],
+    'pig-calligraphy':[139,77,0,1,138,198,'M101 177Q149 189 184 178L186 198Q156 191 155 218H111Z'],
+    'pig-school':[152,53,-6,1,171,171,'M141 155Q176 157 196 145Q186 169 200 180L154 193L136 182Z'],
+    'pig-sleep':[143,68,-6,1,164,192,'M86 201Q88 181 110 172L138 161L175 154Q197 172 213 154Q257 193 232 214Q85 241 86 201Z'],
+    'pig-eat':[145,42,1,.89,110,167,'M103 146L136 151Q108 162 116 191L87 187Z'],
+    'pig-cook':[104,70,-12,.65,139,171,'M110 155Q139 166 167 156L159 183L120 181Z'],
+    'tusong-idle':[161,71,-7,1,178,187,'M140 174Q176 181 211 165Q207 187 178 205Z'],
+    'tusong-work':[155,105,-7,1,133,190,'M110 184L155 192Q131 192 126 212L102 216Z'],
+    'tusong-game':[153,69,2,.88,114,185,'M97 169L124 173Q110 198 127 214L100 212Z'],
+    'tusong-calligraphy':[153,84,1,1,151,202,'M117 183Q157 194 190 184L151 216Z'],
+    'tusong-school':[161,60,-8,.95,181,164,'M148 149Q188 155 213 141L189 181Z'],
+    'tusong-sleep':[132,66,-9,1,161,199,'M85 210Q89 179 117 174Q148 184 168 171L193 175Q213 172 212 165Q251 178 242 211Q231 232 94 222Z'],
+    'tusong-eat':[152,56,-6,.95,130,185,'M117 158L151 159Q126 180 132 197L107 203Z'],
+    'tusong-cook':[107,65,-12,.62,162,170,'M134 156L188 155L187 185L139 184Z'],
+
+    'cat-idle':[136,99,-4,1,133,197,'M78 190Q134 207 197 190L189 199Q144 194 133 215Q121 195 78 201Z'],
+    'cat-work':[151,88,-4,1,118,187,'M85 172Q116 185 152 179L145 192Q119 185 111 208L92 202L85 222Q48 223 66 201Z'],
+    'cat-game':[136,51,-4,.82,92,179,'M82 159Q96 169 107 168Q91 173 98 191L112 198Q95 201 92 222Q59 213 82 159Z'],
+    'samoyed-idle':[125,51,-13,1,155,173,'M108 156Q151 163 194 141Q205 160 201 192L176 193L167 190L145 190L132 199L117 195Q96 180 84 199Q76 181 108 156Z'],
+    'samoyed-school':[151,42,-15,.82,186,154,'M144 140Q188 144 217 130Q217 152 192 174Z'],
+    'samoyed-calligraphy':[145,67,4,1,144,191,'M110 171Q145 183 187 170Q205 185 206 206Q180 193 159 222L126 222Z'],
+    'cat-sleep':[109,77,-14,.96,191,202,'M99 212Q102 199 116 189L130 181Q162 190 162 162Q233 116 257 190Q268 220 229 220Q87 236 99 212Z'],
+    'samoyed-sleep':[98,68,-12,1,182,197,'M97 213Q99 196 119 183L126 176Q160 185 161 152Q233 118 257 195Q266 224 225 221Q95 232 97 213Z'],
+    'cat-eat':[138,39,1,.86,137,213,'M115 205Q139 212 157 204L152 224H119Z'],
+    'samoyed-eat':[140,45,-1,.87,176,156,'M165 152L198 145L196 170L181 164Z'],
+    'cat-cook':[97,61,-18,.66,134,165,'M101 150Q131 160 167 154L154 181L110 176Z'],
+    'samoyed-cook':[96,62,-18,.66,128,164,'M99 148Q132 159 163 152L148 180L108 175Z'],
+    'cat-bath':[166,60,12,.65,146,202,'M54 176Q144 195 232 176L221 206Q214 229 161 228H118Q61 230 54 176Z'],
+    'samoyed-bath':[169,61,10,.65,135,145,'M105 134Q136 140 165 134Q153 158 135 162Q119 157 105 134Z'],
+    'cat-toilet':[110,41,0,.88,102,143,'M76 133Q103 148 131 133L130 156Q104 169 77 156Z'],
+    'samoyed-toilet':[104,40,0,.86,102,144,'M76 133Q103 148 131 133L130 156Q104 169 77 156Z']
+  };
+  for(const pet of ['pig','tusong']){
+    rig[pet+'-bath']=[177,70,12,.65,...rig['cat-bath'].slice(4)];
+    rig[pet+'-toilet']=[118,46,0,.86,103,152,'M70 140Q97 158 137 140L136 165Q106 180 70 164Z'];
+  }
+  const palettes=[null,['#ff98a2','#ffdfcc','#90c98d'],['#7fc9e7','#d7f6ff','#ff866a'],['#b6a1ed','#ffedce','#ffca5e'],['#85d9bd','#dcf6d8','#ffcd54']];
+  const ink='#654336',cream='#fff9e9';
+  function costume(c,id,[head,body,fx],t=0,onlyFx=false){
+    const [x,y,angle,s,bx,by,path]=rig[id];
+    c.lineJoin=c.lineCap='round';
+    function paint(p,color,w=3,stroke=ink){
+      if(typeof p==='string')p=new Path2D(p);
+      if(color){c.fillStyle=color;c.fill(p)}
+      if(w){c.lineWidth=w;c.strokeStyle=stroke;c.stroke(p)}
+    }
+    function oval(x,y,w,h,f,l=0){const p=new Path2D();p.ellipse(x,y,w,h,0,0,7);paint(p,f,l)}
+    function badge(i,x,y,size){
+      c.save();c.translate(x,y);c.scale(size,size);
+      if(i===1){
+        paint('M0 12C-25 -3 -9 -15 0 -7C10 -16 24 -2 0 12Z','#ff647c',2);
+        paint('M-8 -8L0 -13L8 -8L0 -4Z','#91c877',1.8);
+        oval(-4,0,1.6,2,cream);oval(3,3,1.6,2,cream);
+      }else if(i===2){
+        paint('M0 10Q-16 3 -12 -5Q-9 -13 0 -6Q10 -14 13 -5Q15 3 0 10Z','#ff8a7f',2);
+        oval(-6,-4,2,1.5,cream);
+      }else paint('M0 -13L4 -5L13 -4L7 3L8 12L0 8L-9 12L-7 3L-13 -4L-4 -5Z','#ffd363',2);
+      c.restore();
+    }
+    if(body&&!onlyFx){
+      const [main,light,trim]=palettes[body],shape=new Path2D(path);
+      c.save();c.clip(shape);paint(shape,main,0);
+      if(body===1){
+        c.fillStyle='#fff5dd66';
+        for(let i=0;i<288;i+=17){c.fillRect(i,0,7,288);c.fillRect(0,i,288,7)}
+      }else if(body===2||body===4){
+        for(let i=0;i<300;i+=14)paint(`M0 ${i}q148 25 288 -11`,null,4,light);
+      }else{
+        for(let i=0;i<290;i+=18)for(let j=110;j<245;j+=16)oval(i+(j%32?6:0),j,2,2,light);
+      }
+      paint(shape,null,10,'#6c384526');c.restore();paint(shape,null,3.2);
+      if(body===2){
+        c.save();c.translate(bx,by);paint('M0 0Q-23 -14 -18 6L-14 9L0 3L14 9Q24 -12 0 0Z',trim,2);c.restore();
+      }
+      badge(body,bx,by,id.endsWith('sleep')?1.15:.78);
+    }
+    if(head&&!onlyFx){
+      c.save();c.translate(x,y);c.rotate(angle*Math.PI/180);c.scale(s,s);
+      const [main,light,trim]=palettes[head===4?1:head];
+      if(head===3){
+        for(const sign of [-1,1]){
+          c.save();c.scale(sign,1);paint('M4 -12C1 -50 36 -51 22 -12Z',cream,3.4);
+          paint('M10 -15Q15 -37 20 -33Q24 -29 16 -15Z','#ffbfbc',0);c.restore();
+        }
+        paint('M-39 2C-39 -24 36 -29 39 2Q0 16 -39 2Z',main,3.7);
+        paint('M-31 0Q0 8 30 0',null,3,light);badge(3,0,-4,.95);
+      }else if(head===2){
+        paint('M-36 -6C-65 -33 58 -39 35 -6L30 4H-29Z',cream,3.7);
+        paint('M-34 -9Q0 -3 34 -9L31 4Q0 13 -31 4Z',main,3);
+        paint('M-6 -18Q0 -22 6 -18',null,4,main);badge(2,1,-2,.82);
+      }else{
+        paint('M-39 -2C-47 -30 28 -41 40 -9Q44 9 7 9Q-34 11 -39 -2Z',head===4?'#fa6e76':main,3.6);
+        paint('M-34 0Q0 7 34 -3Q34 16 -31 10Z',light,2.6);
+        paint('M-18 -23Q-10 -34 -4 -29Q0 -38 7 -30Q16 -34 22 -24L8 -23L4 -18L-3 -22L-12 -18Z',trim,2.8);
+        for(const [u,v] of [[-25,-11],[-11,-7],[7,-11],[22,-9]])oval(u,v,2,3,cream);
+      }
+      c.restore();
+    }
+    if(fx&&onlyFx){
+      for(let i=0;i<3;i++)badge(fx,[35,244,54][i], [111,87,64][i]+6*Math.sin(t+i*2),.55+.19*Math.cos(t+i));
+    }
+  }
+  // Bilinear interpolation of a 25 x 25 inverse displacement field. Each vertex
+  // is in eighths of a pixel. Cloth and fur are sampled together, never on two clocks.
+  function warp(src,out,grid,index){
+    const start=6+index*1250;
+    for(let y=0;y<288;y++){
+      const v=(y%12)/12,base=start+Math.floor(y/12)*50;
+      const delta=i=>(grid[i]*(1-v)+grid[i+50]*v)/8;
+      let dx=delta(base),dy=delta(base+1);
+      for(let x=0;x<288;x+=12){
+        const j=base+x/6+2,nx=delta(j),ny=delta(j+1);
+        for(let k=0;k<12;k++){
+          const u=k/12,px=Math.round(x+k-dx-(nx-dx)*u),py=Math.round(y-dy-(ny-dy)*u);
+          out[y*288+x+k]=px<0||py<0||px>=288||py>=288?0:src[py*288+px];
+        }
+        dx=nx;dy=ny;
+      }
+    }
+  }
+  const grids=new Map();
+  function motion(id){
+    if(!grids.has(id))grids.set(id,fetch(`motion/${id}.rig`).then(async r=>{
+      const g=new Uint8Array(await r.arrayBuffer());
+      if(!r.ok||g[0]!==1||!g[1]||g.length!==6+1250*g[1])throw Error(id);
+      return g;
+    }).catch(()=>{grids.delete(id);return null}));
+    return grids.get(id);
+  }
+  const active=new Map(),keys=new WeakMap();
+  let timer;
+  function tick(){
+    const now=performance.now();
+    for(const [img,draw] of active){
+      if(!img.isConnected)active.delete(img);
+      else if(!document.hidden&&img.nextElementSibling?.getClientRects().length)draw(now);
+    }
+    if(!active.size){clearInterval(timer);timer=null}
+  }
+  async function dress(img,id,look,still){
+    const key=[id,...look,still].join(':');
+    if(keys.get(img)===key)return;
+    keys.set(img,key);active.delete(img);
+    if(img.nextElementSibling?.classList.contains('dressed'))img.nextElementSibling.remove();
+    img.classList.remove('undercoat');
+    if(!rig[id]||!look.some(Boolean))return;
+    const art=new Image();art.src=`../design/pet-states-v1/${id}.png`;
+    const pending=still||location.protocol==='file:'?null:motion(id);
+    try{await art.decode()}catch{keys.delete(img);return}
+    if(!img.isConnected||keys.get(img)!==key)return;
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=288;
+    canvas.className='dressed';canvas.setAttribute('aria-hidden','true');
+    const c=canvas.getContext('2d',{willReadFrequently:true});
+    c.drawImage(art,0,0,288,288);costume(c,id,look);
+    img.after(canvas);img.classList.add('undercoat');
+    const pixels=()=>new Uint32Array(c.getImageData(0,0,288,288).data.buffer);
+    if(still||location.protocol==='file:'){costume(c,id,look,0,true);return}
+    const src=pixels();
+    const data=await pending;
+    if(!img.isConnected||keys.get(img)!==key)return;
+    if(!data){costume(c,id,look,0,true);return}
+    const grid=new Int8Array(data.buffer),result=c.createImageData(288,288),out=new Uint32Array(result.data.buffer);
+    let blink=src;
+    if(data[2]){
+      for(const i of [2,4]){
+        const x=data[i],y=data[i+1];
+        const radius=id.startsWith('pig-')?7:9;
+        c.save();c.beginPath();c.ellipse(x,y,radius,10,0,0,7);c.clip();
+        c.drawImage(canvas,x+radius,y-10,1,20,x-radius,y-10,radius*2,20);c.restore();
+        c.beginPath();c.moveTo(x-6,y-1);c.quadraticCurveTo(x,y+4,x+6,y-1);c.strokeStyle=ink;c.lineWidth=3;c.stroke();
+      }
+      blink=pixels();
+    }
+    const draw=now=>{
+      const i=Math.floor(now/83)%data[1];
+      warp(i===data[1]-9||i===data[1]-8?blink:src,out,grid,i);
+      c.putImageData(result,0,0);costume(c,id,look,i*2*Math.PI/data[1],true);
+    };
+    draw(performance.now());active.set(img,draw);timer??=setInterval(tick,83);
+  }
+  let looks=[[0,0,0],[0,0,0]],paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function refresh(){
+    for(const img of document.querySelectorAll('#both-now img[data-motion],.house-actor img.pet-sprite')){
+      const id=img.closest('.house-actor')?.dataset.pose||img.dataset.motion?.replace(/-(loop|still)$/,'');
+      if(id)dress(img,id,looks[Number(!!img.closest('.pup,[data-person="dog"],.editor[data-role="dog"]'))],paused||!!img.dataset.motion?.endsWith('-still'));
+    }
+  }
+  document.querySelector('#both-now').addEventListener('motionchange',e=>{paused=e.detail;refresh()});
+  return {refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
+    preview(img,id,look){if(paused)img.src=`../design/pet-states-v1/${id}.png`;dress(img,id,look,paused)}};
+})();

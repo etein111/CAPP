@@ -1,131 +1,267 @@
-function mountApartment(root, art, updateRoom) {
-  // Each focus rectangle is relative to the complete hand-drawn background.
-  const rooms=[
-    ['全屋',0,0,1,'点一下房间，去近处看看。'],
-    ['客厅',.228,.438,.552,'沙发上有两只靠垫，地毯上留着彼此的位置。'],
-    ['卧室',.015,.006,.51,'格子被晒得暖暖的，床头给你留了一盏灯。'],
-    ['厨房',.493,.002,.507,'锅里咕嘟咕嘟，今天想一起吃什么？'],
-    ['卫生间',.655,.367,.345,'小浴缸旁搭着一条干毛巾。'],
-    ['玄关',0,.537,.463,'两双拖鞋都在门口，欢迎回家。']
-  ];
-  const spots=[[.30,.644,.38,.207],[.052,.133,.392,.263],[.558,.108,.37,.255],[.772,.46,.195,.223],[.036,.653,.215,.249]];
-  const q=s=>root.querySelector(s), stage=q('.home-diorama'), rail=q('.room-rail');let current=0;
-  function select(i,save=true){
-    if(!Number.isInteger(i)||!rooms[i])return;
-    current=i;const [,x,y,w]=rooms[i];
-    stage.style.transform=`translate(${-x*100/w}%,${-y*100/w}%) scale(${1/w})`;
-    Array.from(rail.children).forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
-    q('.room-taps').hidden=i!==0;
-    paint();
-    if(save)updateRoom(i);
+function mountApartment(root,art){
+  const {places,catalog,layout,own,fits}=Living;
+  const q=s=>root.querySelector(s),stage=q('.home-diorama'),rail=q('.room-rail'),copy=q('.room-copy');
+  const map=q('.room-map'),title=q('.room-title'),signs=q('.room-signs'),furniture=q('#lf-furniture');
+  const actors=[q('.kitty'),q('.pup')],roles=['cat','dog'];
+  const activity={work:0,game:0,calligraphy:0,idle:0,sleep:1,cook:2,eat:2,school:3,bath:4,toilet:4};
+  const desks={work:'work-desk',game:'game-desk',calligraphy:'ink-desk'};
+  // IDs retain the order of the original four furniture slots. The bathroom is off the hall.
+  const atlas=[1,4,2,0,3],doors=[[[3,'← 玄关']],[[2,'↓ 厨房'],[4,'↘ 卫生间']],
+    [[3,'↘ 玄关'],[4,'↑ 卫生间'],[1,'↑ 卧室']],[[2,'↖ 开放厨房'],[0,'客厅 →']],[[2,'↓ 厨房'],[1,'↑ 卧室']]];
+  const actions=[['work','game','calligraphy'],['sleep'],['cook','eat'],['school'],['bath','toilet']];
+  const labels=Object.fromEntries(petActivities.map(([a,n])=>[a,n]));
+  let pair,store,current=3,me=0,state,save,shop,draft,baseline,selected,tab,drag,busy=false,saving=false;
+  let stopped=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp=(n,a,b)=>Math.max(a,Math.min(b,Math.round(n)));
+  const note=text=>copy.textContent=text;
+  function el(tag,cls,text){const node=document.createElement(tag);node.className=cls;if(text)node.textContent=text;return node}
+  function button(text,fn,cls=''){
+    const b=el('button',cls,text);b.type='button';b.onclick=fn;return b;
   }
-  rooms.forEach(([label],i)=>{
-    const b=document.createElement('button');b.type='button';b.textContent=label;b.className='cursor-interaction';
-    b.onclick=()=>select(i);rail.append(b);
-    if(i===0)return;
-    const [left,top,width,height]=spots[i-1],spot=document.createElement('button');
-    spot.type='button';spot.className='cursor-interaction';spot.setAttribute('aria-label','放大'+label);
-    Object.assign(spot.style,{left:left*100+'%',top:top*100+'%',width:width*100+'%',height:height*100+'%'});
-    spot.onclick=()=>{select(i);b.focus({preventScroll:true})};q('.room-taps').append(spot);
-  });
-  q('.home-viewport').onclick=e=>{if(current&&e.target===q('.home-diorama'))select(0)};
-  q('.floorplan').src=art.house;
-  // The sprite feet sit at (50%, 80%) of the artist's 576 px canvas.
-  // Props are registered to that canvas and painted behind / in front of the paws.
-  const activities={
-    work:{room:1,spot:[40.5,78.7,21.6],desk:'work-desk',text:'在小木桌前敲键盘'},
-    game:{room:1,spot:[39.7,79,21.3],desk:'game-desk',front:'game-computer',text:'戴着耳机，在电脑前玩游戏'},
-    calligraphy:{room:1,spot:[59.8,77.2,21.5],desk:'ink-desk',text:'在书案前练毛笔字'},
-    school:{room:5,spot:[17,87.1,17.8],together:[[11.7,83.2,15],[22.6,88.1,15]],text:'背起小书包，正从玄关出发'}
-  };
-  const idleText={cat:'趴在地毯上甩尾巴',samoyed:'坐在地毯上歪头眨眼',tusong:'坐在地毯上摇着蓬松的大尾巴',pig:'在地毯上歪头打招呼'};
-  // On a shared bed, at the counter or in the bathroom, reserve two distinct footprints.
-  const bathroomSpots=[[81,59.5,15.4],[89.6,65.8,15.6]];
-  const daily={
-    sleep:{room:2,spot:[30.3,32.1,21.6],together:[[24.6,29.7,16.1],[35.4,32.7,16.1]],text:'窝在格子被里睡得正香'},
-    eat:{room:3,spot:[72.8,40.5,21],together:[[63.6,39,19.6],[77.7,40.4,19.6]],text:'捧着小碗吃煎蛋拌饭'},
-    cook:{room:3,spot:[63.6,37,21.8],together:[[61.7,36.5,19.5],[75.4,38.3,19.5]],text:'系着围裙搅拌小汤锅'},
-    bath:{room:4,spot:[81.2,59.9,16.5],together:bathroomSpots,text:'和小黄鸭一起泡澡'},
-    toilet:{room:4,spot:[86.1,63.1,17.2],together:bathroomSpots,text:'坐在马桶上看爪印小报'}
-  };
-  const action={};
-  for (const [look,poses] of Object.entries(petProfiles)) {
-    for(const [id] of poses){
-      const act=id.split('-')[1];
-      action[id]=act==='idle'?{room:1,spot:[40.4,79.2,23],text:idleText[look]}:activities[act]||daily[act];
-    }
+  function itemArt(i){
+    const pic=el('i','room-item');pic.dataset.item=i;
+    pic.style.backgroundPosition=`${i%4*100/3}% ${Math.floor(i/4)*50}%`;
+    return pic;
   }
-  function placement(place,other,index){
-    // Assign living-room seats by person, even when both picked the same sprite and desk.
-    if(place.room===1){
-      const [,y,w]=place.spot;
-      if(other.room===1 && place.desk && other.desk)return index?[60.6,77.2,20.4]:[39,79,20.4];
-      return index?[59,y-.6,w]:[40.4,y,w];
-    }
-    if(place===other && place.together)return place.together[index];
-    if(place.room===other.room){
-      if(place===daily.cook)return [61.7,36.8,20.8];
-      if(place===daily.eat)return [76,40.4,20.2];
-      if(place===daily.bath)return place.together[0];
-      if(place===daily.toilet)return place.together[1];
-    }
-    return place.spot;
+  function address(p){
+    const {pose,position}=pair[roles[p]],act=pose.split('-')[1],r=activity[act];
+    if(act==='idle'&&position&&places[position[0]])return position;
+    if(act==='sleep')return [r,p?64:36,56];
+    return [r,p?69:31,act==='idle'?81:77];
   }
-  let pair,stopped=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function showActor(node,pose,[left,top,size]){
-    const {desk,front}=action[pose];
-    node.style.zIndex=Math.round(top*10);
-    node.style.setProperty('--love-y',pose.endsWith('-sleep')?'27%':'11%');
-    Object.assign(node.style,{left:left+'%',top:top+'%',width:size+'%'});
-    node.dataset.pose=pose;
-    for(const [sel,source] of [['.desk',desk&&art.prop(desk)],['.pet-sprite',art.resident(pose,stopped)],['.front',front&&art.prop(front)]]){
-      const img=node.querySelector(sel);img.hidden=!source;
-      if(source && img.getAttribute('src')!==source) img.src=source;
+  const occupied=(items,r,x,y)=>items.some((pt,i)=>pt&&i!==8&&pt[0]===r&&Math.abs(x-pt[1])<18&&Math.abs(y-pt[2])<12);
+  function nearest(r,x,y,other){
+    const items=state?layout(state.life).items:[];
+    const free=(u,v)=>!occupied(items,r,u,v)&&(!other||other[0]!==r||Math.abs(u-other[1])>=25||Math.abs(v-other[2])>=21);
+    x=clamp(x,14,86);y=clamp(y,62,92);
+    if(free(x,y))return [r,x,y];
+    let best,dist=Infinity;
+    for(let u=14;u<=86;u+=2)for(let v=62;v<=92;v+=2){
+      const d=(x-u)**2+(y-v)**2;
+      if(d<dist&&free(u,v)){best=[r,u,v];dist=d}
     }
+    return best;
+  }
+  function actor(p,point){
+    const node=actors[p],pose=pair[roles[p]].pose,act=pose.split('-')[1],desk=desks[act];
+    const [room,x,y]=point,visible=room===current&&!draft;
+    const moving=visible&&!node.hidden&&node.style.left&&(node.style.left!==x+'%'||node.style.top!==y+'%');
+    node.hidden=!visible;node.dataset.pose=pose;
+    node.style.setProperty('--love-y',act==='sleep'?'27%':'11%');
+    Object.assign(node.style,{left:x+'%',top:y+'%',width:(act==='sleep'?41:desk?40:34+(y-62)*.18)+'%',zIndex:y*2+1});
+    for(const [sel,src] of [['.desk',desk&&art.prop(desk)],['.pet-sprite',art.resident(pose,stopped)],['.front',act==='game'&&art.prop('game-computer')]]){
+      const img=node.querySelector(sel);img.hidden=!src;
+      if(src&&img.getAttribute('src')!==src)img.src=src;
+    }
+    if(moving&&!stopped)node.animate([{translate:'0 0'},{translate:'0 -6%'},{translate:'0 0'}],{duration:180,iterations:3});
+  }
+  function showMap(open){
+    map.hidden=!open;title.setAttribute('aria-expanded',String(open));
+    if(!open)return;
+    map.replaceChildren();
+    for(const i of [1,4,2,3,0]){
+      const who=roles.map((r,p)=>address(p)[0]===i?(p===me?'我':pair[r].name):'').filter(Boolean);
+      const b=button(places[i],()=>go(i),'map-'+i);
+      b.append(el('small','',who.join(' · ')));b.setAttribute('aria-current',String(current===i));map.append(b);
+    }
+    map.append(el('span','map-guide','点房间前往'));
+  }
+  title.onclick=()=>showMap(map.hidden);
+  async function move(act,position){
+    if(busy||draft||!pair)return;
+    const pet=pair[pair.me],data={name:pet.name,pose:pet.pose.split('-')[0]+'-'+act};
+    if(position)data.position=position;
+    busy=true;
+    const destination=position?.[0]??activity[act],sessionRole=pair.me;
+    const leaving=destination!==current&&!stopped;
+    const direction=destination===0?1:current===0?-1:destination===3?1:-1;
+    const step=leaving?actors[me].animate([
+      {translate:'0 0'},{translate:`${direction*28}% -10%`,opacity:.85},
+      {translate:`${direction*55}% 0`,opacity:0}
+    ],{duration:240,fill:'forwards'}):null;
+    try{
+      if(step)await step.finished;
+      if(pair.me!==sessionRole)return;
+      await store.save(sessionRole,data);
+      if(leaving&&!stopped)actors[me].animate([
+        {translate:`${-direction*55}% 0`,opacity:0},{translate:`${-direction*24}% -10%`},{translate:'0 0',opacity:1}
+      ],{duration:310});
+    }catch{note('没能到达，请稍后再试。')}finally{step?.cancel();busy=false}
+  }
+  function walk(r,x,y){
+    const next=nearest(r,x,y,address(1-me));
+    if(next)move('idle',next);else note('这里有些挤，先收起一件家具吧。');
+  }
+  function go(r){
+    showMap(false);
+    if(draft){current=r;selected=null;paint();return}
+    if(r!==current)walk(r,me?65:35,81);
+  }
+  function controls(){
+    title.textContent=places[current]+' ⌄';
+    signs.replaceChildren();rail.replaceChildren();
+    if(draft){editor();return}
+    for(const [r,label] of doors[current])signs.append(button(label,()=>go(r)));
+    const pet=pair[pair.me],other=pair[roles[1-me]],there=address(1-me)[0];
+    for(const act of actions[current]){
+      if(validPetPose(pair.me,pet.pose.split('-')[0]+'-'+act)){
+        const b=button(labels[act],()=>move(act));b.setAttribute('aria-pressed',String(pet.pose.endsWith('-'+act)));rail.append(b);
+      }
+    }
+    if(there!==current)rail.append(button('去找对方',()=>go(there)));
+    const edit=button('装修',()=>decorate(),'edit-home');edit.disabled=!state;rail.append(edit);
+    note((there===current?'你们都在'+places[current]:other.name+'在'+places[there])+' · 点地面走动，点左上角看路线');
+  }
+  function positionItem(pic,[,x,y,flip],i){
+    Object.assign(pic.style,{left:x+'%',top:y+'%',zIndex:i===8?1:y*2,width:[21,30,23,24,24,30,31,23,34,15,32,22][i]+'%',
+      transform:`translate(-50%,-91%) scaleX(${flip?-1:1})`});
+  }
+  function display(){
+    if(!state)return;
+    const {items,styles}=draft||layout(state.life),[floor,rug,light]=styles[current];
+    Object.assign(stage.dataset,{floor,rug,light});
+    furniture.replaceChildren();
+    items.forEach((point,i)=>{
+      if(!point||point[0]!==current)return;
+      const pic=itemArt(i);positionItem(pic,point,i);pic.classList.toggle('picked',draft&&i===selected);furniture.append(pic);
+    });
   }
   function paint(){
-    let caption=rooms[current][4];
-    if (!pair) {q('.room-copy').textContent=caption;return;}
-    const cat=action[pair.cat.pose],dog=action[pair.dog.pose];
-    const bathroom=[cat,dog].filter(place=>place.room===4);
-    if(!bathroom.length)delete stage.dataset.occupied;
-    else if(bathroom.length===2)stage.dataset.occupied='both';
-    else stage.dataset.occupied=bathroom[0]===daily.bath?'bath':'toilet';
-    showActor(q('.kitty'),pair.cat.pose,placement(cat,dog,0));
-    showActor(q('.pup'),pair.dog.pose,placement(dog,cat,1));
+    if(!pair)return;
+    if(!draft)current=address(me)[0];
+    const index=atlas[current],changed=stage.dataset.room!==String(current);
+    stage.dataset.room=current;root.classList.toggle('renovating',!!draft);
     root.classList.toggle('is-still',stopped);
-    const residents=[{room:cat.room,line:pair.cat.name+cat.text},{room:dog.room,line:pair.dog.name+dog.text}];
-    const describe=list=>list.map(p=>p.line).join('，')+'。';
-    q('.floorplan').alt='一室一厅的小窝。'+describe(residents);
-    Array.from(rail.children).forEach((button,i)=>{
-      button.classList.toggle('cat-here',cat.room===i);
-      button.classList.toggle('dog-here',dog.room===i);
-    });
-    const here=residents.filter(p=>p.room===current);
-    if(here.length)caption=describe(here);
-    if(cat===dog && (!current || here.length)){
-      const both=pair.cat.name+'和'+pair.dog.name;
-      if(cat===daily.sleep)caption=both+'挨着睡着了，连呼噜声都轻轻的。';
-      if(cat===daily.eat)caption=both+'一起开饭，碗里各有一颗煎蛋。';
-      if(cat===daily.cook)caption=both+'一起下厨，两锅汤都咕嘟咕嘟。';
-      if(cat===daily.bath)caption=both+'一起泡澡，小黄鸭碰了碰头。';
-      if(cat===daily.toilet)caption=both+'都在认真读今天的爪印小报。';
-      if(cat===activities.school)caption=both+'背好小书包，一起出门上学。';
-      if(cat===activities.game)caption=both+'戴好耳机，准备双人开局。';
-      if(cat===activities.work)caption=both+'并排坐好，键盘声响成一片。';
-      if(cat===activities.calligraphy)caption=both+'铺开宣纸，一起练字。';
+    q('.floorplan').style.backgroundPosition=`${index%3*50}% ${index<3?0:100}%`;
+    if(changed&&!stopped)stage.animate([{opacity:.45,transform:'scale(1.04)'},{opacity:1,transform:'none'}],{duration:340});
+    const points=[address(0),address(1)];
+    // Keep both avatars visible even if simultaneous taps or new furniture occupy the same point.
+    if(!draft){
+      for(const p of [0,1]){
+        const [room,x,y]=points[p];
+        if(y>=62)points[p]=nearest(room,x,y,p?points[0]:null)||points[p];
+      }
     }
-    if(q('.room-copy').textContent!==caption)q('.room-copy').textContent=caption;
+    actor(0,points[0]);actor(1,points[1]);
+    display();controls();Wardrobe.refresh();
+    if(!map.hidden)showMap(true);
   }
-  function animate(paused){stopped=paused;paint()}
-  function setPair(data){
-    if(!Object.hasOwn(action,data?.cat?.pose) || !Object.hasOwn(action,data?.dog?.pose))return;
-    if(pair && pair.me===data.me && ['cat','dog'].every(p=>pair[p].name===data[p].name && pair[p].pose===data[p].pose))return;
-    const follow=current && pair && pair.me===data.me && pair[data.me]?.pose!==data[data.me]?.pose;
-    pair={me:data.me,cat:{...data.cat},dog:{...data.dog}};
-    if(follow)select(action[pair[data.me].pose].room,false);
-    else paint();
+  function point(e){
+    const rect=stage.getBoundingClientRect();
+    return [(e.clientX-rect.left)*100/rect.width,(e.clientY-rect.top)*100/rect.height];
   }
-  select(0,false);
-  return {select,animate,setPair};
+  stage.onclick=e=>{
+    if(!map.hidden){showMap(false);return}
+    if(draft||busy)return;
+    const [x,y]=point(e);
+    if(y>=50)walk(current,x,y);
+    else if(current===1)move('sleep');
+    else if(current===2)move(x<46?'eat':'cook');
+    else if(current===4)move('bath');
+    else if(current===3)document.querySelector('.lf-tools button:nth-child(2)').click();
+    else walk(current,x,64);
+  };
+  function decorate(item=null){
+    if(!state||busy||saving)return;
+    if(draft&&item!==null&&own(state,item)){
+      tab=0;pick(item);return;
+    }
+    showMap(false);baseline=JSON.stringify(layout(state.life));draft=JSON.parse(baseline);
+    tab=0;selected=null;
+    if(item!==null&&own(state,item)){
+      current=draft.items[item]?.[0]??current;
+      pick(item);
+    }else paint();
+    root.scrollIntoView({behavior:stopped?'instant':'smooth',block:'nearest'});
+  }
+  function pick(i){
+    if(saving)return;
+    const prior=draft.items[i];
+    if(prior?.[0]!==current){
+      let point;
+      for(const y of [68,86])for(const x of [14,86,38,62]){
+        const test=[current,x,y,prior?.[3]||0];
+        if(!point&&fits(draft.items,i,test))point=test;
+      }
+      if(!point){note('空间不够，先收起一件家具。');return}
+      draft.items[i]=point;
+    }
+    selected=i;paint();
+  }
+  function closeEditor(){
+    draft=drag=null;showMap(false);paint();
+  }
+  async function commit(){
+    if(saving)return;
+    if(JSON.stringify(layout(state.life))!==baseline){note('对方刚更新了装修，请取消后重新打开。');return}
+    saving=true;root.classList.add('is-saving');note('正在保存…');
+    try{
+      if(await save(['decorate',baseline,draft.items,draft.styles])){closeEditor();note('装修已保存到两个人的小窝。')}
+      else note('装修未保存，请检查连接或重新打开装修。');
+    }finally{saving=false;root.classList.remove('is-saving')}
+  }
+  function editor(){
+    const row=el('div','decor-row'),tabs=el('div','decor-tabs'),tray=el('div','decor-tray');
+    const names=['家具','地板','地毯','灯光'];
+    names.forEach((name,i)=>{
+      const b=button(name,()=>{selected=null;tab=i;paint()});b.setAttribute('aria-pressed',String(tab===i));tabs.append(b);
+    });
+    const style=draft.styles[current];
+    if(!tab){
+      catalog.forEach(([name],i)=>{
+        if(!own(state,i))return;
+        const where=draft.items[i]?.[0],b=button(name,()=>pick(i));
+        b.prepend(itemArt(i));b.setAttribute('aria-pressed',String(i===selected));
+        if(where!=null)b.append(el('small','',places[where]));tray.append(b);
+      });
+      tray.append(button('＋ 小铺',()=>{shop()}));
+      if(selected!==null){
+        row.append(button('翻转',()=>{draft.items[selected][3]^=1;display()}),
+          button('收起',()=>{draft.items[selected]=null;selected=null;paint()}));
+      }
+    }else{
+      const choices=[[],['原色','浅橡木','胡桃木','海盐砖'],['无','奶油花','莓果格','鼠尾草'],['自然','暖灯','月色','蜜桃']];
+      choices[tab].forEach((name,i)=>{
+        const b=button(name,()=>{style[tab-1]=i;paint()});b.setAttribute('aria-pressed',String(i===style[tab-1]));tray.append(b);
+      });
+    }
+    row.append(button('取消',closeEditor),button('保存装修',commit,'edit-home'));
+    rail.append(tabs,tray,row);note(tab?'左上角可切换房间，每间独立搭配。':'点家具摆放，拖动调整位置 · 左上角切换房间');
+  }
+  stage.onpointerdown=e=>{
+    if(!draft||tab||saving||drag||!map.hidden)return;
+    const target=e.target.closest('[data-item]'),i=target?Number(target.dataset.item):selected;
+    if(i===null)return;
+    const [x,y]=point(e),[,u,v]=draft.items[i];selected=i;
+    drag={id:e.pointerId,i,dx:target?u-x:0,dy:target?v-y:0,prev:[...draft.items[i]]};
+    stage.setPointerCapture(e.pointerId);
+  };
+  stage.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const {i,dx,dy}=drag,[x,y]=point(e);
+    const pt=[current,clamp(x+dx,13,87),clamp(y+dy,62,94),drag.prev[3]];
+    draft.items[i]=pt;display();
+    note(fits(draft.items,i,pt)?catalog[i][0]+' · 松开放下':'和其他家具重叠了，换个位置吧。');
+  };
+  stage.onpointerup=stage.onpointercancel=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const {i,prev}=drag;
+    if(e.type==='pointerup')stage.onpointermove(e);
+    const invalid=!fits(draft.items,i,draft.items[i]);
+    if(invalid||e.type==='pointercancel')draft.items[i]=prev;
+    drag=null;paint();if(invalid)note('位置有点挤，已放回原处。');
+  };
+  function setPair(next,session){
+    store=session;
+    if(pair&&pair.me===next.me&&roles.every(r=>JSON.stringify(pair[r])===JSON.stringify(next[r])))return;
+    if(pair&&pair.me!==next.me){draft=drag=null;showMap(false)}
+    pair=next;me=Number(next.me==='dog');paint();
+  }
+  function furnish(s,send,openShop){
+    const old=state&&JSON.stringify(layout(state.life));
+    state=s;save=send;shop=openShop;
+    if(!draft&&old!==JSON.stringify(layout(s.life)))paint();
+    else if(draft&&!drag&&!saving)controls();
+  }
+  return {setPair,furnish,decorate,itemArt,animate(value){stopped=value;paint()}};
 }

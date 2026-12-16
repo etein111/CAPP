@@ -17,7 +17,7 @@ import server
 def links(url,tokens):
     print('开发小窝 · 本机体验',url+'?preview=1',flush=True)
     for role,token in tokens.items():
-        print(('三花' if role=='cat' else '萨摩耶')+'测试标签页：'+url+'#join='+token,flush=True)
+        print(('土松' if role=='cat' else '猪猪')+'测试标签页：'+url+'#join='+token,flush=True)
 
 
 def launch(folder,port,temporary,show):

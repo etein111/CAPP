@@ -1,9 +1,9 @@
 function mountLife(home,gifts,save){
   const {el,button,row,pet}=Tables;
-  const {weather,gestures,categories,places,slots,catalog,levels,steps,level,day,timestamp,own}=Living;
+  const {weather,gestures,categories,places,catalog,levels,steps,level,day,timestamp,own}=Living;
   const q=s=>document.querySelector(s);
   const dock=q('#life-dock'),dialog=q('#life'),body=q('#lf-body'),status=q('#lf-status');
-  const room=q('#pw-room'),letters=q('#lf-mail'),decor=q('#lf-furniture');
+  const room=q('#pw-room'),letters=q('#lf-mail');
   const icons=['heart','star','coffee','letter','cloud','flower'];
   let state,l,pair,me,page,edit,dirty=false,sending=false,prevMail,previewTimer;
   let selected=day(Date.now()),showDone=false,tab='家具',item=0;
@@ -31,7 +31,7 @@ function mountLife(home,gifts,save){
     return r;
   }
   function open(next){
-    edit=null;page=next;dirty=false;
+    fitting=null;edit=null;page=next;dirty=false;
     if(!dialog.open)dialog.showModal();
     render();dialog.scrollTop=0;
   }
@@ -50,17 +50,59 @@ function mountLife(home,gifts,save){
   function render(){
     status.textContent='';body.replaceChildren();
     q('#life-title').textContent=page;
+    dialog.querySelector('[data-dismiss]').textContent=page==='衣柜'?'取消':'完成';
     if(edit)return editor();
-    ({贴贴:mailbox,小铺:shop,成长:growth,日历:calendar,心愿:wishes,天空:sky})[page]();
+    ({衣柜:closet,贴贴:mailbox,小铺:shop,成长:growth,日历:calendar,心愿:wishes,天空:sky})[page]();
   }
   dialog.querySelector('[data-dismiss]').onclick=()=>dialog.close();
-  dialog.onclose=()=>{dirty=false;edit=null;};
+  dialog.onclose=()=>{if(page==='衣柜')body.replaceChildren();dirty=false;edit=null;};
   body.addEventListener('input',()=>{dirty=true;});
-  for(const [name,key] of [['贴贴','heart'],['小铺','basket'],['成长','star'],['日历','diary'],['心愿','letter']]){
+  for(const [name,key] of [['贴贴','heart'],['衣柜','closet'],['小铺','basket'],['成长','star'],['日历','diary'],['心愿','letter']]){
     const b=btn(name,()=>open(name));b.prepend(icon(key));dock.querySelector('.lf-tools').append(b);
   }
   dock.querySelectorAll('[data-life]').forEach(b=>b.onclick=()=>open(b.dataset.life));
   letters.onclick=()=>open('贴贴');
+  let fitting;
+  function closet(){
+    const pose=pair[pair.me].pose,profiles=petProfiles[pose.split('-')[0]];
+    if(!fitting||!dirty)fitting={pieces:Living.look(l,me),pose:fitting?.pose||pose,slot:fitting?.slot||0};
+    if(!profiles.some(([id])=>id===fitting.pose))fitting.pose=pose;
+    const f=fitting,view=el('div','closet-stage'),img=new Image(),label=el('strong');
+    const controls=el('div','closet-controls');
+    const shift=n=>{
+      const i=profiles.findIndex(a=>a[0]===f.pose);
+      f.pose=profiles[(i+n+profiles.length)%profiles.length][0];preview();
+    };
+    const back=btn('‹',()=>shift(-1)),next=btn('›',()=>shift(1));
+    back.setAttribute('aria-label','上一个动作');next.setAttribute('aria-label','下一个动作');
+    img.alt='';view.append(back,img,next,label);body.append(view,controls);
+    function preview(){
+      label.textContent='试穿 · '+profiles.find(a=>a[0]===f.pose)[1];
+      img.src=`motion/${f.pose}.webp`;
+      Wardrobe.preview(img,f.pose,f.pieces);
+    }
+    function options(){
+      const update=()=>{dirty=true;options();preview()};
+      const tabs=choose(['套装','头饰','衣服','特效'],f.slot,i=>{f.slot=i;options()});
+      const grid=el('div','closet-grid');controls.replaceChildren(tabs,grid);
+      const items=[...Living.outfits];
+      if(f.slot===me+1&&state.collection.includes(me))items[4]=me?'薄荷围巾':'草莓帽';
+      items.forEach((name,i)=>{
+        if(!name)return;
+        const on=f.slot?f.pieces[f.slot-1]===i:f.pieces.every(k=>k===i);
+        const b=btn(i?name:(f.slot?'取下':'原装'),()=>{
+          if(f.slot)f.pieces[f.slot-1]=i;else f.pieces.fill(i);
+          update();
+        },on);
+        b.setAttribute('aria-pressed',String(on));b.prepend(el('i','swatch tone-'+i));grid.append(b);
+      });
+      const matched=f.pieces[0]&&f.pieces[0]===f.pieces[1]&&Living.look(l,1-me).slice(0,2).every(i=>i===f.pieces[0]);
+      const save=btn('穿去小窝',()=>act(['dress',me,...f.pieces],()=>dialog.close()),true);
+      save.classList.add('closet-save');
+      controls.append(note(matched?'♡ 和对方穿成一对啦！':'切换动作只做预览，穿搭会跟随你的状态。'),save);
+    }
+    options();preview();
+  }
   function sky(){
     card(heading('今天想要什么天气？'),
       note('跟随北京时间变化，也可以为两个人选一片特别的天空。这里是小窝的想象天气。'),
@@ -135,18 +177,10 @@ function mountLife(home,gifts,save){
     }
   }
   function furniture(){
-    decor.replaceChildren();
-    l.placed.forEach((id,i)=>{
-      if(id===null)return;
-      const [x,y,w]=slots[i],obj=icon(catalog[id][3]);
-      obj.dataset.item=id;Object.assign(obj.style,{left:x+'%',top:y+'%',width:w+'%'});
-      decor.append(obj);
-    });
-    for(const p of [0,1]){
-      const actor=room.querySelector(p?'.pup':'.kitty');
-      actor.classList.toggle('lf-worn',l.worn[p]);
-      if(!actor.querySelector('.lf-wear'))actor.append(el('i','lf-wear'));
-    }
+    home.furnish(state,save,()=>open('小铺'));
+    Wardrobe.update(l);
+    const [a,b]=[0,1].map(p=>Living.look(l,p));
+    room.classList.toggle('matching',!!a[0]&&a[0]===a[1]&&a[0]===b[0]&&a[1]===b[1]);
   }
   function paint(next,data){
     const previous=l;state=next;l=Living.get(state);pair=data;me=Number(data.me==='dog');
@@ -219,19 +253,18 @@ function mountLife(home,gifts,save){
     }
     const available=level(Math.min(...l.xp)),grid=el('div','lf-grid');
     body.append(note(`共有 ✦ ${state.stars} · 两只都达到 Lv.${available} · 收藏 ${catalog.filter((_,i)=>own(state,i)).length}/${catalog.length}`));
-    const [name,cost,min,key]=catalog[item],where=l.placed.indexOf(item);
-    const detail=card(row(icon(key),heading(name)));
+    const [name,cost,min,key]=catalog[item],where=Living.layout(l).items[item]?.[0]??-1;
+    const detail=card(row(home.itemArt(item),heading(name)));
     if(own(state,item)){
-      detail.append(note('选房间即可摆放，会把原家具收回图鉴。'),
-        choose(places,where,i=>act(['place',item,i],()=>{dialog.close();home.select([1,2,3,5][i]);})));
-      if(where>=0)detail.append(btn('收回图鉴',()=>act(['place',null,where])));
+      detail.append(note(where<0?'可以自由摆放、移动或翻转。':'现在在'+places[where]+'，可移动到其他房间。'),
+        btn('去装修',()=>{dialog.close();home.decorate(item)},true));
     }else if(cost===null)detail.append(note('这是惊喜站的盲盒限定家具。'));
     else detail.append(btn(available<min?`两只达到 Lv.${min} 解锁`:
       state.stars<cost?`还差 ${cost-state.stars} 颗星`:`用 ${cost} 颗星兑换`,()=>act(['buy',item]),true,available<min||state.stars<cost));
     catalog.forEach(([name,price,n,key],i)=>{
       const b=btn(name,()=>{item=i;render();dialog.scrollTop=0;},i===item);
-      const used=l.placed.indexOf(i);
-      b.prepend(icon(key));b.append(el('small','',used>=0?places[used]:own(state,i)?'已收藏':price===null?'盲盒':n>available?`Lv.${n}`:`✦ ${price}`));grid.append(b);
+      const used=Living.layout(l).items[i]?.[0]??-1;
+      b.prepend(home.itemArt(i));b.append(el('small','',used>=0?places[used]:own(state,i)?'已收藏':price===null?'盲盒':n>available?`Lv.${n}`:`✦ ${price}`));grid.append(b);
     });
     body.append(grid);
   }

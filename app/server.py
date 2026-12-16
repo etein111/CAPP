@@ -27,7 +27,7 @@ FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 for f in ('memory.css','memory.js','memory-graph.js','memory-index.js',
           'extensions.js','advanced.js','arcade-teatime.webp',
-          'living.js','life.js','life.css','keepsakes.svg',
+          'rooms.png','room-items.png','rooms.css','living.js','wardrobe.js','life.js','life.css','keepsakes.svg',
           'phone.js','phone.css','manifest.webmanifest','sw.js','offline.html',
           'icon-180.png','icon-192.png','icon-512.png'):
     FILES['/'+f]=APP/f
@@ -36,6 +36,7 @@ for track in ('afternoon', 'window', 'market'):
 for sheet in ('island', 'shops', 'tokens', 'postcards', 'rank1', 'rank3', 'rank4', 'rank5'):
     FILES[f'/market-art/{sheet}.webp']=APP/'market-art'/f'{sheet}.webp'
 for k in set().union(*POSES.values()):
+    FILES['/motion/'+k+'.rig']=APP/'motion'/(k+'.rig')
     FILES['/motion/'+k+'.webp']=APP/'motion'/(k+'.webp')
     FILES['/design/pet-states-v1/'+k+'.png']=APP.parent/'design'/'pet-states-v1'/(k+'.png')
 FILES['/home.png']=APP/'home.png'
@@ -145,13 +146,25 @@ class Handler(BaseHTTPRequestHandler):
                 length=int(self.headers.get('Content-Length','0'))
                 if not 1<=length<=1024:raise ValueError
                 data=json.loads(self.rfile.read(length))
-                if not isinstance(data,dict) or set(data)!={'name','pose'} or not isinstance(data['name'],str) or data['pose'] not in POSES[me]:raise ValueError
+                if not isinstance(data,dict) or not {'name','pose'} <= set(data) <= {'name','pose','position'} or not isinstance(data['name'],str) or data['pose'] not in POSES[me]:raise ValueError
+                if 'position' in data:
+                    point=data['position']
+                    if (not data['pose'].endswith('-idle') or not isinstance(point,list)
+                            or len(point)!=3 or any(type(v) is not int for v in point)
+                            or not (0<=point[0]<5 and 14<=point[1]<=86 and 62<=point[2]<=92)):
+                        raise ValueError
                 name=data['name'].strip();name.encode('utf-8')
                 if not 1<=len(name)<=8 or not name.isprintable():raise ValueError
             except (ValueError,TypeError,UnicodeError):return self.reply(400)
         with sqlite3.connect(self.server.db) as db:
-            if write:db.execute('UPDATE pets SET name=?,pose=? WHERE role=?',(name,data['pose'],me))
+            if write:
+                db.execute('UPDATE pets SET name=?,pose=? WHERE role=?',(name,data['pose'],me))
+                db.execute('DELETE FROM room_positions WHERE role=?',(me,))
+                if 'position' in data:
+                    db.execute('INSERT INTO room_positions VALUES (?,?,?,?)',(me,*data['position']))
             pair={p:{'name':n,'pose':s} for p,n,s in db.execute('SELECT role,name,pose FROM pets')}
+            for role,room,x,y in db.execute('SELECT role,room,x,y FROM room_positions'):
+                pair[role]['position']=[room,x,y]
             play_rev=db.execute('SELECT revision FROM arcade WHERE id=1').fetchone()[0]
             incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=?',('dog' if me=='cat' else 'cat',)).fetchone()[0]
         self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,**pair}).encode())
@@ -176,9 +189,19 @@ def create(host,port,dbfile,*,managed=False):
         play.init(db)
         notifications.init(db)
         home_widget.init(db)
+        db.execute('CREATE TABLE IF NOT EXISTS room_positions(role TEXT PRIMARY KEY, room INTEGER, x INTEGER, y INTEGER)')
         db.execute('CREATE TABLE IF NOT EXISTS pets (role TEXT PRIMARY KEY, name TEXT, pose TEXT, token TEXT)')
-        for p,n in [('cat','三花'),('dog','萨摩耶')]:
-            db.execute('INSERT OR IGNORE INTO pets VALUES (?,?,?,?)',(p,n,POSES[p][0],secrets.token_urlsafe(32)))
+        for p,n,pose in [('cat','土松','tusong-idle'),('dog','猪猪','pig-idle')]:
+            new=db.execute('INSERT OR IGNORE INTO pets VALUES (?,?,?,?)',(p,n,pose,secrets.token_urlsafe(32)))
+            if new.rowcount:
+                db.execute('INSERT OR IGNORE INTO room_positions VALUES (?,3,?,79)',(p,33 if p=='cat' else 67))
+        # Apply the couple's choice once. Later avatar changes must survive restarts.
+        db.execute('CREATE TABLE IF NOT EXISTS home_upgrades (name TEXT PRIMARY KEY)')
+        if db.execute("INSERT OR IGNORE INTO home_upgrades VALUES ('tusong-pig')").rowcount:
+            for role,pet,old,new_name in [('cat','tusong','三花','土松'),('dog','pig','萨摩耶','猪猪')]:
+                db.execute('''UPDATE pets SET pose=?||substr(pose,instr(pose,'-')),
+                              name=CASE WHEN name=? THEN ? ELSE name END WHERE role=?''',
+                           (pet,old,new_name,role))
         server.tokens=dict(db.execute('SELECT role,token FROM pets'))
     if managed:
         server.jobs=maintenance.start(server,lambda app:memory.hourly(app,changed))
@@ -188,6 +211,6 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--host',default='127.0.0.1');parser.add_argument('--port',type=int,default=deployment.PORT)
     args=parser.parse_args();os.umask(0o077)
     folder=deployment.DATA;folder.mkdir(mode=0o700,exist_ok=True);server=create(args.host,args.port,folder/'presence.sqlite3',managed=True)
-    for role,token in server.tokens.items():print(('三花' if role=='cat' else '萨摩耶')+f'专属链接：http://{args.host}:{server.server_port}/#join={token}',flush=True)
+    for role,token in server.tokens.items():print(('土松' if role=='cat' else '猪猪')+f'专属链接：http://{args.host}:{server.server_port}/#join={token}',flush=True)
     if not play.quickjs:print('双人游乐场需要 quickjs-ng；请按 README 使用 .venv/bin/python3.11 启动。',flush=True)
     server.serve_forever()

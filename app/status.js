@@ -46,6 +46,7 @@ function mountStatus(root, store, source) {
     const key = id + (still ? '-still' : '-loop');
     if (img.dataset.motion === key) return;
     img.dataset.motion = key;
+    if(typeof Wardrobe!=='undefined')queueMicrotask(Wardrobe.refresh);
     img.src = source(id,still);
     img.onerror = () => { img.onerror = null; img.src = source(id,true); };
   }
@@ -127,7 +128,10 @@ function mountStatus(root, store, source) {
     const name = q('input').value.trim(); if (!name) {notify('给宠物起个名字吧。');q('input').focus();return;}
     saving = true; q('.save-now').disabled = true;
     try {
-      const next = await store.save(state.me,{name,pose:draft});
+      const current=state[state.me];
+      const data={name,pose:draft};
+      if(draft.endsWith('-idle')&&current.position)data.position=current.position;
+      const next = await store.save(state.me,data);
       state = next; closeEditor();render();notify('形象已更新');open.focus({preventScroll:true});
     } catch { notify('这次没能保存。请检查连接后再试。'); }
     finally { saving=false; q('.save-now').disabled=false; }

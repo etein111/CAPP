@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="life.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<title>我们的小窝</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="market.css"><link rel="stylesheet" href="memory.css"><link rel="stylesheet" href="phone.css"></head>
+<title>我们的小窝</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="market.css"><link rel="stylesheet" href="memory.css"><link rel="stylesheet" href="phone.css"><link rel="stylesheet" href="rooms.css"></head>
 <body><main id="pet-couple-world">
 <header><h1>我们的小窝</h1><button type="button" id="install-help" hidden>添加到主屏幕</button><span class="pw-wallet">✦ <span data-stars>15</span></span></header>
 <dialog id="phone" aria-labelledby="phone-title">
@@ -87,16 +87,20 @@
       聊天<span hidden aria-label="有新消息"></span>
     </button>
     <div class="home-diorama">
-      <img class="floorplan" alt="一室一厅的小窝：卧室、客厅、厨房、卫生间和玄关" src="apartment.webp" width="1254" height="1254">
+      <div class="floorplan"></div><div class="room-floor"></div><div class="room-rug"></div>
       <div id="lf-furniture" aria-hidden="true"></div>
       <div class="residents" aria-hidden="true">
         <div class="house-actor kitty"><img class="desk" alt="" hidden><img class="pet-sprite" alt=""><img class="front" alt="" hidden><span class="tiny-love">♥</span></div>
         <div class="house-actor pup"><img class="desk" alt="" hidden><img class="pet-sprite" alt=""><img class="front" alt="" hidden><span class="tiny-love">♥</span></div>
       </div>
-      <div class="room-taps"></div>
+      <div class="room-light"></div>
+    </div>
+    <button class="room-title" aria-expanded="false" type="button"></button>
+    <div class="room-map" hidden aria-label="小窝路线"></div>
+    <div class="room-signs">
     </div>
   </div>
-  <div class="room-rail" role="group" aria-label="放大查看房间"></div>
+  <div class="room-rail" role="group" aria-label="房间操作"></div>
   <div class="room-copy" aria-live="polite"></div>
 </div>
 <div class="pw-actions"><button class="pw-button" id="pw-feed" type="button">给它们准备小点心</button></div><p class="pw-feedback" id="pw-feed-status" role="status"></p></article>
@@ -108,7 +112,7 @@
         <div class="pw-box-spec"><span class="pw-tag">宠物装扮</span><span class="pw-tag">小窝家具</span><span class="pw-tag">双人约定</span></div>
         <div class="pw-actions"><button class="pw-button" type="button" id="pw-draw">拆一份惊喜 · 5 星星</button></div>
         <p class="pw-feedback" id="pw-box-status" aria-live="polite">每第 5 次，优先送你一件未收集的装饰。</p>
-        <div class="pw-mini"><span class="pw-label">我们的收藏 · <span id="pw-collection-count">0</span> 件</span><p class="pw-collection" id="pw-collection">小猫的第一顶帽子，会是什么样？</p></div>
+        <div class="pw-mini"><span class="pw-label">我们的收藏 · <span id="pw-collection-count">0</span> 件</span><p class="pw-collection" id="pw-collection">土松的第一顶帽子，会是什么样？</p></div>
         <p class="pw-sub">完成游戏攒星星，每第 5 抽优先获得未拥有的装饰。</p>
 
       </article>
@@ -179,7 +183,7 @@
     <button type="button" data-revoke>停用我的桌面组件</button>
   </div>
 </dialog>
-<footer><span id="mode"></span> · <button id="release" data-version="1.6.1" disabled>v1.6.1</button>
+<footer><span id="mode"></span> · <button id="release" data-version="1.7.0" disabled>v1.7.0</button>
 <button type="button" id="widget-open" aria-haspopup="dialog" hidden>桌面组件</button>
 <button id="push-opt" hidden></button><small id="push-info" role="status"></small></footer></main>
 <script src="status.js"></script>
@@ -193,6 +197,7 @@
 <script src="market.js"></script>
 <script src="extensions.js"></script>
 <script src="living.js"></script>
+<script src="wardrobe.js"></script>
 <script src="rules.js"></script>
 <script src="tables.js"></script>
 <script src="advanced.js"></script>
