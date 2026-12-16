@@ -28,8 +28,9 @@
     if(t.kind==='card')return Market.benefit(g,p,'arts')?`抽卡 +${Market.benefit(g,p,'arts')}`:'停下抽卡';
     if(t.kind==='shop'){
       if(g.owner[t.i]===-1)return `售价 ${t.price}`;
-      if(g.lien[t.i]||g.shield[p]&&g.owner[t.i]!==p)return '免租';
-      if(g.owner[t.i]===p){const n=t.industry==='food'?Market.benefit(g,p,'food'):0;return n?`招牌菜 +${n}`:'免租';}
+      if(g.lien[t.i])return '抵押免租';
+      if(g.shield[p]&&g.owner[t.i]!==p)return '用券免租';
+      if(g.owner[t.i]===p){const n=t.industry==='food'?Market.benefit(g,p,'food'):0;return n?`招牌菜 +${n}`:'自家免租';}
       return `付租 ${rent(g,t.i)}`;
     }
     const bonus=k=>Market.benefit(g,p,k);
@@ -233,7 +234,8 @@
           const destination=map[(here+n)%40],b=act(`${n} 步 · ${destination.name}`,n,k?'a-choice':'a-primary');
           if(destination.kind==='shop'){
             const owner=g.owner[destination.i];
-            b.append(el('small','ms-destination',owner===-1?'待售':`店主 ${names[owner]}`));
+            const tag=el('small','ms-destination',owner===-1?'待售':`店主 ${names[owner]}`);
+            tag.dataset.owner=owner;b.append(tag);
           }
           b.append(el('small','',payoff(g,destination,p)),el('small','',k?'用慢行券 ×1':'正常前进'));r.append(b);
         });actions.append(r);

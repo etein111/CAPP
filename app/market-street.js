@@ -28,12 +28,12 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     for(const n of g.dice)dice.append(die(n));area.append(dice);
   }
   let focus,frame,camera=moving?trip.from:still?here:receipt?.i??traded??here,walk=moving?trip.from:null;
-  const visible=new Map();
+  const visible=new Map(),landings=new Map(routes.map(n=>[wrap(here+n),n]));
   function lot(i){
-    const t=map[i],lv=g.level[i],owner=g.owner[i];
+    const t=map[i],lv=g.level[i],owner=g.owner[i],steps=landings.get(i);
     const b=button('',()=>select(i),`ms-lot ${t.kind} p${owner}`);
     const name=title(t,lv),status=g.lien[i]?'抵押':lv?`${lv}级`:t.kind==='shop'?`待售 ${t.price}枚`:'';
-    b.setAttribute('aria-label',`${i+1} 号 ${name} ${lv?'店主 '+names[owner]:''} ${status}`);
+    b.setAttribute('aria-label',`${steps?`可选 ${steps} 步 · `:''}${i+1} 号 ${name} ${lv?'店主 '+names[owner]:''} ${status}`);
     b.style.setProperty('--district',colors[t.d]||'#ecad56');
     b.dataset.plot=i;
     const stand=el('span','ms-stand'),base=el('span','ms-base');
@@ -43,8 +43,13 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     const sign=el('span','ms-sign',t.name);
     if(lv)sign.append(el('b','',status));
     const marker=el('span','ms-marker',`${i+1}`);
-    const steps=routes.find(n=>wrap(here+n)===i);
-    if(steps){marker.classList.add('route');marker.textContent=`${steps} 步`;}
+    if(steps){
+      marker.classList.add('route');marker.textContent=`${steps} 步`;
+      if(t.kind==='shop'){
+        const shopkeeper=el('b','ms-shopkeeper',owner===-1?'待售':names[owner]);
+        shopkeeper.dataset.owner=owner;marker.append(shopkeeper);
+      }
+    }
     if(t.kind==='shop'){
       const tag=MarketFX.owner(g,i,names);
       if(!still&&previous&&previous.owner[i]!==owner&&owner>=0)tag.classList.add('mx-new-owner');
@@ -80,9 +85,10 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     }
     const pair=Math.max(0,1-Math.abs(delta(...positions))*2);
     actors.forEach((pawn,p)=>{
-      const dx=delta(positions[p],x);
+      const dx=delta(positions[p],x),onRoute=landings.has(positions[p]);
       pawn.hidden=Math.abs(dx)>1.9;
-      pawn.style.transform=`translateX(${dx*37.5+(p?1:-1)*pair*8.7}cqw) scale(${1-pair*.12})`;
+      pawn.classList.toggle('on-route',onRoute);
+      pawn.style.transform=`translateX(${dx*37.5+(p?1:-1)*pair*8.7}cqw) scale(${onRoute ? .5 : 1-pair*.12})`;
     });
   }
   function tween(duration,update){

@@ -88,7 +88,13 @@
 @keyframes ms-puff {0%{opacity:0;transform:scale(.3)}20%{opacity:.95}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(1.5)}}
 #pw-game .m-walking :is(.ms-district,.ms-locate,.ms-arrow){visibility:hidden}
 #pw-game .m-walking .m-park,#pw-game .m-window:has(.ms-paid) .ms-caption {visibility:hidden}
-#pw-game .ms-marker.occupied {visibility:hidden}
+#pw-game .ms-marker.occupied:not(.route) {visibility:hidden}
+#pw-game .ms-lot:has(.route.occupied) .ms-sign {top:33cqw}
+#pw-game .m-pawn.on-route:not([hidden]) {bottom:30%}
+#pw-game .shop .ms-marker.route {display:flex;justify-content:center;gap:1cqw;width:23.5cqw;padding:0 .65cqw 0 1cqw;border-radius:5cqw;font-size:3.4cqw;white-space:nowrap}
+#pw-game .ms-shopkeeper,#pw-game .m-actions .ms-destination {color:#734326;background:#fff1c8;border-radius:2em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pw-game .ms-shopkeeper {font-size:clamp(10px,3.2cqw,15px);line-height:1.85;min-width:0;padding:0 1.25cqw}
+#pw-game .m-actions .ms-destination {margin:2px auto;padding:1px 4px;max-width:100%;width:fit-content;font-weight:600;box-shadow:0 0 0 1px #fff0cd}
 #pw-game .ms-progress {position:absolute;bottom:0;left:0;width:100%;height:7px;background:#96552766;overflow:hidden}
 #pw-game .ms-progress i {display:block;width:100%;height:100%;background:#ffdb69;transform-origin:left;border-top:1px solid #fff4b1}
 #pw-game .m-walking .m-actions {position:relative}
@@ -181,10 +187,10 @@
 
 /* Hanging shop signs. The owner stays visible when a mortgage closes the shop. */
 #pw-game .ms-owner {display:inline-flex;align-items:center;justify-content:center;gap:.5cqw;max-width:23cqw;padding:.3cqw 1.7cqw;border:.45cqw solid #fff7db;border-radius:5cqw;box-shadow:0 .6cqw #77482cca,0 1cqw 2cqw #4a352839;background:#ffedb8;color:#734326;font:700 clamp(10px,3.2cqw,15px)/1.5 system-ui;white-space:nowrap}
-#pw-game .ms-owner[data-owner='0'] {background:#a5422e;color:#fff9e2}
-#pw-game .ms-owner[data-owner='1'] {background:#166752;color:#f1fff2}
+#pw-game :is(.ms-owner,.ms-shopkeeper,.ms-destination)[data-owner='0'] {background:#a5422e;color:#fff9e2}
+#pw-game :is(.ms-owner,.ms-shopkeeper,.ms-destination)[data-owner='1'] {background:#166752;color:#f1fff2}
 #pw-game .ms-owner .a-pet {width:6cqw;height:6cqw;background:#fff9eb;border-radius:50%;margin-left:-1.3cqw}
-#pw-game .ms-owner b,#pw-game .ms-destination {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pw-game .ms-owner b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pw-game .ms-lot .ms-owner {position:absolute;top:-1.5cqw;left:50%;translate:-50%;pointer-events:none;transform-origin:center top}
 #pw-game .ms-lot .ms-owner:after {content:'';position:absolute;top:100%;border:.95cqw solid transparent;border-top:1.3cqw solid #fff7db}
 #pw-game .ms-owner.mortgaged {border-style:dashed}
