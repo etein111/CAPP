@@ -9,7 +9,7 @@ from draw_motion import ROOT, SOURCE, POSES, LOOPS
 PETS = {'cat':'三花', 'samoyed':'萨摩耶', 'tusong':'土松', 'pig':'猪猪'}
 ACTIONS = {'outing':'和朋友出去玩', 'hotpot':'吃火锅', 'lesson':'上课',
            'chores':'做家务', 'miss':'想念对方', 'shopping':'购物',
-           'drowsy':'犯困', 'subway':'挤地铁', 'cold':'发冷'}
+           'drowsy':'犯困', 'subway':'挤地铁', 'cold':'发冷', 'workout':'撸铁'}
 
 
 def generate():

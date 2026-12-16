@@ -7,7 +7,7 @@ function mountApartment(root,art){
   // IDs retain the order of the original four furniture slots. The bathroom is off the hall.
   const doors=[[[3,'↙ 玄关'],[2,'↖ 厨房']],[[2,'↓ 厨房'],[4,'↘ 卫生间']],
     [[3,'↓ 玄关'],[0,'客厅 →'],[4,'↑ 卫生间']],[[2,'↖ 开放厨房'],[0,'客厅 →']],[[2,'↓ 厨房'],[1,'↑ 卧室']]];
-  const actions=[['work','game','calligraphy','lesson','chores'],['sleep','drowsy','miss','cold'],
+  const actions=[['work','game','calligraphy','lesson','chores','workout'],['sleep','drowsy','miss','cold'],
     ['cook','eat','hotpot'],['school','outing','shopping','subway'],['bath','toilet']];
   const activity={idle:0};
   actions.forEach((ids,room)=>ids.forEach(id=>activity[id]=room));

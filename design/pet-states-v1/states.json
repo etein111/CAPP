@@ -1041,6 +1041,90 @@
           185
         ]
       ]
+    },
+    {
+      "id": "cat-workout",
+      "label": "三花 · 撸铁",
+      "image": "cat-workout.png",
+      "contentBounds": {
+        "x": 37,
+        "y": 43,
+        "width": 502,
+        "height": 417
+      },
+      "eyes": [
+        [
+          242,
+          211
+        ],
+        [
+          328,
+          207
+        ]
+      ]
+    },
+    {
+      "id": "samoyed-workout",
+      "label": "萨摩耶 · 撸铁",
+      "image": "samoyed-workout.png",
+      "contentBounds": {
+        "x": 37,
+        "y": 60,
+        "width": 502,
+        "height": 400
+      },
+      "eyes": [
+        [
+          265,
+          186
+        ],
+        [
+          336,
+          172
+        ]
+      ]
+    },
+    {
+      "id": "tusong-workout",
+      "label": "土松 · 撸铁",
+      "image": "tusong-workout.png",
+      "contentBounds": {
+        "x": 37,
+        "y": 67,
+        "width": 502,
+        "height": 393
+      },
+      "eyes": [
+        [
+          262,
+          208
+        ],
+        [
+          348,
+          196
+        ]
+      ]
+    },
+    {
+      "id": "pig-workout",
+      "label": "猪猪 · 撸铁",
+      "image": "pig-workout.png",
+      "contentBounds": {
+        "x": 37,
+        "y": 67,
+        "width": 502,
+        "height": 393
+      },
+      "eyes": [
+        [
+          223,
+          186
+        ],
+        [
+          356,
+          178
+        ]
+      ]
     }
   ]
 }

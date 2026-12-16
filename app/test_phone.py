@@ -174,7 +174,7 @@ class PhoneTest(unittest.TestCase):
         from PIL import Image
         import home_widget
         for pet in ('cat','samoyed','tusong','pig'):
-            for action in ('chores','miss','shopping','drowsy','subway','cold'):
+            for action in ('chores','miss','shopping','drowsy','subway','cold','workout'):
                 pose=f'{pet}-{action}'
                 with self.subTest(pose=pose):
                     with Image.open(server.FILES[f'/design/pet-states-v1/{pose}.png']) as art:

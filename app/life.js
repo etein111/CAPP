@@ -225,6 +225,7 @@ function mountLife(home,gifts,save,markReleases){
       shopping:'逛到什么好东西了？留张便签问问吧。',
       drowsy:'已经开始打盹啦，轻轻帮对方盖个被子吧。',
       subway:'地铁里挤不挤？留句「到家告诉我」吧。',
+      workout:'对方正在撸铁，留句「最后一组，我陪你数！」吧。',
       cold:'对方有点冷，送杯热咖啡暖暖手吧。'
     };
     if(prompts[other])return prompts[other];

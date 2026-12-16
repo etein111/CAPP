@@ -8,7 +8,7 @@ const snapshot = fm.joinPath(fm.libraryDirectory(), identity + '.json');
 const labels = {idle:'空闲中', work:'正在工作', game:'正在玩游戏', calligraphy:'正在写字', school:'上学路上',
   sleep:'睡得正香', eat:'正在吃饭', bath:'正在洗澡', toilet:'在上厕所', cook:'正在做饭',
   outing:'和朋友出去玩', hotpot:'正在吃火锅', lesson:'正在上课',
-  chores:'正在做家务', miss:'好想你呀', shopping:'正在购物', drowsy:'有点犯困', subway:'正在挤地铁', cold:'冷得发抖'};
+  chores:'正在做家务', miss:'好想你呀', shopping:'正在购物', drowsy:'有点犯困', subway:'正在挤地铁', cold:'冷得发抖', workout:'正在撸铁'};
 const small = config.widgetFamily === 'small';
 const w = new ListWidget();
 w.setPadding(7, 10, 7, 10);

@@ -2,6 +2,7 @@
 const fallback='capp-reconnect-v2';
 const statusCopy={
   miss:'💌 对方正在想你，抱着小爱心等你回来贴贴。',
+  workout:'对方正在撸铁，给这组加个油吧！',
   cold:'对方有点冷，送杯热咖啡暖暖手吧。',
   drowsy:'对方开始打盹啦，要不要帮忙盖个小被子？',
   sleep:'对方睡着啦，留句醒来能看到的悄悄话吧。',

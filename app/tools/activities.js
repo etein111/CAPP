@@ -19,7 +19,7 @@ async function drawActivity(pet,act,source,head,eyes) {
   const [hx,hy,,mask]=head;
   const [x,y,r]=({outing:[116,119,-.11],hotpot:[144,101,.075],lesson:[145,107,-.055],
     chores:[156,108,-.11],miss:[140,111,.14],shopping:[144,104,-.06],
-    drowsy:[133,127,-.22],subway:[139,113,.07],cold:[144,107,-.05]})[act];
+    drowsy:[133,127,-.22],subway:[139,113,.07],cold:[144,107,-.05],workout:[144,104,-.06]})[act];
   const tilt=r+({cat:0,samoyed:.23,tusong:.105,pig:0})[pet],k=pet==='cat'?.91:.89;
   let points;
   function face(){at(x,y,tilt,()=>{
@@ -51,6 +51,30 @@ async function drawActivity(pet,act,source,head,eyes) {
       o(0,0,18,20,fur,4);o(0,4,8,6,peach);
       for(const j of [-1,0,1])o(j*7,-6+Math.abs(j)*2,2.8,3,peach);
     });
+  }
+  function workout(){
+    suit(144,'#64c6bc');
+    line('M104 156L103 190M184 156L185 190',white,5);
+    p('M146 160L129 181H142L139 195L159 173H146L151 160Z',gold,2.5);
+    for(const side of [-1,1]){
+      const arm=`M${144+side*44} 164q${side*24} 24 ${side*38} -12`;
+      line(arm,ink,30);line(arm,fur,22);
+    }
+    face();
+    for(const side of [-1,1])at(144+side*83,150,side*.11,()=>{
+      box(-40,-5,80,11,5,'#ddd6ee',3);
+      for(const d of [-1,1])at(d*26,0,0,()=>{
+        box(d*9-5,-15,10,30,5,'#8986bb',3);
+        box(-8,-23,16,46,7,'#a7a4e7',3.6);
+        line('M-3 -14V-7','#eeeaff',3.3);
+      });
+      box(-11,9,22,14,5,red,3);line('M-8 16H8',white,3);
+      paw(0,0,.1*side);line('M-5 -12V-7M4 -12V-7',ink,2.2);
+    });
+    star(43,90,.87);star(59,71,.53);
+    p('M224 69Q228 49 238 53C253 61 232 67 224 69Z',blue,3);
+    o(244,79,5,4,blue,2.6);
+    line('M42 192L34 201M54 199L51 210M238 198L241 209M249 190L257 198',ink,3.5);
   }
   function chores(){
     suit(151,mint);face();
@@ -244,7 +268,7 @@ async function drawActivity(pet,act,source,head,eyes) {
       p('M-5 14L1 29L6 14Z',white,2.8);o(1,26,2,3,ink);
     });paw(203,166,.85);star(44,73,.62);
   }
-  ({outing,hotpot,lesson,chores,miss,shopping,drowsy,subway,cold})[act]();
+  ({outing,hotpot,lesson,chores,miss,shopping,drowsy,subway,cold,workout})[act]();
   const pixels=c.getImageData(0,0,576,576),data=pixels.data;
   let l=576,t=576,right=0,b=0,seed=19;
   // Fine paper grain to match the crayon outlines on the idle sprites.

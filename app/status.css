@@ -13,6 +13,8 @@
 #both-now .choices button.shared-activity{grid-column:span var(--columns)}
 #both-now .choices .shared-activity :is(img,canvas.dressed){width:min(100%,78px)}
 #both-now .choices.wide-set button{font-size:12px}
+#both-now .choices button[data-pose$="-workout"]{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;padding:0}
+#both-now .choices button[data-pose$="-workout"] :is(img,canvas.dressed){width:64px;margin:0}
 @media(max-width:359px){
   #both-now .looks button{flex-direction:column;padding:2px;gap:0;font-size:12px}
   #both-now .looks img{margin:0;width:38px}

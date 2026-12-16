@@ -53,7 +53,7 @@ class ChatTest(unittest.TestCase):
     def test_daily_poses_are_scoped_to_each_pet_and_survive_restart(self):
         status = '/api/status'
         for activity in ('sleep', 'eat', 'bath', 'toilet', 'cook', 'outing', 'hotpot', 'lesson',
-                         'chores', 'miss', 'shopping', 'drowsy', 'subway', 'cold'):
+                         'chores', 'miss', 'shopping', 'drowsy', 'subway', 'workout', 'cold'):
             for role, other, pet in [('cat', 'dog', 'cat'), ('dog', 'cat', 'samoyed')]:
                 record = {'name': '小团子', 'pose': f'{pet}-{activity}'}
                 self.call(role, status, record)
@@ -71,7 +71,7 @@ class ChatTest(unittest.TestCase):
         for look in ('pig', 'tusong'):
             for action in ('work', 'game', 'calligraphy', 'school', 'idle',
                            'sleep', 'eat', 'bath', 'toilet', 'cook', 'outing', 'hotpot', 'lesson',
-                           'chores', 'miss', 'shopping', 'drowsy', 'subway', 'cold'):
+                           'chores', 'miss', 'shopping', 'drowsy', 'subway', 'workout', 'cold'):
                 pose = f'{look}-{action}'
                 for role, name in [('cat', '芝麻'), ('dog', '米粒')]:
                     record = {'name': name, 'pose': pose}

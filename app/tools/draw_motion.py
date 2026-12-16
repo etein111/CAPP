@@ -42,7 +42,7 @@ POSES = {
 
 # New drawings export transformed landmarks with the artwork, so a change of
 # pose also moves the blink, headwear and the widget anchor.
-LOOPS={'chores':40,'miss':48,'shopping':36,'drowsy':56,'subway':42,'cold':40}
+LOOPS={'chores':40,'miss':48,'shopping':36,'drowsy':56,'subway':42,'cold':40,'workout':36}
 for state in json.loads((SOURCE/'states.json').read_text())['states']:
     action=state['id'].split('-')[-1]
     if action in LOOPS:
@@ -83,7 +83,17 @@ def remap(key,x,y,t):
         dx[:]-=m*angle*(y-cy);dy[:]+=m*angle*(x-cx)
     pet,pose=key.split('-')
     pig=pet=='pig'
-    if pose=='chores':
+    if pose=='workout':
+        # Flat movement across each weight keeps its plates rigid. Fade into the elbows.
+        lift=sin(a)
+        for side in (-1,1):
+            reach=np.clip((side*(x-288)-66)/64,0,1)
+            grip=np.clip((y-104)/60,0,1)*np.clip((430-y)/82,0,1)
+            dy[:]-=side*lift*48*reach*grip
+        turn(288,315,.055*lift,soft(288,180,143,147))
+        move(288,235,124,135,0,7*cos(2*a))
+        move(467,123,42,42,5*sin(2*a),-10*cos(2*a))
+    elif pose=='chores':
         sweep=sin(2*a)
         # Pivot the mop about the grip. Keep the bucket on the floor.
         move(304,221,167,167,10*sweep,7*sweep**2)
