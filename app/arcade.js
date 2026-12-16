@@ -132,6 +132,7 @@ function mountArcade(token,onState) {
     go('table');
   }
   function art(kind) {
+    if(kind==='mine')return MineView.icon(13,'a-icon');
     if(Advanced.info[kind])return Advanced.art(kind);
     const n=el('i','a-icon');n.setAttribute('aria-hidden','true');
     const i=Object.keys(catalog).indexOf(kind);
@@ -158,7 +159,9 @@ function mountArcade(token,onState) {
     }
     area.append(controls(['全部','经营','棋盘','益智','合作'],category,t=>{category=t;render();}));
     const grid=el('div','a-library');
-    for(const [kind,[title,cat,tag,time]] of Object.entries(catalog)) {
+    const order=['market','mine',...Object.keys(catalog).filter(k=>k!=='market'&&k!=='mine')];
+    for(const kind of order) {
+      const [title,cat,tag,time]=catalog[kind];
       if(category!=='全部'&&category!==cat)continue;
       const b=button('',()=>openGame(kind),`a-tile tile-${kind}`);
       b.setAttribute('aria-label',title);
@@ -176,6 +179,7 @@ function mountArcade(token,onState) {
     const bar=el('div','a-bar');bar.append(button('‹ 游乐场',()=>go('lobby'),'a-plain'),el('h3','',title));return bar;
   }
   function modeHint(kind,n) {
+    if(kind==='mine')return n>100?'共用一片矿脉，挖完全部层数比总分。心晶让自己下一钩翻倍。':'每层合计达标才能继续。心晶把下一钩的双倍分送给搭档。';
     if(kind==='market')return `${n} 天 · 每人 ${n} 回合，可随时回到大厅，稍后续玩。`;
     if(kind==='cafe' && n===8)return '推广在散客到来前生效：4 枚投广告，今天多 2 人；6 枚办试吃，从明天起每天多 1 位熟客，最多 3 位。';
     if(kind==='snacks' && n===3)return '每次只能从一个盘里拿，吃光全部盘子的人输。';
@@ -200,11 +204,15 @@ function mountArcade(token,onState) {
     }
     const unit={market:'天',sketch:'幅',gomoku:'路',reversi:'路',memory:'列',boxes:'列',puzzle:'阶',code:'位',cafe:'天',snacks:'盘',four:'列'}[kind]||'轮';
     const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
-    pane.append(controls(modes.map(n=>`${n} ${unit}`),`${selectedMode} ${unit}`,label=>{selectedMode=parseInt(label);render();}));
+    if(kind==='mine'){
+      const race=selectedMode>100;
+      pane.append(controls(['合作闯关','淘金竞赛'],race?'淘金竞赛':'合作闯关',v=>{selectedMode=selectedMode%100+(v==='合作闯关'?0:100);render();}),
+        controls(modes.filter(n=>n<100).map(n=>n+' 层'),selectedMode%100+' 层',v=>{selectedMode=parseInt(v)+(race?100:0);render();}));
+    }else pane.append(controls(modes.map(n=>`${n} ${unit}`),`${selectedMode} ${unit}`,label=>{selectedMode=parseInt(label);render();}));
     const hint=plus?Advanced.info[kind][0]:modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
     pane.append(button(offline?'同屏开一局':'开局，等对方加入',()=>act('start',[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-primary'));
     if(match)pane.append(button('查看上一局',()=>resume(match),'a-plain'));
-    pane.append(line(cat==='合作'?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
+    pane.append(line(cat==='合作'&&!(kind==='mine'&&selectedMode>100)?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
     area.append(back('玩法'),pane);
   }
   function challenge(kind){
@@ -230,6 +238,7 @@ function mountArcade(token,onState) {
       if(g.kind==='four')detail=p?'薄荷棋':'杏桃棋';
       if(g.kind==='snacks')detail=g.boost[p]?'可拿 4 块':'已用加量';
       if(g.kind==='market')detail=`现金 ${g.cash[p]}\n净值 ${g.score[p]}${g.surge?.[p]?' · 租+50%':''}`;
+      if(g.kind==='mine')detail=`${g.score[p]} 分 · ${g.phase==='dig'?`余 ${g.left[p]} 钩${g.double[p]?(g.round===6?' ×3':' ×2'):''}`:`${g.coins[p]} 币`}`;
       if(g.kind==='sketch')detail=g.drawer===p?'画手':'猜手';
       if(g.kind==='quiz')detail=`默契 ${g.score[0]} / ${g.count}`;
       if(g.kind==='puzzle'||g.kind==='code')detail=g.first===p?'先手':'后手';
@@ -254,25 +263,32 @@ function mountArcade(token,onState) {
     }
     const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.mode)].join(' ')));
     if(g.plus)rule.append(challenge(g.kind));
-    area.append(meeting(g));
+    const casting=g.kind==='mine' && MineView.animating(g,previous);
+    const score=meeting(casting?previous:g);
+    area.append(score);
     if(offline && handoff && !g.result) {
       const shield=el('div','a-pad a-intro');shield.append(pet(me),el('h3','',`请把手机交给${names[me]}`),line('别偷看哦，上一位的选择已藏好。'),
         button(`我是${names[me]}，继续`,()=>{handoff=false;render();},'a-primary'));area.append(shield);return;
     }
-    if(g.result) {
+    const status=el('strong','',casting?`${names[g.last.p]}正在收钩…`:turnText(g));
+    if(g.result && !casting) {
       const result=el('div','a-finish');
       result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
         row(button('再来一局',()=>act('start',[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
       if(g.result.honor)result.prepend(el('strong','',`★ ${g.result.honor}${g.result.firstBonus?' · 首次达成，含 3 颗奖励星':''}`));
       area.append(result);
     } else {
-      const turn=row(el('strong','',turnText(g)),rule);turn.classList.add('a-turn');area.append(turn);
+      const turn=row(status,rule);turn.classList.add('a-turn');area.append(turn);
     }
     const pad=el('div','a-pad');pad.dataset.kind=g.kind;pad.dataset.first=g.first;
     const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
     const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
     const context={g,previous,pad,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
+    if(casting)context.onLand=()=>{
+      if(g.result){render();return;}
+      score.replaceWith(meeting(g));status.textContent=turnText(g);
+    };
     drawGame(context);
     if(g.result && g.record)review(context);
     area.append(pad);

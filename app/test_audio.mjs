@@ -25,7 +25,7 @@ function setup() {
   const document={...element,getElementById:()=>({...element,querySelectorAll:()=>rows})};
   const context=vm.createContext({document,window:{...element,AudioContext},location:{protocol:'http:'},
     fetch:async url=>({ok:true,arrayBuffer:()=>url}),matchMedia:()=>({matches:false})});
-  for(const name of ['market','extensions','living','rules','tables','market-view','arcade-audio']) {
+  for(const name of ['market','mine','extensions','living','rules','tables','market-view','arcade-audio']) {
     vm.runInContext(readFileSync(new URL(`./${name}.js`,import.meta.url),'utf8'),context,{filename:name+'.js'});
   }
   const [sound,rules]=vm.runInContext('[mountArcadeAudio(document),Arcade]',context);
@@ -38,7 +38,7 @@ test('the first confirmed move makes sound in every game',()=>{
     sound.select(kind);
     const state=rules.change(rules.fresh(),0,{rev:0,op:'start',v:kind});
     const before=rules.view(state,0).game;
-    const moves={market:'roll',sketch:[[0,0,20,20]],cafe:[2,3],auction:1,code:'012',snacks:1,
+    const moves={mine:[0,-1],market:'roll',sketch:[[0,0,20,20]],cafe:[2,3],auction:1,code:'012',snacks:1,
       reversi:before.legal?.[0],puzzle:()=>rules.neighbors(before.board.indexOf(8),3)[0]};
     const v=kind==='puzzle'?moves.puzzle():moves[kind]??0;
     rules.change(state,0,{rev:state.rev,id:before.id,op:'move',v});

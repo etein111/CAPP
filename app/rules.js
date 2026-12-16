@@ -274,17 +274,18 @@ const Arcade = (() => {
       return `客人 ${demand} 位 · 售出 ${sold.join(' / ')} · 净赚 ${profit.join(' / ')}`;
     });
   games.market=Market.game;
+  games.mine=Mine.game(check);
   const advanced=ArcadePlus.build({games,range,shuffle,pick,check,index,next,finish,compare,ray,
     directions,flips,legal,sealed,questions,hands,borders,neighbors,slide,solved});
   function engine(g){return g.plus?advanced[g.kind]:games[g.kind];}
-  const modes={market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6],boxes:[3,4,5],
+  const modes={mine:[3,5,8,103,105,108],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6],boxes:[3,4,5],
     puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8],snacks:[1,3],auction:[6,9],four:[7,9]};
   const pools={
     prize:['今晚一起看的电影由你挑。','点播一首对方哼的歌。','下次见面的第一份甜点由你选。','收一条只夸你的语音。','给下一次视频约会选个主题。','获得一张睡前故事点播券。'],
     dare:['用自家宠物的口吻说晚安。','模仿对方宠物，发一张表情照。','给两只编一个 20 秒的故事。','用三个小细节夸夸对方。','画一幅 30 秒小肖像送给对方。','给对方录一段清晨叫醒铃声。'],
     together:['互发一张今天看到的天空。','一起选出下次约会的第一站。','各分享一首最近循环的歌。','交换一个还没告诉对方的小愿望。','各用三个词形容第一次见面。']
   };
-  const bonuses={market:10,sketch:8,gomoku:8,reversi:8,cafe:8,boxes:8,auction:6,quiz:6,memory:6,code:6,four:6,puzzle:8,snacks:4,rps:4};
+  const bonuses={mine:12,market:10,sketch:8,gomoku:8,reversi:8,cafe:8,boxes:8,auction:6,quiz:6,memory:6,code:6,four:6,puzzle:8,snacks:4,rps:4};
   function fresh() {
     return {rev:0,stars:15,fed:false,collection:[],draws:0,lastGift:-1,boxNote:'',game:null,serial:0,
       cards:[],history:[],stats:[0,0,0,0,0],custom:{prize:[],dare:[],together:[]}};
