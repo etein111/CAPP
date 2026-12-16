@@ -1,15 +1,25 @@
-# 小窝 v1.5 · 开发、验证与恢复
+# 小窝 · 开发、验证与恢复
 
-在项目根目录双击 `开发小窝.command`（需要 Python 3.11）。它会准备独立虚拟环境并打开 <http://127.0.0.1:8797/?preview=1>。本机体验的数据在浏览器；用「切换视角」扮演另一只。要验证网络同步，在两个标签页分别打开终端里的**三花测试链接**和**萨摩耶测试链接**，页面底部应显示「双人小窝 · 开发版」。链接含身份凭据，请不要贴进截图或提交。
+在项目根目录双击 `开发小窝.command`（需要 Python 3.11）。它会准备独立虚拟环境并打开 <http://127.0.0.1:8797/?preview=1>。本机体验的数据在浏览器；用「切换视角」扮演另一只。要验证网络同步，在两个标签页分别打开终端里的**土松测试链接**和**猪猪测试链接**，页面底部应显示「双人小窝 · 开发版」。链接含身份凭据，请不要贴进截图或提交。
 
-| 项目 | 开发 | 正式 |
+| 项目 | 开发 | 正式服务 |
 | --- | --- | --- |
 | 本机端口 | 8797 | 8787 |
 | 数据目录 | 当前代码根目录 `.dev-data` | `~/.capp` |
-| Tailscale 节点名 | `capp-preview` | `capp-home` |
+| Tailscale 节点名 | `capp-preview` | 云端 `capp-cloud`（Mac 自托管为 `capp-home`） |
 | 可选环境变量 | `CAPP_DEV_DEEPSEEK_KEY` | `DEEPSEEK_API_KEY` |
 
-链接工作树、`codex/development-*` 分支或 `CAPP_ENV=development` 使用开发环境。`app/dev.py` 始终强制开发模式。正式私网与开发私网的二维码不同。在开发目录双击 `手机测试.command`，按 [iPhone 配对](README.md#iphone-异地测试tailscale-私网) 登录预览节点，扫码后把预览小窝加到主屏幕。只需本机时无需 Tailscale。关闭开发目录的手机测试只会停对应节点。
+链接工作树、`codex/development-*` 分支或 `CAPP_ENV=development` 使用开发环境。`app/dev.py` 始终强制开发模式。只需本机时无需 Tailscale。
+
+## 在 iPhone 上预览本地改动
+
+先用 `开发小窝.command` 准备依赖，在 Mac 上安装命令行版 Tailscale（`brew install tailscale`）。在项目根目录的另一个终端运行：
+
+```sh
+CAPP_ENV=development ./手机测试.command
+```
+
+按 [iPhone 配对](README.md#iphone-异地测试tailscale-私网) 登录 `capp-preview`，用开发配对卡扫码。结束时在手机测试窗口按 `Ctrl+C`，或运行 `CAPP_ENV=development ./结束手机测试.command`。显式指定开发环境后，即使在 `main` 分支也会使用 `.dev-data`。开发配对码与云端配对码不互通。
 
 ## 五条验收路径
 
@@ -25,7 +35,7 @@
 python3.11 -m venv .venv
 .venv/bin/python3.11 -m pip install -r requirements.txt
 .venv/bin/python3.11 -B -m unittest discover -s app
-node --test app/test_memory.mjs app/test_audio.mjs app/test_chat_push.mjs app/test_widget.mjs
+node --test app/test_*.mjs
 .venv/bin/python3.11 -B app/dev.py --temporary
 ```
 
@@ -48,8 +58,8 @@ node --test app/test_memory.mjs app/test_audio.mjs app/test_chat_push.mjs app/te
 以下以开发版为例，先校验并恢复到一个不存在的文件名：
 
 ```sh
-.venv/bin/python3.11 -B app/maintenance.py
-.venv/bin/python3.11 -B app/maintenance.py --restore-copy .dev-data/backups/before-1.5.0.sqlite3 --to .dev-data/checked.sqlite3
+CAPP_ENV=development .venv/bin/python3.11 -B app/maintenance.py
+CAPP_ENV=development .venv/bin/python3.11 -B app/maintenance.py --restore-copy .dev-data/backups/before-1.5.0.sqlite3 --to .dev-data/checked.sqlite3
 ```
 
 第一次运行没有旧库时，请换成已有的 `daily-日期.sqlite3`。命令使用 SQLite 在线备份和 `quick_check`，拒绝覆盖已有文件。正式恢复前先停对应服务，保留当前库及其日志副本，确认快照时间和代码版本后再将核验好的副本移到 `presence.sqlite3`。回滚代码时选择兼容的版本与快照，快照之后的新记录需另行保留。
