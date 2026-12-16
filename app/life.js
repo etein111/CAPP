@@ -208,6 +208,18 @@ function mountLife(home,gifts,save,markReleases){
   }
   const pairLine=()=>{
     const a=pair.cat.pose.split('-')[1],b=pair.dog.pose.split('-')[1];
+    if(a==='miss'&&b==='miss')return '原来刚刚，你也在想我。抱一下吧！';
+    const other=me?a:b;
+    const prompts={
+      miss:'对方正在想你，回一个隔空抱抱吧。',
+      chores:'对方在忙家务，给今天的小小劳动家送朵花吧。',
+      shopping:'逛到什么好东西了？留张便签问问吧。',
+      drowsy:'已经开始打盹啦，轻轻帮对方盖个被子吧。',
+      subway:'地铁里挤不挤？留句「到家告诉我」吧。',
+      cold:'对方有点冷，送杯热咖啡暖暖手吧。'
+    };
+    if(prompts[other])return prompts[other];
+    if((me?b:a)==='miss')return '把「我在想你」装进一张小便签吧。';
     if(a==='sleep'&&b==='sleep')return '一起睡着了，晚安留在枕头边。';
     if(a==='idle'&&b==='idle')return '都空闲，来一个隔空抱抱吧。';
     if(a==='hotpot'&&b==='hotpot')return '隔着两口锅，也想把第一颗丸子夹给你。';

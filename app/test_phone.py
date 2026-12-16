@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 import deployment
 import phone
+import server
 import test_chat
 
 
@@ -126,6 +127,24 @@ class PhoneTest(unittest.TestCase):
             self.assertEqual(before['dog']['pose'], after['dog']['pose'])
             self.assertNotEqual(before['dog']['png'], after['dog']['png'])
             before = after
+
+    def test_shared_activities_have_matching_motion_clothing_and_widget_layers(self):
+        from PIL import Image
+        import home_widget
+        for pet in ('cat','samoyed','tusong','pig'):
+            for action in ('chores','miss','shopping','drowsy','subway','cold'):
+                pose=f'{pet}-{action}'
+                with self.subTest(pose=pose):
+                    with Image.open(server.FILES[f'/design/pet-states-v1/{pose}.png']) as art:
+                        self.assertEqual(art.size,(576,576))
+                    grid=server.FILES[f'/motion/{pose}.rig'].read_bytes()
+                    with Image.open(server.FILES[f'/motion/{pose}.webp']) as loop:
+                        self.assertTrue(loop.is_animated)
+                        self.assertEqual(grid[1],loop.n_frames)
+                        self.assertEqual(len(grid),6+1250*loop.n_frames)
+                        self.assertEqual(loop.info['loop'],0)
+                    self.assertNotEqual(home_widget.portrait(pose,0,0,0),
+                                        home_widget.portrait(pose,7,7,7))
 
     def test_entry_does_not_reuse_previous_release_scripts(self):
         for path in ('/', '/?app=1', '/?app=1&v=1.8.3'):

@@ -17,7 +17,8 @@ from urllib.parse import urlsplit
 
 APP=Path(__file__).resolve().parent
 # A role owns the pairing token and history. Changing the sprite never changes role.
-DAILY = ('idle', 'sleep', 'eat', 'bath', 'toilet', 'cook', 'outing', 'hotpot', 'lesson')
+DAILY = ('idle', 'sleep', 'eat', 'bath', 'toilet', 'cook', 'outing', 'hotpot', 'lesson',
+         'chores', 'miss', 'shopping', 'drowsy', 'subway', 'cold')
 SHARED_POSES = tuple(f'{pet}-{action}' for pet in ('tusong', 'pig')
                      for action in ('work', 'game', 'calligraphy', 'school', *DAILY))
 POSES = {
