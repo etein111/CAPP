@@ -6,8 +6,8 @@ function mountApartment(root,art){
   const activity={work:0,game:0,calligraphy:0,idle:0,sleep:1,cook:2,eat:2,school:3,bath:4,toilet:4};
   const desks={work:'work-desk',game:'game-desk',calligraphy:'ink-desk'};
   // IDs retain the order of the original four furniture slots. The bathroom is off the hall.
-  const atlas=[1,4,2,0,3],doors=[[[3,'← 玄关']],[[2,'↓ 厨房'],[4,'↘ 卫生间']],
-    [[3,'↘ 玄关'],[4,'↑ 卫生间'],[1,'↑ 卧室']],[[2,'↖ 开放厨房'],[0,'客厅 →']],[[2,'↓ 厨房'],[1,'↑ 卧室']]];
+  const doors=[[[3,'↙ 玄关'],[2,'↖ 厨房']],[[2,'↓ 厨房'],[4,'↘ 卫生间']],
+    [[3,'↓ 玄关'],[0,'客厅 →'],[4,'↑ 卫生间']],[[2,'↖ 开放厨房'],[0,'客厅 →']],[[2,'↓ 厨房'],[1,'↑ 卧室']]];
   const actions=[['work','game','calligraphy'],['sleep'],['cook','eat'],['school'],['bath','toilet']];
   const labels=Object.fromEntries(petActivities.map(([a,n])=>[a,n]));
   let pair,store,current=3,me=0,state,save,shop,draft,baseline,selected,tab,drag,busy=false,saving=false;
@@ -23,6 +23,79 @@ function mountApartment(root,art){
     pic.style.backgroundPosition=`${i%4*100/3}% ${Math.floor(i/4)*50}%`;
     return pic;
   }
+  // The backdrop, camera and route share one coordinate space. Saved positions stay
+  // in room-local percentages so the original homes need no data conversion.
+  const W=1024,H=1536,aspect=752/710;
+  // Walkable floor rectangles; the rest of each room contains permanent furniture.
+  const floors=[[476,1080,536,443],[23,284,449,134],[24,1068,443,126],[15,1414,427,117],[24,666,452,80]];
+  const zones=[[470,783,554,753],[0,0,482,434],[0,783,470,418],[0,1201,470,335],[0,434,482,349]];
+  const views=[[314,784,710],[0,0,566],[0,738,562],[0,940,562],[0,303,572]];
+  const px=x=>`${x/W*100}%`,py=y=>`${y/H*100}%`;
+  const rect=([x,y,w,h])=>({left:px(x),top:py(y),width:px(w),height:py(h)});
+  function world([r,u,v]){
+    const [x,y,w,h]=floors[r];
+    if(r===1&&v===56)return [u<50?242:348,255];
+    return [x+w*u/100,y+h*(.16+.69*(v-62)/32)];
+  }
+  function local(r,[x,y]){
+    const [a,b,w,h]=floors[r];return [(x-a)/w*100,62+((y-b)/h-.16)*32/.69];
+  }
+  // Each route joins the same central passage. Follow the bend before changing
+  // direction, rather than interpolating a diagonal through the cabinets.
+  const spine=[[522,1460],[522,1132],[527,867],[557,609],[547,346]];
+  const gates=[1,4,1,0,3];
+  function route(from,to){
+    const [r]=from,[s]=to;
+    // The long open lounge has one entrance on each side of the bend.
+    const gate=(room,other)=>room===0&&other===3?0:gates[room];
+    const a=gate(r,s),b=gate(s,r);
+    const start=world(from),end=world(to),path=[start];
+    if(r!==s){
+      if(r===0)path.push([540,start[1]]);
+      for(let i=a;;i+=Math.sign(b-a)){
+        path.push(spine[i]);if(i===b)break;
+      }
+      if(s===0)path.push([540,end[1]]);
+    }
+    path.push(end);
+    const lengths=[0];
+    for(let i=1;i<path.length;i++)lengths.push(lengths[i-1]+Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]));
+    const distance=lengths.at(-1);
+    return {path,origin:r,offsets:lengths.map(n=>n/(distance||1)),duration:r===s?480:Math.min(2500,600+distance*1.08)};
+  }
+  function camera([x,y,w]){
+    return `scale(${W/w}) translate(${px(-x)},${py(-y)})`;
+  }
+  function follow(r,trip,changed){
+    const prior=stage.style.transform,final=camera(views[r]);
+    if(!changed&&prior&&!stopped)return;
+    pan?.cancel();stage.style.transform=final;
+    if(!prior||stopped||prior===final)return;
+    if(!trip||draft){pan=stage.animate([{transform:prior},{transform:final}],{duration:650,easing:'ease-in-out'});return}
+    // Ease between the two room framings. Only steer towards the passage on
+    // long walks, so a short final step never has to carry an entire camera pan.
+    const start=views[trip.origin],end=views[r];
+    const frames=trip.path.map(([x,y],i)=>{
+      const t=trip.offsets[i],mix=(a,b)=>a+(b-a)*t;
+      const w=mix(start[2],end[2]),weight=Math.sin(t*Math.PI)*(y<1080 ? .95 : .35);
+      const left=mix(start[0],end[0]),top=mix(start[1],end[1]);
+      const targetX=left+(x-w/2-left)*weight,targetY=top+(y-w*aspect*.62-top)*weight;
+      const frame=camera([clamp(targetX,0,W-w),clamp(targetY,0,H-w*aspect),w]);
+      return {transform:i===0?prior:i===trip.path.length-1?final:frame,offset:t};
+    });
+    pan=stage.animate(frames,{duration:trip.duration,easing:'ease-in-out'});
+  }
+  const layers=zones.map((zone,i)=>{
+    const light=el('div','room-light'),floor=el('div','room-floor'),rug=el('div','room-rug');
+    Object.assign(light.style,rect(zone));Object.assign(floor.style,rect(floors[i]));
+    const [x,y,w,h]=floors[i],width=i===3 ? .49 : .75,height=Math.min(154,h*.78);
+    Object.assign(rug.style,rect([x+w*(1-width)/2,y+h*.5-height/2,w*width,height]));
+    const layer=el('div','world-layer');layer.append(floor,rug,light);stage.insertBefore(layer,furniture);
+    return layer;
+  });
+  const lastPoints=[];
+  let pan;
+  const walks=[[],[]];
   function address(p){
     const {pose,position}=pair[roles[p]],act=pose.split('-')[1],r=activity[act];
     if(act==='idle'&&position&&places[position[0]])return position;
@@ -44,16 +117,26 @@ function mountApartment(root,art){
   }
   function actor(p,point){
     const node=actors[p],pose=pair[roles[p]].pose,act=pose.split('-')[1],desk=desks[act];
-    const [room,x,y]=point,visible=room===current&&!draft;
-    const moving=visible&&!node.hidden&&node.style.left&&(node.style.left!==x+'%'||node.style.top!==y+'%');
-    node.hidden=!visible;node.dataset.pose=pose;
+    const [x,y]=world(point),prev=lastPoints[p];
+    node.hidden=!!draft;node.dataset.pose=pose;
     node.style.setProperty('--love-y',act==='sleep'?'27%':'11%');
-    Object.assign(node.style,{left:x+'%',top:y+'%',width:(act==='sleep'?41:desk?40:34+(y-62)*.18)+'%',zIndex:y*2+1});
+    const size=act==='sleep'?165:desk?210:point[0]===0?202:178;
+    const dest={left:px(x),top:py(y)};
+    Object.assign(node.style,dest,{width:px(size),zIndex:Math.round(y)*2+1});
     for(const [sel,src] of [['.desk',desk&&art.prop(desk)],['.pet-sprite',art.resident(pose,stopped)],['.front',act==='game'&&art.prop('game-computer')]]){
       const img=node.querySelector(sel);img.hidden=!src;
       if(src&&img.getAttribute('src')!==src)img.src=src;
     }
-    if(moving&&!stopped)node.animate([{translate:'0 0'},{translate:'0 -6%'},{translate:'0 0'}],{duration:180,iterations:3});
+    const moved=prev&&prev.some((n,j)=>n!==point[j]);
+    if(moved||draft||stopped){walks[p].forEach(a=>a.cancel());walks[p]=[]}
+    lastPoints[p]=point;
+    if(!moved||draft||stopped)return;
+    const trip=route(prev,point);
+    const frames=trip.path.map(([u,v],i)=>({left:px(u),top:py(v),zIndex:Math.round(v)*2+1,offset:trip.offsets[i]}));
+    const steps=Math.round(trip.duration/195);
+    walks[p]=[node.animate(frames,{duration:trip.duration,easing:'ease-in-out'}),
+      node.animate([{translate:'0 0'},{translate:'0 -5%'},{translate:'0 0'}],{duration:trip.duration/steps,iterations:steps})];
+    return trip;
   }
   function showMap(open){
     map.hidden=!open;title.setAttribute('aria-expanded',String(open));
@@ -68,25 +151,12 @@ function mountApartment(root,art){
   }
   title.onclick=()=>showMap(map.hidden);
   async function move(act,position){
-    if(busy||draft||!pair)return;
+    if(busy||draft||!pair||pan?.playState==='running')return;
     const pet=pair[pair.me],data={name:pet.name,pose:pet.pose.split('-')[0]+'-'+act};
     if(position)data.position=position;
     busy=true;
-    const destination=position?.[0]??activity[act],sessionRole=pair.me;
-    const leaving=destination!==current&&!stopped;
-    const direction=destination===0?1:current===0?-1:destination===3?1:-1;
-    const step=leaving?actors[me].animate([
-      {translate:'0 0'},{translate:`${direction*28}% -10%`,opacity:.85},
-      {translate:`${direction*55}% 0`,opacity:0}
-    ],{duration:240,fill:'forwards'}):null;
-    try{
-      if(step)await step.finished;
-      if(pair.me!==sessionRole)return;
-      await store.save(sessionRole,data);
-      if(leaving&&!stopped)actors[me].animate([
-        {translate:`${-direction*55}% 0`,opacity:0},{translate:`${-direction*24}% -10%`},{translate:'0 0',opacity:1}
-      ],{duration:310});
-    }catch{note('没能到达，请稍后再试。')}finally{step?.cancel();busy=false}
+    try{await store.save(pair.me,data)}
+    catch{note('没能到达，请稍后再试。')}finally{busy=false}
   }
   function walk(r,x,y){
     const next=nearest(r,x,y,address(1-me));
@@ -110,30 +180,30 @@ function mountApartment(root,art){
     }
     if(there!==current)rail.append(button('去找对方',()=>go(there)));
     const edit=button('装修',()=>decorate(),'edit-home');edit.disabled=!state;rail.append(edit);
-    note((there===current?'你们都在'+places[current]:other.name+'在'+places[there])+' · 点地面走动，点左上角看路线');
+    note((there===current?'你们都在'+places[current]:other.name+'在'+places[there])+' · 点地面走动，点邻房前往');
   }
-  function positionItem(pic,[,x,y,flip],i){
-    Object.assign(pic.style,{left:x+'%',top:y+'%',zIndex:i===8?1:y*2,width:[21,30,23,24,24,30,31,23,34,15,32,22][i]+'%',
-      transform:`translate(-50%,-91%) scaleX(${flip?-1:1})`});
+  function positionItem(pic,point,i){
+    const [x,y]=world(point),size=[98,148,105,114,110,145,146,107,164,76,153,105][i];
+    Object.assign(pic.style,{left:px(x),top:py(y),zIndex:i===8?1:Math.round(y)*2,width:px(size),
+      transform:`translate(-50%,-91%) scaleX(${point[3]?-1:1})`});
   }
   function display(){
     if(!state)return;
-    const {items,styles}=draft||layout(state.life),[floor,rug,light]=styles[current];
-    Object.assign(stage.dataset,{floor,rug,light});
+    const {items,styles}=draft||layout(state.life);
+    styles.forEach(([floor,rug,light],i)=>Object.assign(layers[i].dataset,{floor,rug,light}));
     furniture.replaceChildren();
     items.forEach((point,i)=>{
-      if(!point||point[0]!==current)return;
-      const pic=itemArt(i);positionItem(pic,point,i);pic.classList.toggle('picked',draft&&i===selected);furniture.append(pic);
+      if(!point)return;
+      const pic=itemArt(i);positionItem(pic,point,i);pic.classList.toggle('picked',draft&&i===selected);
+      pic.dataset.zone=point[0];furniture.append(pic);
     });
   }
   function paint(){
     if(!pair)return;
     if(!draft)current=address(me)[0];
-    const index=atlas[current],changed=stage.dataset.room!==String(current);
+    const changed=stage.dataset.room!==String(current);
     stage.dataset.room=current;root.classList.toggle('renovating',!!draft);
     root.classList.toggle('is-still',stopped);
-    q('.floorplan').style.backgroundPosition=`${index%3*50}% ${index<3?0:100}%`;
-    if(changed&&!stopped)stage.animate([{opacity:.45,transform:'scale(1.04)'},{opacity:1,transform:'none'}],{duration:340});
     const points=[address(0),address(1)];
     // Keep both avatars visible even if simultaneous taps or new furniture occupy the same point.
     if(!draft){
@@ -142,19 +212,31 @@ function mountApartment(root,art){
         if(y>=62)points[p]=nearest(room,x,y,p?points[0]:null)||points[p];
       }
     }
-    actor(0,points[0]);actor(1,points[1]);
+    const trips=points.map((point,p)=>actor(p,point));
+    follow(current,trips[me],changed);
     display();controls();Wardrobe.refresh();
     if(!map.hidden)showMap(true);
   }
-  function point(e){
-    const rect=stage.getBoundingClientRect();
-    return [(e.clientX-rect.left)*100/rect.width,(e.clientY-rect.top)*100/rect.height];
+  function coords(e){
+    const box=stage.getBoundingClientRect();
+    return [(e.clientX-box.left)*W/box.width,(e.clientY-box.top)*H/box.height];
+  }
+  function point(e){return local(current,coords(e))}
+  function hit([x,y]){
+    const room=zones.findIndex(([u,v,w,h])=>x>=u&&x<u+w&&y>=v&&y<v+h);
+    if(room!==-1)return room;
+    if(x<634)return y<440?1:4;
+    return -1;
   }
   stage.onclick=e=>{
     if(!map.hidden){showMap(false);return}
-    if(draft||busy)return;
-    const [x,y]=point(e);
-    if(y>=50)walk(current,x,y);
+    if(busy||draft||pan?.playState==='running')return;
+    const pos=coords(e),r=hit(pos);
+    if(pos[0]>=480&&pos[0]<=570&&pos[1]>=788&&pos[1]<1055){go(4);return}
+    if(r<0)return;
+    const [x,y]=local(r,pos);
+    if(pos[1]>=floors[r][1]-16)walk(r,x,y);
+    else if(r!==current)go(r);
     else if(current===1)move('sleep');
     else if(current===2)move(x<46?'eat':'cook');
     else if(current===4)move('bath');
@@ -162,7 +244,7 @@ function mountApartment(root,art){
     else walk(current,x,64);
   };
   function decorate(item=null){
-    if(!state||busy||saving)return;
+    if(!state||busy||saving||pan?.playState==='running')return;
     if(draft&&item!==null&&own(state,item)){
       tab=0;pick(item);return;
     }
@@ -231,7 +313,7 @@ function mountApartment(root,art){
   stage.onpointerdown=e=>{
     if(!draft||tab||saving||drag||!map.hidden)return;
     const target=e.target.closest('[data-item]'),i=target?Number(target.dataset.item):selected;
-    if(i===null)return;
+    if(i===null||pan?.playState==='running'||(target?Number(target.dataset.zone):hit(coords(e)))!==current)return;
     const [x,y]=point(e),[,u,v]=draft.items[i];selected=i;
     drag={id:e.pointerId,i,dx:target?u-x:0,dy:target?v-y:0,prev:[...draft.items[i]]};
     stage.setPointerCapture(e.pointerId);
