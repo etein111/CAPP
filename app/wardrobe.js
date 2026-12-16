@@ -42,8 +42,8 @@ const Wardrobe=(()=>{
   }
   const palettes=[null,['#ff98a2','#ffdfcc','#90c98d'],['#7fc9e7','#d7f6ff','#ff866a'],['#b6a1ed','#ffedce','#ffca5e'],['#85d9bd','#dcf6d8','#ffcd54']];
   const ink='#654336',cream='#fff9e9';
-  function costume(c,id,[head,body,fx],t=0,onlyFx=false){
-    if(head>=5||body>=5||fx>=5)ThemeSkins.layers(c,id,[head,body,fx],rig[id],t,onlyFx);
+  function costume(c,id,[head,body,fx],t=0,onlyFx=false,landmarks){
+    if(head>=5||body>=5||fx>=5)ThemeSkins.layers(c,id,[head,body,fx],rig[id],t,onlyFx,landmarks);
     const [x,y,angle,s,bx,by,path]=rig[id];
     c.lineJoin=c.lineCap='round';
     function paint(p,color,w=3,stroke=ink){
@@ -125,6 +125,35 @@ const Wardrobe=(()=>{
       }
     }
   }
+  // The stock warp fades near the edge of the fur. A hood extends beyond it,
+  // so extrapolate the eye line's rotation into that region. Blend back into
+  // the original grid at the jaw to keep paw and prop motion independent.
+  function hoodMotion(id,body,data){
+    const source=new Int8Array(data.buffer);
+    if(!data[2])return source; // sleeping: the ears twitch, the head does not turn
+    const [lx,ly]=ThemeSkins.eye(id,body,data[2],data[3]);
+    const [rx,ry]=ThemeSkins.eye(id,body,data[4],data[5]);
+    const cx=(lx+rx)/2,cy=(ly+ry)/2,dx=rx-lx,dy=ry-ly;
+    const grid=source.slice();
+    const clamp=v=>Math.max(-127,Math.min(127,Math.round(v)));
+    for(let frame=0;frame<data[1];frame++){
+      const start=6+frame*1250;
+      function sample(x,y,axis){
+        const col=Math.floor(x/12),row=Math.floor(y/12),u=x/12-col,v=y/12-row;
+        const i=start+2*(row*25+col)+axis;
+        return (source[i]*(1-u)+source[i+2]*u)*(1-v)+(source[i+50]*(1-u)+source[i+52]*u)*v;
+      }
+      const ax=sample(lx,ly,0),ay=sample(lx,ly,1),bx=sample(rx,ry,0),by=sample(rx,ry,1);
+      const turn=((by-ay)*dx-(bx-ax)*dy)/(dx*dx+dy*dy);
+      for(let y=0;y<=cy+42;y+=12)for(let x=0;x<=288;x+=12){
+        const i=start+2*(y/12*25+x/12);
+        const amount=Math.max(0,Math.min(1,(cy+42-y)/38,(119-Math.abs(x-cx))/24));
+        grid[i]=clamp(source[i]*(1-amount)+amount*((ax+bx)/2-turn*(y-cy)));
+        grid[i+1]=clamp(source[i+1]*(1-amount)+amount*((ay+by)/2+turn*(x-cx)));
+      }
+    }
+    return grid;
+  }
   const grids=new Map();
   function motion(id){
     if(!grids.has(id))grids.set(id,fetch(`motion/${id}.rig`).then(async r=>{
@@ -152,13 +181,17 @@ const Wardrobe=(()=>{
     img.classList.remove('undercoat');
     if(!rig[id]||!look.some(Boolean))return;
     const art=new Image();art.src=`../design/pet-states-v1/${id}.png`;
-    const pending=still||location.protocol==='file:'?null:motion(id);
-    try{await art.decode()}catch{keys.delete(img);return}
+    // Only the hood needs the rig header for paused action previews. Idle
+    // thumbnails use their source eye line and never wait on animation data.
+    const track=look[0]===7&&!id.endsWith('-idle');
+    const pending=(still&&!track)||location.protocol==='file:'?null:motion(id);
+    try{await art.decode()}catch{if(keys.get(img)===key)keys.delete(img);return}
+    const landmarks=track?await pending:null;
     if(!img.isConnected||keys.get(img)!==key)return;
     const canvas=document.createElement('canvas');canvas.width=canvas.height=288;
     canvas.className='dressed';canvas.setAttribute('aria-hidden','true');
     const c=canvas.getContext('2d',{willReadFrequently:true});
-    ThemeSkins.base(c,art,id,look[1]);costume(c,id,look);
+    ThemeSkins.base(c,art,id,look[1]);costume(c,id,look,0,false,landmarks);
     img.after(canvas);img.classList.add('undercoat');
     const pixels=()=>new Uint32Array(c.getImageData(0,0,288,288).data.buffer);
     if(still||location.protocol==='file:'){costume(c,id,look,0,true);return}
@@ -166,7 +199,8 @@ const Wardrobe=(()=>{
     const data=await pending;
     if(!img.isConnected||keys.get(img)!==key)return;
     if(!data){costume(c,id,look,0,true);return}
-    const grid=new Int8Array(data.buffer),result=c.createImageData(288,288),out=new Uint32Array(result.data.buffer);
+    const grid=look[0]===7?hoodMotion(id,look[1],data):new Int8Array(data.buffer);
+    const result=c.createImageData(288,288),out=new Uint32Array(result.data.buffer);
     let blink=src;
     if(data[2]){
       for(const i of [2,4]){

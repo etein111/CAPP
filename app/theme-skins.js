@@ -17,6 +17,25 @@ const ThemeSkins=(()=>{
     tusong:[161,122,.94,'M78 129Q79 174 139 174Q211 181 247 135V32H78Z'],
     pig:[145,109,.96,'M61 123Q72 167 144 165Q219 166 229 119V22H61Z']
   };
+  // The original idle illustrations have different eye lines (draw_motion.POSES).
+  // Rotate the hood around the face, not around the tip of the hat. The same
+  // transform is used by still thumbnails and the first frame of each loop.
+  const idleAxis={cat:[95,2],samoyed:[76,-29],tusong:[96,-18],pig:[149,0]};
+  function hoodAnchor(id,body,anchor,landmarks){
+    const [pet,action]=id.split('-');
+    if(action!=='idle'){
+      // Authored anchors already account for pose-specific offsets, e.g. the
+      // backpack pose. Preserve that placement while aligning the brim.
+      if(!landmarks?.[2])return anchor;
+      const [x,y,,scale]=anchor;
+      return [x,y,Math.atan2(landmarks[5]-landmarks[3],landmarks[4]-landmarks[2]),scale];
+    }
+    const [dx,dy]=idleAxis[pet],angle=Math.atan2(dy,dx);
+    const [a,b]=heads[pet],portrait=full(id,body);
+    const x=portrait?144:a,y=portrait?115:b;
+    const lift=y-anchor[1];
+    return [x+lift*Math.sin(angle),y-lift*Math.cos(angle),angle,anchor[3]];
+  }
   // Elevated crowns leave space for the eyes and handheld props. Low poses
   // squash the crown vertically instead of pushing the brim down the face.
   const crowns={
@@ -234,7 +253,7 @@ const ThemeSkins=(()=>{
     // Close the bottom of the face where the original chin meets the body.
     shape(mask.split('L')[0].split('V')[0],null,4);c.restore();
   }
-  function layers(c,id,[head,body,fx],rig,t,onlyFx){
+  function layers(c,id,[head,body,fx],rig,t,onlyFx,landmarks){
     if(onlyFx&&fx<5)return;
     const {at,hat,logo,actionCloth}=studio(c);
     if(onlyFx){
@@ -251,7 +270,8 @@ const ThemeSkins=(()=>{
       const [x,y,r,s]=rig;
       const daily=/-(bath|cook)$/.test(id);
       const fallback=daily?[id.startsWith('cat')?133:141,53,0,.93]:[x,y,r*.012,Math.min(1,s+.1)];
-      const [u,v,angle,k]=full(id,body)?[144,63,-.045,1]:(crowns[id]||fallback);
+      const anchor=full(id,body)?[144,63,-.045,1]:(crowns[id]||fallback);
+      const [u,v,angle,k]=head===7?hoodAnchor(id,body,anchor,landmarks):anchor;
       const height=head===8||head===7?64:50;
       const safeHeight=v-(id.endsWith('school')?11:5)-Math.abs(angle)*32;
       at(u,v,k,angle,()=>{c.scale(1,Math.min(1,Math.max(.32,safeHeight/(height*k))));hat(head)});
