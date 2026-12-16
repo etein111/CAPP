@@ -126,9 +126,10 @@ function launchPresence(onPair,token=''){
   const updateWidget=widgetGuide(token);
   const listen=store.listen;
   store.listen=fn=>listen(pair=>{
-    document.getElementById('connecting').hidden=true;document.getElementById('both-now').hidden=false;
+    document.getElementById('both-now').hidden=false;
     updatePetAvatars(pair);onPair(pair,token,store);chat.setPair(pair);fn(pair);
     updateWidget(pair);
+    document.getElementById('connecting').hidden=true;
     window.dispatchEvent(new Event('capp-ready'));
   });
   mountStatus(document.getElementById('both-now'),store,(id,still)=>still?`../design/pet-states-v1/${id}.png`:`motion/${id}.webp`);

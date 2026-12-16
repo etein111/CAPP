@@ -1,9 +1,9 @@
 // Cache only the reconnect screen, never a response from the paired home.
-const fallback='capp-reconnect-v1';
+const fallback='capp-reconnect-v2';
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(fallback).then(cache=>cache.add('/offline.html')).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(fallback).then(cache=>cache.add(new Request('/offline.html',{cache:'reload'}))).then(()=>self.skipWaiting()));
 });
-self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
+self.addEventListener('activate',event=>event.waitUntil(Promise.all([self.clients.claim(),caches.delete('capp-reconnect-v1')])));
 self.addEventListener('push',event=>{
   let payload={};
   try{payload=event.data.json();}catch{} // Also accept older 'chat' pushes.
@@ -28,5 +28,12 @@ self.addEventListener('notificationclick',event=>{
 });
 self.addEventListener('fetch',event=>{
   if(event.request.mode!=='navigate'||new URL(event.request.url).pathname!=='/')return;
-  event.respondWith(fetch(event.request).catch(()=>caches.match('/offline.html')));
+  event.respondWith((async()=>{
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
+    try{
+      const page=await fetch(event.request,{cache:'no-store',signal:ctrl.signal});
+      if(page.status<500)return page;
+    }catch{}finally{clearTimeout(timer);}
+    return (await caches.open(fallback)).match('/offline.html');
+  })());
 });

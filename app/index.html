@@ -3,6 +3,35 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="我们的小窝">
 <meta name="mobile-web-app-capable" content="yes">
+<script>
+// Keep recovery independent of the files that might fail during an upgrade.
+(()=>{
+  const retryKey='capp.start.retry';
+  let ready=false;
+  function recover(){
+    if(ready)return;
+    const button=document.getElementById('boot-retry');
+    if(!button)return;
+    button.hidden=false;button.onclick=()=>location.reload();
+    if(!window.cappMissingFile)return;
+    document.getElementById('connecting').textContent='有些内容没加载完，请检查网络后重新打开。';
+    try{
+      if(sessionStorage.getItem(retryKey))return;
+      sessionStorage.setItem(retryKey,'1');
+      setTimeout(()=>{if(!ready&&!document.querySelector('dialog[open]'))location.reload()},1600);
+    }catch{}
+  }
+  window.addEventListener('error',event=>{
+    if(!ready&&event.target?.matches?.('script[src],link[rel=stylesheet]'))window.cappMissingFile=true;
+  },true);
+  document.addEventListener('DOMContentLoaded',()=>{if(window.cappMissingFile)recover()});
+  const timer=setTimeout(recover,14000);
+  window.addEventListener('capp-ready',()=>{
+    ready=true;clearTimeout(timer);document.getElementById('boot-retry').hidden=true;
+    try{sessionStorage.removeItem(retryKey)}catch{}
+  },{once:true});
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" type="image/webp" href="arcade-teatime.webp">
 <link rel="stylesheet" href="life.css">
@@ -45,6 +74,7 @@
   <small>设置只保存在这台设备上</small>
 </dialog>
 <p id="connecting" role="status">正在打开小窝…</p>
+<button type="button" class="pw-button" id="boot-retry" hidden>重新打开小窝</button>
 <section id="both-now" hidden aria-label="两个人的当前形象">
   <div class="presence-head"><h3>我们此刻</h3><button type="button" class="quiet" data-play>暂停动画</button></div>
   <div class="pair" aria-live="polite">
@@ -185,11 +215,11 @@
       <button type="button" data-size="medium" aria-pressed="true">中号 · 看两人</button>
     </div>
   </div>
-  <p>桌面显示状态插画，点一下回小窝。刷新时间由 iOS 决定，离线时显示上次同步的状态。</p>
+  <p>桌面会跟着动作和穿搭一起变。每次同步后约 5 分钟申请刷新，实际时间由 iOS 决定。断网时保留上次画面。</p>
   <ol>
     <li>在 iPhone 上安装 <a href="https://apps.apple.com/app/id1405459188" target="_blank" rel="noopener noreferrer">Scriptable</a>，保持 Tailscale 已连接。</li>
-    <li>在这里生成并复制脚本。打开 Scriptable，点右上角「＋」，粘贴后在 10 分钟内点 ▶︎ 预览，命名为「我们的小窝」并保存。</li>
-    <li>长按 iPhone 桌面空白处，点「编辑 → 添加小组件」，选 Scriptable 和尺寸。再长按组件，选「编辑小组件 → Script → 我们的小窝」。</li>
+    <li>生成并复制脚本。已有组件就打开 Scriptable 原脚本，全选替换；首次安装点「＋」新建「我们的小窝」。在 10 分钟内点 ▶︎ 预览并保存。</li>
+    <li>首次安装：长按 iPhone 桌面空白处，点「编辑 → 添加小组件」，选 Scriptable 和尺寸。再长按组件，选「编辑小组件 → Script → 我们的小窝」。</li>
   </ol>
   <p data-install-hint>本机体验仅供预览。用 iPhone 打开已配对的 HTTPS 小窝即可生成脚本。</p>
   <div data-widget-actions hidden>

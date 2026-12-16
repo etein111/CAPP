@@ -230,7 +230,7 @@ const Wardrobe=(()=>{
   }
   let looks=[[0,0,0],[0,0,0]],paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function refresh(){
-    for(const img of document.querySelectorAll('#both-now img[data-motion],.house-actor img.pet-sprite')){
+    for(const img of document.querySelectorAll('#both-now img[data-motion],.wg-people img[data-motion],.house-actor img.pet-sprite')){
       const id=img.closest('.house-actor')?.dataset.pose||img.dataset.motion?.replace(/-(loop|still)$/,'');
       if(id)dress(img,id,looks[Number(!!img.closest('.pup,[data-person="dog"],.editor[data-role="dog"]'))],paused||!!img.dataset.motion?.endsWith('-still'));
     }
@@ -244,6 +244,6 @@ const Wardrobe=(()=>{
     };
     art.src=`../design/pet-states-v1/${id}.png`;return canvas;
   }
-  return {sample,refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
+  return {costume,sample,refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
     preview(img,id,look){if(paused)img.src=`../design/pet-states-v1/${id}.png`;dress(img,id,look,paused)}};
 })();

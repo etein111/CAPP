@@ -25,11 +25,17 @@
 python3.11 -m venv .venv
 .venv/bin/python3.11 -m pip install -r requirements.txt
 .venv/bin/python3.11 -B -m unittest discover -s app
-node --test app/test_memory.mjs app/test_audio.mjs
+node --test app/test_memory.mjs app/test_audio.mjs app/test_chat_push.mjs app/test_widget.mjs
 .venv/bin/python3.11 -B app/dev.py --temporary
 ```
 
 最后一条启动随机端口，Ctrl+C 退出，服务器临时库随之清理；本机体验的浏览器存储仍由该测试来源管理。测试套件使用临时数据库、模拟 DeepSeek 响应和模拟推送网关，无需连接正式账号。
+
+## 桌面组件和主屏幕
+
+改动动作、衣柜或锚点后，在装有 Python Playwright、Chromium 和 Pillow 的开发环境运行 `python3.11 app/tools/widget_art.py`，提交 `app/widget-art/`。服务端按每个人的动作和三件穿搭合成 PNG；正式环境只需 Pillow。脚本有更新时，公告中提示用户在 Scriptable 原位替换一次。
+
+用已配对的预览小窝从主屏幕打开，分别验证断网后恢复、重启服务和带过期配对码的旧入口。更新后应以原身份进入；只在没有有效身份时显示配对表单。再用小号和中号组件核对混搭、只换衣不换动作、离线画面与恢复。
 
 ## 发布与恢复
 

@@ -3,7 +3,10 @@ function checkRelease(version){
   const label=document.getElementById('release');
   if(version&&version!==label.dataset.version){
     label.textContent='小窝有新版本 · 保存好手头的内容后点这里更新';
-    label.disabled=false;label.onclick=()=>location.reload();
+    label.disabled=false;label.onclick=()=>{
+      const url=new URL(location.href);url.searchParams.set('v',version);
+      location.replace(url.href);
+    };
     if(!label.closest('footer'))return;
     document.getElementById('play-notice').before(label);
   }
@@ -11,10 +14,18 @@ function checkRelease(version){
 async function phoneTools(token){
   const btn=document.getElementById('push-opt'),status=document.getElementById('push-info');
   if(location.protocol!=='file:'){
-    fetch('/api/version',{cache:'no-store'}).then(r=>r.json()).then(data=>{
-      if(data.dev)document.getElementById('mode').textContent+=' · 开发版';
-      checkRelease(data.version);
-    }).catch(()=>{});
+    async function version(){
+      if(document.hidden)return;
+      try{
+        const r=await fetch('/api/version',{cache:'no-store'}),data=await r.json();
+        const mode=document.getElementById('mode');
+        if(data.dev&&!mode.textContent.includes('开发版'))mode.textContent+=' · 开发版';
+        checkRelease(data.version);
+      }catch{}
+    }
+    version();
+    window.addEventListener('pageshow',e=>{if(e.persisted)version()});
+    document.addEventListener('visibilitychange',version);
   }
   if(!token)return;
   let pending=location.hash==='#chat';
@@ -120,29 +131,53 @@ async function phoneSession(ready) {
   dialog.oncancel=e=>{if(!form.hidden)e.preventDefault();};
   dialog.querySelector('[data-done]').onclick=()=>dialog.close();
   help.onclick=()=>dialog.showModal();
-  async function open(code){
-    const submit=form.querySelector('button');
+  const status=document.getElementById('connecting'),submit=form.querySelector('button');
+  let timer,delay=1500,waiting;
+  function retry(){if(waiting&&!document.hidden)waiting();}
+  window.addEventListener('online',retry);
+  window.addEventListener('pageshow',retry);
+  document.addEventListener('visibilitychange',retry);
+  async function open(code,fromLink=false){
+    if(submit.disabled)return;
+    clearTimeout(timer);waiting=null;
     submit.disabled=true;
+    let role,paired=false;
     try {
-      const role=await check(code);
-      if(!role)return ask(code?'配对码有误或已过期，请在 Mac 上重新打开手机测试。':'');
-      if(code && (await check())!==role)return ask('无法保存身份，请使用 Safari 打开专属链接并允许 Cookie。');
-      form.hidden=true;
-      dialog.close();
-      if(!standalone){
-        help.hidden=false;guide.hidden=false;
-        title.textContent='欢迎回到我们的小窝';
-        if(code){
-          const pin=document.createElement('strong');
-          pin.textContent=code.match(/.{4}/g).join(' ');
-          guide.querySelector('[data-code]').replaceChildren('如果从桌面打开时需要配对，请输入：',pin);
-          dialog.showModal();
-        }
+      // A pinned link can outlive its install code. Prefer an existing Home
+      // Screen session; Safari may still intentionally pair with a fresh link.
+      if(!code||fromLink&&standalone)role=await check();
+      if(!role&&code){
+        const valid=/^[A-Z2-7]{12}$/.test(code);
+        if(valid)role=await check(code);
+        if(role){
+          if((await check())!==role)return ask('无法保存身份，请使用 Safari 打开专属链接并允许 Cookie。');
+          paired=true;
+        }else if(fromLink)role=await check();
+        if(!role)return ask(valid?'配对码有误或已过期，请在 Mac 上重新打开手机测试。':'配对链接不完整，请输入你的配对码。');
       }
-      ready('phone-'+role);
+      if(!role)return ask('');
     } catch {
-      ask('还没连上。请确认 Tailscale 已连接，Mac 上的小窝正在运行。');
+      if(dialog.open)return ask('暂时没连上小窝。请检查 Tailscale 后再次点「进入小窝」。');
+      const button=document.createElement('button');button.className='pw-button';button.textContent='立即重试';
+      status.replaceChildren('正在等小窝连接，网络恢复后会自动重试。请确认 Tailscale 已连接。',button);
+      waiting=()=>open(code,fromLink);button.onclick=retry;
+      timer=setTimeout(retry,delay);delay=Math.min(delay*2,15000);
+      return;
     } finally { submit.disabled=false; }
+    form.hidden=true;
+    dialog.close();
+    status.textContent='正在同步小窝…';
+    if(!standalone){
+      help.hidden=false;guide.hidden=false;
+      title.textContent='欢迎回到我们的小窝';
+      if(paired){
+        const pin=document.createElement('strong');
+        pin.textContent=code.match(/.{4}/g).join(' ');
+        guide.querySelector('[data-code]').replaceChildren('如果从桌面打开时需要配对，请输入：',pin);
+        dialog.showModal();
+      }
+    }
+    ready('phone-'+role);
   }
   form.onsubmit=e=>{
     e.preventDefault();
@@ -150,8 +185,7 @@ async function phoneSession(ready) {
     if(!/^[A-Z2-7]{12}$/.test(value))return ask('请输入 12 位配对码，字母不分大小写。');
     open(value);
   };
-  if(invite && !/^[A-Z2-7]{12}$/.test(invite))return ask('配对链接不完整，请输入你的配对码。');
-  await open(invite);
+  await open(invite,true);
 }
 
 // Only the one-time ticket goes into the copied script. Never export the paired browser token.
@@ -171,10 +205,11 @@ function widgetGuide(token) {
     q('.wg-people').replaceChildren(...roles.map(role=>{
       const {pose,name}=pair[role], box=document.createElement('div'), img=new Image();
       const who=document.createElement('strong'), what=document.createElement('span');
-      box.className=role;img.alt='';img.src=`../design/pet-states-v1/${pose}.png`;
+      box.className=role;box.dataset.person=role;img.dataset.motion=pose+'-still';img.alt='';img.src=`../design/pet-states-v1/${pose}.png`;
       who.textContent=name;what.textContent=petProfiles[pose.split('-')[0]].find(([id])=>id===pose)[2];
       box.append(img,who,what);return box;
     }));
+    Wardrobe.refresh();
   }
   for(const b of sizes)b.onclick=()=>{small=b.dataset.size==='small';paint();};
   open.onclick=()=>{paint();guide.showModal();guide.scrollTop=0;};
@@ -217,7 +252,7 @@ function widgetGuide(token) {
     if(Date.now()>=expires){reset();tip.textContent='安装脚本已过期，请重新生成。';return;}
     try {
       await navigator.clipboard.writeText(script);
-      tip.textContent='已复制。去 Scriptable 新建脚本，粘贴后点 ▶︎。';
+      tip.textContent='已复制。在 Scriptable 替换原脚本或新建，保存并点 ▶︎。';
     }catch{
       const area=q('textarea');area.hidden=false;area.value=script;area.focus();area.select();
       tip.textContent='请长按上方脚本，全选并复制。';

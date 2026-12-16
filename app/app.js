@@ -1,5 +1,6 @@
 
     (() => {
+      if(window.cappMissingFile)return;
       const root = document.getElementById('pet-couple-world');
       const q = selector => root.querySelector(selector);
       const qa = selector => root.querySelectorAll(selector);

@@ -1,4 +1,5 @@
 """Contract for iOS enrollment and paired API access; no live Tailscale or AI."""
+import base64
 import http.client
 import json
 import time
@@ -6,6 +7,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import quote
 
+import deployment
 import phone
 import test_chat
 
@@ -100,6 +102,39 @@ class PhoneTest(unittest.TestCase):
         template,_=self.call('/widget-script.js')
         for secret in (key,ticket,*self.app.tokens.values()):
             self.assertNotIn(secret.encode(),template+raw)
+
+    def test_live_widget_tracks_wardrobe_without_pose_change(self):
+        key = self.redeem(self.ticket('cat'))
+        path = '/api/widget?portraits=1&t=123'
+        self.call(path, expect=401)
+
+        def snapshot():
+            raw, _ = self.call(path, key, scheme='Widget')
+            data = json.loads(raw)
+            for role in ('cat', 'dog'):
+                self.assertEqual(set(data[role]), {'name', 'pose', 'png'})
+                self.assertTrue(base64.b64decode(data[role]['png']).startswith(b'\x89PNG'))
+            return data
+
+        before = snapshot()
+        play = test_chat.ChatTest.call
+        for look in ([7, 7, 7], [7, 6, 7], [7, 6, 8], [3, 6, 8], [0, 0, 0]):
+            rev = play(self, 'dog', '/api/play')['rev']
+            play(self, 'dog', '/api/play', dict(rev=rev, op='life', v=['dress', 1, *look]))
+            after = snapshot()
+            self.assertEqual(before['cat'], after['cat'])
+            self.assertEqual(before['dog']['pose'], after['dog']['pose'])
+            self.assertNotEqual(before['dog']['png'], after['dog']['png'])
+            before = after
+
+    def test_entry_does_not_reuse_previous_release_scripts(self):
+        for path in ('/', '/?app=1', '/?app=1&v=1.8.3'):
+            entry, headers = self.call(path)
+            self.assertIn('no-store', headers['Cache-Control'])
+            for asset in ('app.js', 'phone.css', 'releases.js', 'session.js'):
+                url = asset + '?v=' + deployment.VERSION
+                self.assertIn(url.encode(), entry)
+                self.call('/' + url)
 
     def test_widget_expiry_replacement_and_independent_revocation(self):
         first=self.redeem(self.ticket('cat'))

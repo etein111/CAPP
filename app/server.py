@@ -60,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
         if code!=304:self.send_header('Content-Length',str(len(body)))
         if cookie:self.send_header('Set-Cookie',cookie)
         if etag:self.send_header('ETag',etag)
-        self.send_header('Cache-Control','private, no-store' if self.path.startswith('/api/') else 'no-cache')
+        self.send_header('Cache-Control','private, no-store' if urlsplit(self.path).path == '/' or self.path.startswith('/api/') else 'no-cache')
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('X-Frame-Options','DENY')
@@ -90,6 +90,11 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/api/messages'):return self.messages(False)
         f=FILES.get(path)
         if not f or not f.is_file():return self.reply(404)
+        if path == '/':
+            # Pin every startup file to this release, even for an already-installed PWA.
+            html = re.sub(r'((?:src|href)="[\w-]+\.(?:js|css))"',
+                          rf'\1?v={deployment.VERSION}"', f.read_text(encoding='utf-8'))
+            return self.reply(200, html.encode(), 'text/html; charset=utf-8')
         stat=f.stat()
         etag=f'"{stat.st_mtime_ns:x}-{stat.st_size:x}"'
         if self.headers.get('If-None-Match')==etag:return self.reply(304,etag=etag)

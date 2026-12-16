@@ -24,9 +24,9 @@ function request(path) {
   return req;
 }
 async function api(pair, token) {
-  const req = request(pair ? '/api/widget/pair' : '/api/widget');
+  const req = request(pair ? '/api/widget/pair' : '/api/widget?portraits=1&t=' + Date.now());
   req.method = pair ? 'POST' : 'GET';
-  req.headers = {Authorization:(pair ? 'WidgetPair ' : 'Widget ') + token};
+  req.headers = {'Cache-Control':'no-cache',Authorization:(pair ? 'WidgetPair ' : 'Widget ') + token};
   const raw = await req.loadString();
   if (req.response.statusCode === 401) expired = true;
   if (req.response.statusCode !== 200) throw Error('连接失败');
@@ -39,20 +39,14 @@ async function load() {
     Keychain.set(identity, result.key);
   }
   const pair = await api(false, Keychain.get(identity));
+  if (!['cat','dog'].includes(pair.me) || !pair.cat?.pose || !pair.dog?.pose) throw Error('状态不完整');
   pair.synced = Date.now();
-  fm.writeString(snapshot, JSON.stringify(pair));
+  try { fm.writeString(snapshot, JSON.stringify(pair)); } catch {}
   return pair;
 }
-async function portrait(pose) {
-  if (!/^[a-z]+-[a-z]+$/.test(pose)) return null;
-  const path = fm.joinPath(fm.cacheDirectory(), 'capp-v1-' + pose + '.png');
-  try {
-    if (fm.fileExists(path)) return fm.readImage(path);
-    const req = request('/design/pet-states-v1/' + pose + '.png');
-    const image = await req.loadImage();
-    fm.writeImage(path, image);
-    return image;
-  } catch {return null;}
+function portrait(person) {
+  try { return person.png ? Image.fromData(Data.fromBase64String(person.png)) : null; }
+  catch { return null; }
 }
 function text(parent, str, size, color, bold) {
   const t = parent.addText(str);
@@ -98,7 +92,7 @@ catch {
 }
 if (pair) {
   const roles = small ? [pair.me === 'cat' ? 'dog' : 'cat'] : ['cat','dog'];
-  const images = await Promise.all(roles.map(role => portrait(pair[role].pose)));
+  const images = roles.map(role => portrait(pair[role]));
   const header = w.addStack();
   header.centerAlignContent();
   text(header, offline ? '上次同步' : small ? '♥ 此刻' : '♥ 我们此刻', 12, muted, true);
@@ -119,7 +113,7 @@ if (pair) {
   w.addSpacer();
 }
 // This is a request, not a timer. iOS chooses the actual refresh time.
-w.refreshAfterDate = new Date(Date.now() + 15 * 60000);
+w.refreshAfterDate = new Date(Date.now() + (offline ? 2 : 5) * 60000);
 Script.setWidget(w);
 if (!config.runsInWidget) await w.presentMedium();
 Script.complete();

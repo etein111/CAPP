@@ -8,4 +8,25 @@ main{max-width:300px}h1{font-size:23px}a{background:#985f53;border-radius:16px;d
 </style>
 <main><b>♡</b><h1>暂时没连上小窝</h1>
 <p>打开 Tailscale，确认显示「已连接」。家里的 Mac 也要保持唤醒，运行着手机测试。</p>
-<a href="/?app=1">重新连接</a></main></html>
+<p role="status">正在等网络恢复，连上后会自动回家。</p>
+<a href="/?app=1">现在重试</a></main>
+<script>
+let busy=false,timer,delay=2000;
+async function reconnect(){
+  if(document.hidden||busy)return;
+  busy=true;clearTimeout(timer);
+  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),5000);
+  try{
+    const response=await fetch('/api/version',{cache:'no-store',signal:ctrl.signal});
+    if(response.ok&&(await response.json()).version){
+      if(location.pathname==='/')location.reload();else location.replace('/?app=1');
+      return;
+    }
+  }catch{}finally{clearTimeout(timeout);busy=false;}
+  timer=setTimeout(reconnect,delay);delay=Math.min(15000,delay*2);
+}
+document.querySelector('a').onclick=e=>{e.preventDefault();reconnect();};
+window.addEventListener('online',reconnect);
+window.addEventListener('pageshow',reconnect);
+document.addEventListener('visibilitychange',reconnect);
+</script></html>

@@ -35,3 +35,26 @@ test('chat badge and game invitation have separate notification targets',async()
   await fire('push',{data:{json:()=>JSON.parse('chat')}});
   assert.match(notifications.at(-1).body,/未读消息/);
 });
+
+test('only failed home navigations use the reconnect screen, never paired APIs',async()=>{
+  const handlers={},offline={status:200,offline:true};
+  let network;
+  const self={addEventListener:(name,fn)=>{handlers[name]=fn;}};
+  const caches={open:async()=>({match:path=>path==='/offline.html'?offline:null})};
+  vm.runInNewContext(worker,{self,caches,URL,AbortController,setTimeout,clearTimeout,
+    fetch:async(request,options)=>{
+      assert.equal(options.cache,'no-store');
+      if(!network)throw Error('network down');
+      return network;
+    }});
+  function load(path,mode='navigate'){
+    let result;
+    handlers.fetch({request:{mode,url:'https://home.example'+path},respondWith:p=>{result=p;}});
+    return result;
+  }
+  assert.equal(load('/api/status'),undefined);
+  assert.equal(load('/','cors'),undefined);
+  assert.equal(await load('/?app=1'),offline);
+  network={status:503};assert.equal(await load('/'),offline);
+  network={status:200};assert.equal(await load('/?app=1'),network);
+});

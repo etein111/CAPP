@@ -30,7 +30,8 @@
 #widget-guide .wg-people{margin-top:6px}
 #widget-guide .wg-people div{background:#fbe6d4;border-radius:17px;flex:1;min-width:0;text-align:center;padding:3px 4px 6px;font-size:11px}
 #widget-guide .wg-people .dog{background:#e1efdc}
-#widget-guide .wg-people img{display:block;margin:auto;width:62px;height:62px}
+#widget-guide .wg-people :is(img,canvas.dressed){display:block;margin:auto;width:62px;height:62px}
+#widget-guide .wg-people img.undercoat{display:none}
 #widget-guide .wg-people strong{display:block;font-size:13px;color:#563f35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #widget-guide .wg-sizes{margin:6px auto 0;max-width:310px}
 #widget-guide .wg-sizes button{flex:1;border-radius:14px;padding:0 2px}
