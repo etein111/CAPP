@@ -138,7 +138,9 @@ function mountArcade(token,onState) {
     go('table');
   }
   function art(kind) {
-    if(kind==='mine')return MineView.icon(13,'a-icon');
+    if(kind==='mine'){
+      const team=el('span','a-icon mn-team');team.append(MineView.miner(0),MineView.miner(1));return team;
+    }
     if(Advanced.info[kind])return Advanced.art(kind);
     const n=el('i','a-icon');n.setAttribute('aria-hidden','true');
     const i=Object.keys(catalog).indexOf(kind);
@@ -336,7 +338,7 @@ function mountArcade(token,onState) {
       if(g.kind==='puzzle'||g.kind==='code')detail=g.first===p?'先手':'后手';
       if(g.turn===null && !g.result)detail+=' · '+(g.ready[p]?'已选':'思考中');
       copy.append(el('strong','',names[p]+(!offline&&p===me?' · 我':'')),el('small','',detail));
-      side.append(pet(p),copy);panel.append(side);
+      side.append(g.kind==='mine'?MineView.miner(p):pet(p),copy);panel.append(side);
       if(!g.result && (g.turn===p || g.turn===null&&!g.ready[p]))side.classList.add('active');
     }
     return panel;
@@ -488,6 +490,7 @@ function mountArcade(token,onState) {
   function setPair(next) {
     const first=!pair,rename=pair && (names[0]!==next.cat.name || names[1]!==next.dog.name);
     names=[next.cat.name,next.dog.name];pair=next;
+    MineView.syncCrew(area,pair);
     if(offline) {
       if(first||lastRole!==pair.me||rename) {
         receive(localView(),true);

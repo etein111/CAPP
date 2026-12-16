@@ -4,7 +4,7 @@ const Mine=(()=>{
   const ores=[
     ['金粒',80,16,'轻巧好拉'],['巨金',200,26,'重物，卷扬机加分'],['顽石',10,23,'挡路，穿岩钩可穿过'],
     ['蓝钻',260,14,'小而珍贵'],['心晶',130,18,'搭档下一钩得分翻倍，竞赛时给自己'],
-    ['星袋',60,20,'随机额外获得分数、矿币或磁铁'],['宝箱',420,25,'先捞钥匙，否则弹开'],
+    ['星袋',60,20,'随机额外获得分数、矿币或磁铁'],['宝箱',420,25,'捞钥匙或用开锁器'],
     ['钥匙',100,19,'解锁本层宝箱，两人共用'],['紫晶',150,21,'收集越多越值钱，每颗递增 40'],
     ['星灵',90,18,'额外出钩一次']
   ];
@@ -18,7 +18,18 @@ const Mine=(()=>{
   // [title, sprite, price, max stock/level, effect]
   const shop=[['磁力钩',11,4,3,'多吸一件近邻珍宝'],['穿岩钩',10,3,3,'穿过沿途所有顽石'],
     ['卷扬机',12,6,2,'每级巨金、顽石、宝箱 +80 分，回收加速'],['瞄准镜',14,7,1,'持续显示整条路径与落点'],
-    ['加班券',9,8,1,'下一层多出一钩']];
+    ['加班券',9,8,1,'本层立即多 1 钩，每层限一次'],
+    ['点金钩',1,3,2,'击中顽石就变成巨金，享受重物加成'],
+    ['开锁器',7,4,1,'撞上锁箱时自动开锁，直接带回宝箱'],
+    ['弹力绳','rope',2,2,'空钩或撞锁自动补回一钩，保留连击与倍率'],
+    ['宝石图鉴',3,6,1,'本局蓝钻、心晶、紫晶每件多 70 分']];
+  const hooks=[0,1,5];
+  // Two different finds per layer. Team members can each supply one.
+  const orders=layers.map((layer,i)=>[layer[2],[1,3,5,0,8,1,7,4][i]]);
+  function stock(g,p,id){
+    if(id===4 && g.phase==='dig')return Number(!!g.extended?.[p]);
+    return g.gear[p][id]??0;
+  }
   const limit=72,origin=[200,80];
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const heavy=k=>[1,2,6].includes(k);
@@ -44,6 +55,7 @@ const Mine=(()=>{
   function descend(g){
     g.round++;g.phase='dig';g.turn=(g.first+g.round-1)%2;
     g.rocks=field(g.round);g.left=g.gear.map(b=>5+b[4]);
+    g.extended=g.gear.map(b=>!!b[4]);g.orders=[0,0];
     for(const bag of g.gear)bag[4]=0;
     g.step=0;g.key=false;g.double=[false,false];g.chain=[0,0];g.crystals=[0,0];g.gain=[0,0];g.last=null;
   }
@@ -79,34 +91,58 @@ const Mine=(()=>{
     g.phase='camp';g.turn=(g.first+g.round)%2;g.readyCamp=[false,false];
     for(const p of [0,1])g.coins[p]+=2;
   }
-  function camp(g,p,v,check){
-    if(v==='ready'){
-      g.readyCamp[p]=true;
-      if(g.readyCamp[1-p])descend(g);else g.turn=1-p;
-      return;
+  function buy(g,p,id,check){
+    check(Number.isInteger(id)&&id>=0&&id<shop.length);
+    const [,,price,max]=shop[id];
+    check(stock(g,p,id)<max && g.coins[p]>=price,'库存已满或矿币不足。');
+    g.coins[p]-=price;
+    if(id===4 && g.phase==='dig'){
+      g.extended??=[false,false];g.extended[p]=true;g.left[p]++;
+    }else{
+      // Saves from before the field shop only have five slots.
+      const bag=g.gear[p];while(bag.length<=id)bag.push(0);
+      bag[id]++;
     }
-    check(Number.isInteger(v)&&v>=0&&v<shop.length);
-    const [,,price,max]=shop[v];
-    check(g.gear[p][v]<max && g.coins[p]>=price,'库存已满或矿币不足。');
-    g.coins[p]-=price;g.gear[p][v]++;
+  }
+  function deliver(g,p,taken,events){
+    g.orders??=[0,0];
+    const owner=g.race?p:0,targets=orders[g.round-1];
+    if(g.orders[owner]===3)return;
+    for(const rock of taken){
+      const slot=targets.indexOf(rock.k);
+      if(slot!==-1)g.orders[owner]|=1<<slot;
+    }
+    if(g.orders[owner]===3){
+      if(g.race)g.coins[p]+=3;
+      else for(const i of [0,1])g.coins[i]+=2;
+      events.push(g.race?'委托完成 +3 币':'双人委托完成 · 各 +2 币');
+    }
   }
   function cast(g,p,angle,tool){
     const {hit,x,y,length}=trace(g.rocks,angle,tool),bag=g.gear[p];
     if(tool!==-1)bag[tool]--;
     g.left[p]--;
+    const events=[];
+    if(hit?.k===6&&!g.key&&bag[6]){
+      bag[6]--;g.key=true;events.push('开锁器生效');
+    }
     const locked=hit?.k===6&&!g.key;
-    const taken=hit&&!locked?[hit]:[],events=[];
+    const taken=hit&&!locked?[hit]:[];
+    if(tool===5&&hit?.k===2){hit.k=1;events.push('点石成金');}
+    const rescued=!taken.length&&bag[7]>0;
+    if(rescued){bag[7]--;g.left[p]++;events.push('弹力绳 · 返还 1 钩');}
     if(taken.length && tool===0){
       const near=g.rocks.filter(r=>r!==hit && r.k!==2 && (r.k!==6||g.key||hit.k===7) && dist(r,hit)<=105);
       near.sort((a,b)=>dist(a,hit)-dist(b,hit));
       if(near.length)taken.push(near[0]);
     }
     let points=0,coins=0;
-    const twice=g.double[p];g.double[p]=false;
+    const twice=g.double[p];if(!rescued)g.double[p]=false;
     const [,,featured,extra]=layers[g.round-1];
     for(const r of taken){
       const k=r.k;
       points+=ores[k][1]+(heavy(k)?bag[2]*80:0)+(k===featured?extra:0);
+      if(bag[8]&&[3,4,8].includes(k)){points+=70;events.push('鉴定 +70');}
       if(k!==2)coins++;
       if(k===7){g.key=true;events.push('宝箱已开锁');}
       if(k===9){g.left[p]++;events.push('多一钩');}
@@ -118,8 +154,9 @@ const Mine=(()=>{
         else{points+=240;events.push('幸运 +240');}
       }
     }
-    if(taken.some(r=>r.k!==2))g.chain[p]++;else g.chain[p]=0;
-    const bonus=Math.min(3,Math.max(0,g.chain[p]-1))*(g.round===8?40:20);
+    deliver(g,p,taken,events);
+    if(taken.some(r=>r.k!==2))g.chain[p]++;else if(!rescued)g.chain[p]=0;
+    const bonus=rescued?0:Math.min(3,Math.max(0,g.chain[p]-1))*(g.round===8?40:20);
     if(bonus){points+=bonus;events.push(`连击 +${bonus}`);}
     if(twice && points){points*=g.round===6?3:2;events.push(g.round===6?'三倍':'双倍');}
     if(taken.some(r=>r.k===4)){
@@ -143,17 +180,23 @@ const Mine=(()=>{
   }
   function game(check){return {
     init(g){
-      g.depth=g.mode%100;g.race=g.mode>100;g.round=0;g.casts=0;g.log=[];g.coins=[2,2];
+      g.depth=g.mode%100;g.race=g.mode>100;g.round=0;g.casts=0;g.log=[];g.coins=[5,5];
       g.gear=[[1,1,0,0,0],[1,1,0,0,0]];descend(g);
     },
     move(g,p,v){
-      if(g.phase==='camp')return camp(g,p,v,check);
+      if(g.phase==='camp'){
+        if(v!=='ready')return buy(g,p,v,check);
+        g.readyCamp[p]=true;
+        if(g.readyCamp[1-p])descend(g);else g.turn=1-p;
+        return;
+      }
       check(g.phase==='dig' && g.left[p]>0 && Array.isArray(v) && v.length===2);
+      if(v[0]==='buy')return buy(g,p,v[1],check);
       const [angle,tool]=v;
-      check(Number.isInteger(angle) && Math.abs(angle)<=limit && [-1,0,1].includes(tool));
+      check(Number.isInteger(angle) && Math.abs(angle)<=limit && (tool===-1||hooks.includes(tool)));
       check(tool===-1||g.gear[p][tool]>0,'这件道具已用完。');
       cast(g,p,angle,tool);
     }
   };}
-  return {game,ores,layers,traits,shop,trace,timing,limit,origin};
+  return {game,ores,layers,traits,shop,hooks,orders,stock,trace,timing,limit,origin};
 })();

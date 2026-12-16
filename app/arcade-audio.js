@@ -234,7 +234,7 @@ function mountArcadeAudio(area) {
           delay=reduce?0:total/1000;
           effect('slide');effect('lock',reduce?0:down/1000);
           if(g.last.points)effect(g.last.points>=250?'pair':'coin',delay);
-        }else effect(g.phase==='dig'?'start':g.turn===prev.turn?'coin':'lock');
+        }else effect(g.phase!==prev.phase?'start':g.turn===prev.turn?'coin':'lock');
         break;
       case 'memory':effect('paper');if(scored)effect('pair',.1);break;
       case 'snacks':effect('snack',0,g.took);break;
