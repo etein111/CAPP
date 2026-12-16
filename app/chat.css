@@ -55,7 +55,7 @@ body:has(#chat[open]) {overflow:hidden}
 #chat .chat-attachment button,#photo-view button {position:absolute;right:-18px;top:-15px;font-size:22px;color:white;background:radial-gradient(circle,#61473c 46%,transparent 48%)}
 #face-tray {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px 0;margin-top:9px;padding-bottom:4px;max-height:min(35dvh,254px);overflow:auto;overscroll-behavior:contain}
 #chat [data-faces][aria-expanded=true],#face-tray button:active {color:var(--p-accent);background:var(--p-peach);border-radius:15px}
-#chat .face {display:inline-block;vertical-align:-.26em;width:1.45em;height:1.45em;background-image:url(wechat-emoji.png);background-size:1100% 1000%;background-repeat:no-repeat}
+#chat .face {display:inline-block;vertical-align:-.26em;width:1.45em;height:1.45em;background-image:url(light/wechat-emoji.webp);background-size:1100% 1000%;background-repeat:no-repeat}
 #chat .single .face {width:53px;height:53px}
 #chat #face-tray button {min-width:0}
 #chat #face-tray .face {width:34px;height:34px;vertical-align:middle}

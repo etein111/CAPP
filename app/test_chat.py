@@ -38,7 +38,7 @@ class ChatTest(unittest.TestCase):
             self.assertEqual(reply.status, expect)
             self.assertIn('no-store', reply.getheader('Cache-Control'))
             raw = reply.read()
-            if expect == 200 and path.endswith('/image'):
+            if expect == 200 and path.endswith(('/image','/thumb')):
                 self.assertEqual(reply.getheader('Content-Type'), 'image/jpeg')
                 return raw
             if raw:
@@ -135,6 +135,13 @@ class ChatTest(unittest.TestCase):
         path = f"/api/messages/{row['id']}/image"
         self.call('stranger',path,expect=401)
         self.assertEqual(self.call('cat',path),jpeg)
+        from io import BytesIO
+        from PIL import Image
+        thumb = path.replace('/image','/thumb')
+        self.call('stranger',thumb,expect=401)
+        with Image.open(BytesIO(self.call('cat',thumb))) as picture:
+            self.assertLessEqual(max(picture.size),480)
+            picture.verify()
         for bad in [self.draft(3,' '), self.draft(4,'x'*2001),self.draft(5,image='oops')]:
             self.call('cat',data=bad,expect=400)
 
@@ -173,6 +180,7 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(self.call('cat',route,{'id':1})['revision'],1)
         self.assertEqual(self.call('dog','/api/messages/recalled?after=0'),[[1,1]])
         self.call('dog','/api/messages/1/image',expect=404)
+        self.call('dog','/api/messages/1/thumb',expect=404)
         self.call('dog',data=dict(self.draft(3),replyTo=1),expect=400)
         self.assertTrue(self.call('cat',data=draft)['recalled'])
         self.assertTrue(self.call('dog',data=reply)['quote']['recalled'])

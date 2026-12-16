@@ -2,14 +2,7 @@
 // shop and visitors are camera-facing cutouts, sorted by their ground depth.
 const shopModel=(()=>{
   'use strict';
-  const cache=new Map(),tau=Math.PI*2;
-  function texture(sheet){
-    if(!cache.has(sheet)){
-      const image=new Image();image.src=`market-art/${sheet}.webp`;
-      cache.set(sheet,image);
-    }
-    return cache.get(sheet);
-  }
+  const tau=Math.PI*2;
   const themes={food:['#f89066','#ffdfa7'],garden:['#90b963','#eff4af'],craft:['#c18bce','#f3d3ea'],
     voyage:['#59b9cb','#b6ecf1'],resort:['#65ac85','#e0eca0'],arts:['#e6889b','#f6c4b5']};
   return function shopModel(plot,initial){
@@ -73,13 +66,14 @@ const shopModel=(()=>{
         oval(0,14,size*.47,20,'#6037423b',false);
         ctx.save();
         if(night){ctx.shadowBlur=32;ctx.shadowColor='#ffdb79';}
+        if(!shop.width || (shop instanceof Image && !shop.naturalWidth)) {ctx.font='90px sans-serif';ctx.fillText('🏠',-49,-5);}
         paint(shop,plot.art,5,0,20,size,Math.sin(angle)*.075);
         ctx.restore();
       }});
       for(const item of items.sort((a,b)=>a.y-b.y))item.draw(item.x,item.y);
     }
     function setLevel(n){
-      level=Math.max(n,1);shop=plot.building!=null?worldBuilding(plot,level):texture(level===2?'shops':`rank${level}`);watch(shop);
+      level=Math.max(n,1);shop=plot.building!=null?worldBuilding(plot,level):shopSheet(level===2?'shops':`rank${level}`);watch(shop);
       canvas.setAttribute('aria-label',`${Market.title(plot,level)}，左右拖动或用方向键旋转展台`);render();
     }
     canvas.onpointerdown=e=>{down={id:e.pointerId,x:e.clientX,a:angle};canvas.setPointerCapture(e.pointerId);};

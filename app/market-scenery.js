@@ -1,11 +1,43 @@
 // The same painting is used in the street, shop turntable and travel preview.
-const worldSheet=new Image();
+// Share one download per atlas, including retries, across every visible property.
+const shopSheet=(()=>{
+  const sheets=new Map();
+  return name=>{
+    const current=sheets.get(name);
+    if(current)return current;
+    const img=new Image();
+    sheets.set(name,img);
+    let attempt=0, timer;
+    function request(){
+      const dir=attempt===3?'market-art':'light';
+      img.src=`${dir}/${name}.webp`+(attempt?'?retry='+attempt:'');
+    }
+    function retry(){
+      clearTimeout(timer);
+      if(img.naturalWidth)return;
+      attempt=(attempt+1)%4;request();
+    }
+    img.onload=()=>{clearTimeout(timer);window.removeEventListener('online',retry)};
+    img.onerror=()=>{
+      if(attempt<3)timer=setTimeout(retry,[350,1100,2400][attempt]);
+      else {
+        // Keep current listeners alive through a network outage, but allow a
+        // later visit to request a fresh sheet even without an online event.
+        sheets.delete(name);
+        setTimeout(()=>window.removeEventListener('online',retry),60000);
+      }
+    };
+    window.addEventListener('online',retry,{once:true});
+    request();return img;
+  };
+})();
 function worldBuilding(t,level){
-  if(!worldSheet.src)worldSheet.src='market-art/world-shops.webp';
+  const worldSheet=shopSheet('world-shops');
   const canvas=Tables.el('canvas','m-sprite');canvas.width=canvas.height=248;
   canvas.setAttribute('aria-hidden','true');
   const ctx=canvas.getContext('2d');
   function paint(){
+    ctx.clearRect(0,0,248,248);
     const size=worldSheet.naturalWidth/5,base={sea:0,space:8,grove:16}[t.world];
     const part=(i,x,y,w)=>ctx.drawImage(worldSheet,i%5*size,Math.floor(i/5)*size,size,size,x,y,w,w);
     const annex=base+(t.building-base+1+t.art%6)%8;
@@ -23,7 +55,10 @@ function worldBuilding(t,level){
     }
     canvas.dispatchEvent(new Event('load'));
   }
-  if(worldSheet.naturalWidth)paint();else worldSheet.addEventListener('load',paint,{once:true});
+  if(worldSheet.complete&&worldSheet.naturalWidth)paint();else {
+    ctx.font='145px sans-serif';ctx.fillText('🏠',45,221);
+    worldSheet.addEventListener('load',paint,{once:true});
+  }
   return canvas;
 }
 function worldCard(world,id){

@@ -2,6 +2,12 @@
 function marketSprite(sheet,id){
   if(sheet==='postcards')id%=16;
   const art=Tables.el('span',`m-sprite m-${sheet}`),cols=sheet==='world-shops'||sheet==='shops'||sheet.startsWith('rank')?5:4;
+  if(cols===5){
+    const image=shopSheet(sheet);
+    const show=()=>{art.textContent='';art.style.lineHeight='';art.style.backgroundImage=`url("${image.src}")`;};
+    if(image.complete&&image.naturalWidth)show();
+    else {art.textContent='🏠';art.style.lineHeight='1.4';image.addEventListener('load',show,{once:true});}
+  }
   art.style.backgroundPosition=`${id%cols*100/(cols-1)}% ${Math.floor(id/cols)*100/(cols-1)}%`;
   art.setAttribute('aria-hidden','true');return art;
 }

@@ -8,6 +8,7 @@ function mountArcadeAudio(area) {
   const Context=window.AudioContext||window.webkitAudioContext;
   const file=location.protocol==='file:';
   let ctx,fx,noise,theme,scene,playing,loading,failed,away=false;
+  let retryTimer, attempts=0;
   let saved={};
   try{saved=JSON.parse(localStorage.getItem(key))||{};}catch{}
   const visible=()=>!!theme&&!document.hidden&&!away;
@@ -17,7 +18,7 @@ function mountArcadeAudio(area) {
     open.classList.toggle('muted',muted);
     open.setAttribute('aria-label',muted?'声音，已静音':'声音');
     const status=!volume('music')?'音乐已关':failed?'音乐暂时不可用':
-      playing&&(file||ctx?.state==='running')?'正在播放':loading?'准备中':'已暂停';
+      playing&&(file||ctx?.state==='running')?'正在播放':loading?'准备中':visible()?'轻点恢复':'已暂停';
     panel.querySelector('[data-track]').textContent=`♫　${titles[theme]||'游乐场'} · ${status}`;
   }
   open.onclick=()=>{activate();panel.showModal();};
@@ -58,8 +59,15 @@ function mountArcadeAudio(area) {
     if(!visible())return;
     if(Context&&(volume('effects')||volume('music'))) {
       try {
+        if(ctx?.state==='closed'){
+          ctx.onstatechange=null;ctx=null;playing=null;loading=null;sources.clear();
+        }
         if(!ctx) {
-          ctx=new Context();ctx.onstatechange=display;
+          ctx=new Context();
+          ctx.onstatechange=()=>{
+            display();
+            if(visible() && ctx.state==='interrupted')ctx.resume().catch(()=>{});
+          };
           fx=ctx.createGain();fx.gain.value=volume('effects');fx.connect(ctx.destination);
           noise=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.25),ctx.sampleRate);
           const data=noise.getChannelData(0);
@@ -75,6 +83,7 @@ function mountArcadeAudio(area) {
     sources.clear();
   }
   function stopMusic() {
+    clearTimeout(retryTimer);attempts=0;
     loading=null;
     if(!playing)return;
     if(file)playing.pause();
@@ -86,13 +95,18 @@ function mountArcadeAudio(area) {
     playing=null;
   }
   async function load(url) {
-    const res=await fetch(url);
-    if(!res.ok)throw Error('Music unavailable');
-    return ctx.decodeAudioData(await res.arrayBuffer());
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    try {
+      const res=await fetch(url,{priority:'low',signal:controller.signal,cache:attempts?'reload':'default'});
+      if(!res.ok)throw Error('Music unavailable');
+      return await ctx.decodeAudioData(await res.arrayBuffer());
+    } finally {clearTimeout(timeout);}
   }
   async function updateMusic() {
     if(!visible()||!volume('music')){stopMusic();display();return;}
     if(playing||loading){display();return;}
+    clearTimeout(retryTimer);
     const url=`music/${theme}.m4a`,request=loading={};
     failed=false;display();
     try {
@@ -110,11 +124,19 @@ function mountArcadeAudio(area) {
         src.buffer=buffer;src.loop=true;
         gain.gain.value=0;gain.gain.setTargetAtTime(volume('music'),ctx.currentTime,.12);
         src.connect(gain);gain.connect(ctx.destination);src.start();
-        playing={src,gain};
+        playing={src,gain};attempts=0;
+        src.onended=()=>{
+          if(playing?.src!==src)return;
+          playing=null;
+          if(visible())activate();
+        };
       }
     } catch {
       if(loading!==request)return;
       playing=null;failed=true;
+      if(!file&&ctx&&visible()&&attempts<3){
+        retryTimer=setTimeout(()=>{if(visible()&&volume('music'))activate();},[700,2000,5000][attempts++]);
+      }
     }
     if(loading===request){loading=null;display();}
   }
@@ -130,7 +152,12 @@ function mountArcadeAudio(area) {
     if(target!==theme){stopMusic();theme=target;}
     visibility();
   }
-  area.addEventListener('click',()=>{if(ctx?.state!=='running'||failed)activate();},true);
+  function recover(){
+    if(visible()&&(ctx?.state!=='running'||failed||(!playing&&!loading)))activate();
+  }
+  document.addEventListener('click',recover,true);
+  window.addEventListener('online',recover);
+  window.addEventListener('focus',recover);
   document.addEventListener('visibilitychange',visibility);
   window.addEventListener('pagehide',()=>{away=true;visibility();});
   window.addEventListener('pageshow',()=>{away=false;visibility();});

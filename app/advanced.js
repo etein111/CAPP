@@ -175,7 +175,7 @@ const Advanced=(()=>{
     }
     if(kind==='puzzle'){
       const w=g.mode,h=g.board.indexOf(w*w-1),index=g.albums[Math.min(2,g.stage)];
-      const src=['apartment.webp','icon-512.png','market-art/island.webp'][index];
+      const src=['apartment.webp','icon-512.png','light/island.webp'][index];
       note(`第 ${Math.min(3,g.stage+1)} 站 · ${['甜蜜小窝','两只的合影','商街环岛'][index]} · 已用 ${g.used} 步`);
       note(`隔格点按可连推 · 还剩 ${g.train} 次`);
       if(playable)menu.append(btn(`回溯一步 · ${g.rewind} 次`,'undo',!g.rewind||!g.steps.length));

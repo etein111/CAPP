@@ -136,3 +136,20 @@ def send(db, sender, raw):
                (sender, nonce, time.time_ns() // 1_000_000, text, image, reply))
     return encode(db.execute(f'SELECT {FIELDS} FROM messages WHERE sender=? AND client_id=?',
                              (sender, nonce)).fetchone(), db)
+
+
+def thumbnail(data):
+    # Decode only authenticated messages. Never persist a second photo or EXIF.
+    from io import BytesIO
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(BytesIO(data), formats=['JPEG']) as image:
+            if max(image.size) > 4096:
+                raise ValueError('photo dimensions')
+            image.draft('RGB', (480, 480))
+            image.thumbnail((480, 480), Image.Resampling.LANCZOS)
+            buf = BytesIO()
+            ImageOps.exif_transpose(image).convert('RGB').save(buf, 'JPEG', quality=78)
+            return buf.getvalue()
+    except (Image.DecompressionBombError, OSError) as exc:
+        raise ValueError('invalid photo') from exc

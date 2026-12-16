@@ -13,19 +13,19 @@
 #pw-game .a-score[data-kind=market] .a-side.active {border:1.5px solid var(--clay)}
 #pw-game .a-score[data-kind=market] .a-side small {white-space:pre-line;line-height:1.3;font-variant-numeric:tabular-nums}
 #pw-game .a-score[data-kind=market] .a-pet {width:52px;height:49px}
-#pw-game .tile-market .a-illustration {background:#8bdad5 url(market-art/island.webp) center 43%/cover}
-#pw-game .tile-market .a-illustration .a-icon {background:url(market-art/shops.webp) 100% 100%/500% 500%;width:43%;margin-top:-10%}
+#pw-game .tile-market .a-illustration {background:#8bdad5 url(light/tile-island.webp) center 43%/cover}
+#pw-game .tile-market .a-illustration .a-icon {background:url(light/tile-shop.webp) center/contain no-repeat;width:43%;margin-top:-10%}
 #pw-game .tile-market .a-pet {width:51%;bottom:4%}
 #pw-game .a-pad[data-kind=market] {padding:4px;gap:6px;display:grid;grid-template-columns:minmax(0,1fr);border:0;background:transparent;box-shadow:none}
 #pw-game .m-model,#pw-game .m-sprite {display:block;position:relative;aspect-ratio:1;pointer-events:none;line-height:0;width:100%}
 #pw-game .m-sprite {background-size:400% 400%;background-repeat:no-repeat}
-#pw-game .m-rank1 {background-image:url(market-art/rank1.webp);background-size:500% 500%}
-#pw-game .m-rank3 {background-image:url(market-art/rank3.webp);background-size:500% 500%}
-#pw-game .m-rank4 {background-image:url(market-art/rank4.webp);background-size:500% 500%}
-#pw-game .m-rank5 {background-image:url(market-art/rank5.webp);background-size:500% 500%}
-#pw-game .m-shops {background-image:url(market-art/shops.webp);background-size:500% 500%}
-#pw-game .m-tokens {background-image:url(market-art/tokens.webp)}
-#pw-game .m-postcards {background-image:url(market-art/postcards.webp)}
+#pw-game .m-rank1 {background-size:500% 500%}
+#pw-game .m-rank3 {background-size:500% 500%}
+#pw-game .m-rank4 {background-size:500% 500%}
+#pw-game .m-rank5 {background-size:500% 500%}
+#pw-game .m-shops {background-size:500% 500%}
+#pw-game .m-tokens {background-image:url(light/tokens.webp)}
+#pw-game .m-postcards {background-image:url(light/postcards.webp)}
 #pw-game .m-die {aspect-ratio:1;width:28%;border-radius:24%;box-shadow:inset 0 -.1em 0 #f5d494,0 .18em 0 #bc8055,0 .34em .2em #79492759;border:1.5px solid #ae6742;background:linear-gradient(140deg,#fffef3,#fff0cd);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:3.6%;gap:7%;transform:rotate(-10deg);align-items:center;justify-items:center}
 #pw-game .m-die+.m-die {transform:rotate(12deg);animation-delay:60ms}
 #pw-game .m-die i {width:95%;aspect-ratio:1;border-radius:50%;background:#74452e;box-shadow:inset 0 1px 1px #482813}
@@ -33,7 +33,7 @@
 /* A plot spans 37.5cqw. One lap shifts the road by ten panorama widths. */
 #pw-game .m-window {position:relative;width:100%;aspect-ratio:1.09;container-type:inline-size;isolation:isolate;overflow:hidden;border-radius:20px;color:#613e2e;background:#a8e7ea;box-shadow:0 2px 0 #bd865f,0 5px 12px #86533225;user-select:none;-webkit-user-select:none}
 #pw-game :is(.ms-bay,.ms-street,.ms-garden,.ms-track,.m-park) {position:absolute;inset:0}
-#pw-game :is(.ms-bay,.ms-street,.ms-garden) {background:url(market-art/promenade.webp) repeat-x 0 0/150% 100%}
+#pw-game :is(.ms-bay,.ms-street,.ms-garden) {background:url(light/promenade.webp) repeat-x 0 0/150% 100%}
 #pw-game .ms-bay {width:150%;background-size:100% 100%}
 #pw-game .ms-street {clip-path:inset(34% 0 0)}
 #pw-game .ms-garden {clip-path:inset(86% 0 0)}
@@ -128,7 +128,7 @@
 #pw-game .m-sculpture {width:100%;height:100%;position:relative;object-fit:contain;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none}
 #pw-game .m-sculpture:active {cursor:grabbing}
 #pw-game .m-showroom {position:relative;aspect-ratio:1.3;overflow:hidden;background:#ffebcc;border-radius:17px;color:#634637;isolation:isolate}
-#pw-game .m-showroom:before {content:'';position:absolute;inset:-12%;z-index:-1;background:url(market-art/island.webp) center/cover;filter:blur(2.5px) saturate(.85);opacity:.58}
+#pw-game .m-showroom:before {content:'';position:absolute;inset:-12%;z-index:-1;background:url(light/island.webp) center/cover;filter:blur(2.5px) saturate(.85);opacity:.58}
 #pw-game .m-showroom.dusk {background:linear-gradient(#272458,#856289);color:#fff7db}
 #pw-game .m-showroom.dusk:before {opacity:.25;filter:blur(2px) hue-rotate(32deg)}
 #pw-game .m-showroom.dusk:after {content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(#fff7b4 1px,transparent 1.6px) 0 0/53px 47px;z-index:-1;animation:twinkling 3s infinite alternate}
@@ -231,7 +231,7 @@
 #pw-game .mx-event>strong {max-width:94%;padding:1.6cqw 4cqw;font-size:4cqw;background:#fffae4;color:#7b3927;box-shadow:0 .8cqw #be7859;border-radius:4cqw;animation:mx-stamp .34s .22s both}
 #pw-game .mx-art {width:42%;position:relative;animation:mx-stamp .4s both;filter:drop-shadow(0 1.4cqw 1.4cqw #51212c44)}
 #pw-game .mx-art .m-postcards {border-radius:6cqw;border:.9cqw solid #fff7db}
-#pw-game :is(.photo,.picnic) .mx-art {display:flex;justify-content:center;align-items:end;width:59%;border:2cqw solid white;border-bottom:5cqw solid white;background:url(market-art/island.webp) center/cover;rotate:-6deg;border-radius:1.5cqw;margin-bottom:2cqw}
+#pw-game :is(.photo,.picnic) .mx-art {display:flex;justify-content:center;align-items:end;width:59%;border:2cqw solid white;border-bottom:5cqw solid white;background:url(light/island.webp) center/cover;rotate:-6deg;border-radius:1.5cqw;margin-bottom:2cqw}
 #pw-game .mx-art .a-pet {width:50%;height:auto;margin-top:8cqw}
 #pw-game .mx-event.photo:after {content:'';position:absolute;inset:0;background:white;animation:mx-flash .45s .27s both}
 #pw-game .mx-event.rail .mx-art {animation:mx-rail 1.18s both}
@@ -281,7 +281,7 @@
 
 /* Travel atlas and miniature previews */
 #pw-game .mw-atlas {max-width:530px;margin:auto;text-align:center;display:grid;gap:10px;grid-template-columns:minmax(0,1fr);container-type:inline-size}
-#pw-game .mw-chart {display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1.25;background:#c5e7fd url(market-art/atlas.webp) center/cover;border-radius:24px;overflow:hidden;box-shadow:0 3px 0 #9185b260,inset 0 0 0 2px #fff9ec}
+#pw-game .mw-chart {display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1.25;background:#c5e7fd url(light/atlas.webp) center/cover;border-radius:24px;overflow:hidden;box-shadow:0 3px 0 #9185b260,inset 0 0 0 2px #fff9ec}
 #pw-game .mw-pin {position:relative;display:flex;align-items:flex-end;justify-content:center;padding:0 0 3.5%;color:#68412f;font-size:clamp(12px,3.7cqw,17px);border-radius:20px}
 #pw-game .mw-pin b {border-radius:30px;padding:2px 12px;background:#fffbeb;box-shadow:0 2px 1px #64406780,0 4px 12px #7855834a;border:2px solid #fffdf3;line-height:1.35}
 #pw-game .mw-pin[aria-pressed=true] b {background:#ffcc62;color:#733f24;box-shadow:0 2px #a8612c,0 0 0 2px #db8439,0 0 15px 3px #fffc94}
@@ -298,7 +298,7 @@
 #pw-game .mw-guide .a-primary {font-size:15px;border-radius:24px;box-shadow:inset 0 -3px #0002}
 #pw-game .mw-help {text-align:left;font-size:13px}
 #pw-game .mw-help summary {cursor:pointer;padding:8px 4px}
-#pw-game .mw-sample {display:flex;justify-content:space-evenly;align-items:end;border-radius:15px;background:#b6e8fb url(market-art/promenade.webp) center 12%/100% auto;overflow:hidden;padding:4px 0 6px}
+#pw-game .mw-sample {display:flex;justify-content:space-evenly;align-items:end;border-radius:15px;background:#b6e8fb url(light/promenade.webp) center 12%/100% auto;overflow:hidden;padding:4px 0 6px}
 #pw-game .mw-guide:not([data-world=island]) .mw-sample {background-size:100% 260%;background-position:top}
 #pw-game .mw-sample>div {width:26%;display:grid;justify-items:center}
 #pw-game .mw-sample .m-model {width:91%;filter:drop-shadow(0 3px 2px #48363455)}
@@ -307,7 +307,7 @@
 #pw-game:has(.mw-atlas) .a-bar {justify-content:flex-start;margin:0;gap:0}
 #pw-game:has(.mw-atlas) .a-bar h3 {flex:1;text-align:center;padding-right:70px}
 #pet-couple-world:has(#pw-game:not([hidden]) .mw-atlas) :is(header,#both-now) {display:none}
-#pw-game .m-world-shops {background-image:url(market-art/world-shops.webp);background-size:500% 500%}
+#pw-game .m-world-shops {background-size:500% 500%}
 #pw-game .mx-transfer>div .m-model {width:12cqw}
 #pw-game [data-world=sea] {--mw-accent:#137380;--mw-pale:#c7f3ef;--mw-base:#98e3d2;--mw-dark:#276796}
 #pw-game [data-world=space] {--mw-accent:#624690;--mw-pale:#eae0ff;--mw-base:#b8b7ed;--mw-dark:#4a387f}

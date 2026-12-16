@@ -49,6 +49,7 @@ function onlineChat(token) {
     seen: (_,id) => request('/read',{id}),
     recall: (_,id) => request('/recall',{id}),
     recalled: after => request(`/recalled?after=${after}`),
+    thumb: id => request(`/${id}/thumb`, undefined, true),
     image: id => request(`/${id}/image`, undefined, true),
     send: async (_, draft) => request('', {
       ...draft, image: draft.image ? (await asDataURL(draft.image)).split(',')[1] : null
@@ -245,10 +246,33 @@ function mountChat(token) {
     }catch{error('正在重新同步撤回记录…','refresh');}
     finally{updating=false;}
   }
+  // Keep only a recent page and a bounded set of thumbnails in this tab.
+  const thumbs=new Map();
+  let warm, warmTimer, expiry;
+  function clearWarm(){
+    clearTimeout(warmTimer);clearTimeout(expiry);warm=null;thumbs.clear();
+  }
+  function recent(){
+    if(!token||!summary||!summary.latest)return store.history('after');
+    const key=`${me}:${summary.latest}:${summary.revision}`;
+    if(warm?.key===key)return warm.page;
+    const page=store.history('after');
+    warm={key,page};
+    page.catch(()=>{if(warm?.page===page)warm=null;});
+    clearTimeout(expiry);expiry=setTimeout(clearWarm,30000);
+    return page;
+  }
   function applySummary(data){
     if(!data)return;
     if(summary&&(data.latest<summary.latest||data.revision<summary.revision||data.seen<summary.seen||data.peerSeen<summary.peerSeen))return;
     const old=summary;summary=data;
+    if(token&&(!old||old.latest!==data.latest||old.revision!==data.revision)){
+      if(!old||old.revision!==data.revision)clearWarm();
+      else {warm=null;clearTimeout(warmTimer);}
+      if(!chat.open&&data.latest&&!document.hidden&&!navigator.connection?.saveData){
+        warmTimer=setTimeout(()=>{if(!chat.open&&!document.hidden)recent().catch(()=>{});},900);
+      }
+    }
     // Older clients only kept the last visible message on this device.
     if(!old&&data.latest&&!data.seen){
       const role=me;
@@ -296,7 +320,7 @@ function mountChat(token) {
     pair = next;
     if (me !== next.me) {
       me = next.me; other = me==='cat'?'dog':'cat';
-      summary=null;clearDraft();
+      clearWarm();summary=null;clearDraft();
     }
     if(token)applySummary(next.chat);else localSummary();
     q('#chat-title').textContent = pair[other].name;
@@ -317,12 +341,29 @@ function mountChat(token) {
     async function load() {
       btn.disabled = true;
       try {
-        const blob = await store.image(id);
+        const blob = thumbs.get(id) || await (store.thumb ? store.thumb(id) : store.image(id));
         if (!chat.open || epoch !== session || removed.has(id)) return;
+        if(token&&blob.size<150000){
+          if(!warm){clearTimeout(expiry);expiry=setTimeout(clearWarm,30000);}
+          thumbs.set(id,blob);
+          if(thumbs.size>24)thumbs.delete(thumbs.keys().next().value);
+        }
         const url = URL.createObjectURL(blob); urls.set(url,id);
         const img = new Image(); img.alt = '聊天照片，点开大图'; img.src = url;
         await img.decode();
-        if(!removed.has(id)){btn.replaceChildren(img);btn.onclick=()=>preview(url,id);}
+        if(epoch!==session||removed.has(id))return;
+        let full;
+        btn.replaceChildren(img);
+        btn.onclick=async()=>{
+          preview(full||url,id);
+          if(full||!store.thumb)return;
+          try{
+            const original=await store.image(id);
+            if(epoch!==session||removed.has(id)||!view.open||Number(view.dataset.id)!==id)return;
+            full=URL.createObjectURL(original);urls.set(full,id);
+            view.querySelector('img').src=full;
+          }catch{if(epoch===session&&view.open&&Number(view.dataset.id)===id)error('大图未加载，点开照片可重试。','refresh');}
+        };
       } catch { btn.textContent = '点此重新加载照片'; btn.onclick = load; }
       finally { btn.disabled = false; }
     }
@@ -357,7 +398,7 @@ function mountChat(token) {
     return node;
   }
   function removeMessage(id){
-    const end=nearEnd();removed.add(id);
+    clearWarm();const end=nearEnd();removed.add(id);
     if(selected?.id===id)actions.close();
     if(quote?.id===id){setQuote(null);error('原消息已撤回，草稿已保留。');}
     const node=log.querySelector(`[data-message="${id}"]`);
@@ -463,8 +504,10 @@ function mountChat(token) {
     try {
       do {
         rerun = false;
-        const page = await store.history('after',last?.id);
+        const revBefore=summary?.revision;
+        const page = await (last?store.history('after',last.id):recent());
         if (epoch!==session) return;
+        if(revBefore!==summary?.revision){rerun=true;continue;}
         const scroll = !last || nearEnd() || goDown;
         if (!last) older.hidden = !page.more;
         else if (page.more) rerun = true;
@@ -601,7 +644,7 @@ function mountChat(token) {
     clientId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     try {
       await store.send(sender,{clientId,text:draftText.trim(),image:draftImage,replyTo:quote?.id});
-      if (me===sender) {clearDraft();bottom();await refresh(true);}
+      if (me===sender) {warm=null;clearDraft();bottom();await refresh(true);}
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
     finally {saving=false;updateSend();}
   };
@@ -621,7 +664,8 @@ function mountChat(token) {
     toggleFaces(false);urls.forEach((id,url)=>URL.revokeObjectURL(url));urls.clear();
   };
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden){refresh();if(summary)badges(summary.unread);}
+    if(document.hidden)clearWarm();
+    else {refresh();if(summary)badges(summary.unread);}
   });
   setInterval(()=>{
     if (document.hidden || !me) return;

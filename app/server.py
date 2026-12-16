@@ -185,11 +185,12 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute('BEGIN')
                     result=chat.history(db,url.query)
                 else:
-                    match=re.fullmatch('/api/messages/([0-9]{1,18})/image',url.path)
+                    match=re.fullmatch('/api/messages/([0-9]{1,18})/(image|thumb)',url.path)
                     if not match:return self.reply(404)
                     row=db.execute('SELECT image FROM messages WHERE id=?',(int(match[1]),)).fetchone()
                     if not row or row[0] is None:return self.reply(404)
-                    return self.reply(200,row[0],'image/jpeg')
+                    photo=chat.thumbnail(row[0]) if match[2]=='thumb' else row[0]
+                    return self.reply(200,photo,'image/jpeg')
         except (ValueError, TypeError, RecursionError):
             return self.reply(400)
         except TimeoutError:
@@ -198,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
             changed(self.server)
         if write and created:
             notifications.notify(self.server,me)
-        self.reply(200,json.dumps(result).encode())
+        self.reply(200,json.dumps(result,ensure_ascii=False,separators=(',',':')).encode())
 
     def read_releases(self):
         me=self.identity()

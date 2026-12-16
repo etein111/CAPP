@@ -59,7 +59,7 @@ body:has(#life[open]) {overflow:hidden}
 #life .lf-grid .lf-icon {width:49px}
 #life .lf-badges small {opacity:.65;filter:grayscale(1);text-align:center}
 #life .lf-badges .earned {opacity:1;filter:none}
-#life .a-icon {width:42px;aspect-ratio:1;display:block;background:url(arcade-teatime.webp) no-repeat;background-size:400% 300%;border-radius:14px}
+#life .a-icon {width:42px;aspect-ratio:1;display:block;background:url(light/arcade-teatime.webp) no-repeat;background-size:400% 300%;border-radius:14px}
 #life .a-pet {width:72px}
 #life progress {display:block;accent-color:#86a47c;width:100%}
 #life summary {cursor:pointer;font-size:14px;line-height:44px;color:var(--p-accent);border-bottom:1px solid var(--p-line)}

@@ -6,7 +6,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {setImmediate as settle} from 'node:timers/promises';
 
-function setup() {
+function setup(fetchTrack) {
   const events={},effects=new Set(),music=new Set();
   const param={setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}};
   const node=()=>({gain:{...param},frequency:{...param},connect(){},
@@ -14,6 +14,8 @@ function setup() {
     stop(at){if(!at)effects.delete(this);music.delete(this);}
   });
   class AudioContext {
+    constructor(){events.context=this;}
+    async resume(){this.state='running';}
     state='running';sampleRate=48000;currentTime=1;
     createGain=node;createOscillator=node;createBiquadFilter=node;createBufferSource=node;
     createBuffer(){return {getChannelData:()=>new Float32Array(8)};}
@@ -24,7 +26,7 @@ function setup() {
   const rows=['music','effects'].map(channel=>({...element,dataset:{channel}}));
   const document={...element,getElementById:()=>({...element,querySelectorAll:()=>rows})};
   const context=vm.createContext({document,window:{...element,AudioContext},location:{protocol:'http:'},
-    fetch:async url=>({ok:true,arrayBuffer:()=>url}),matchMedia:()=>({matches:false})});
+    AbortController,setTimeout,clearTimeout,fetch:fetchTrack|| (async url=>({ok:true,arrayBuffer:()=>url})),matchMedia:()=>({matches:false})});
   for(const name of ['market-worlds','market','mine','extensions','living','rules','tables','market-view','arcade-audio']) {
     vm.runInContext(readFileSync(new URL(`./${name}.js`,import.meta.url),'utf8'),context,{filename:name+'.js'});
   }
@@ -60,4 +62,20 @@ test('only the current music plays, including after backgrounding during a roll'
   assert.equal(music.size,1);
   sound.select('gomoku');sound.select(null);await settle();
   assert.equal(music.size,0);
+});
+
+
+test('music recovers after a failed download and iOS interruption without duplicate loops',async()=>{
+  let requests=0;
+  const {sound,music,events}=setup(async url=>({ok:++requests>1,arrayBuffer:()=>url}));
+  sound.select('market');await settle();
+  assert.equal(music.size,0);
+  events.online();await settle();
+  assert.equal(music.size,1);
+  events.context.state='interrupted';events.context.onstatechange();
+  assert.equal(events.context.state,'running');
+  events.context.state='suspended';events.click();await settle();
+  assert.equal(events.context.state,'running');
+  assert.equal(music.size,1);
+  sound.select(null);events.focus();await settle();assert.equal(music.size,0);
 });
