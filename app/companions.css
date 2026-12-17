@@ -1,0 +1,77 @@
+/* A shared miniature nursery. Keep the home animals in the diorama's coordinate system. */
+#cp-open,#cp-home button,.cp-follower{appearance:none;border:0;padding:0;background:none;color:inherit;font:inherit;touch-action:manipulation}
+#cp-open{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--p-line);border-radius:19px;padding:6px 14px 6px 9px;margin:0 0 10px;background:linear-gradient(108deg,var(--p-peach),var(--p-paper) 54%);font-size:14px}
+#cp-open>b{font-size:13px;color:var(--p-accent)}
+.cp-portraits{display:flex;align-items:center;min-height:43px}.cp-portraits i{width:58px}.cp-portraits i+i{margin-left:-17px;width:51px;transform:scaleX(-1)}
+.cp-intro{display:grid;flex:1;gap:3px}.cp-intro small{color:var(--p-muted);font-size:12px;line-height:1.4}
+#cp-home{border:0;padding:0;border-radius:27px;background:var(--p-paper);color:var(--p-ink);font:14px/1.45 system-ui;width:min(416px,95vw);max-height:90dvh;overscroll-behavior:contain;box-shadow:0 15px 65px #4e28183b}
+#cp-home::backdrop{background:#3f291d63;backdrop-filter:blur(5px)}
+#cp-home button{min-height:42px;border-radius:14px;transition:background .2s}
+#cp-home button:active{background:var(--p-peach)}#cp-home button:disabled{opacity:.55}
+#cp-home[aria-busy=true] .cp-content{pointer-events:none}
+.cp-content{padding:0 14px 16px}.cp-title,.cp-row,.cp-good,.cp-step,.cp-daily,.cp-record{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.cp-title{position:sticky;top:0;z-index:5;padding:5px 16px 3px;background:var(--p-paper)}.cp-title strong{font:600 21px 'Songti SC',serif}
+#cp-home :is(.cp-link,.cp-title button){padding:0 5px;color:var(--p-accent);font-weight:600}
+.cp-list,.cp-tabs,.cp-actions,.cp-stats{display:grid;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#cp-home .cp-list button{padding:3px 2px 6px;border:1.5px solid transparent;font-size:12px}
+.cp-list span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cp-home .cp-list [aria-pressed=true]{background:var(--p-bg);border-color:var(--p-wood);font-weight:600}
+.cp-tabs{grid-template-columns:1fr 1.2fr 1fr;background:var(--p-bg);border-radius:15px;padding:3px;margin:10px 0;font-size:13px}
+#cp-home .cp-tabs button{min-height:38px}#cp-home .cp-tabs [aria-pressed=true]{background:var(--p-green);font-weight:600}
+.cp-scene{position:relative;aspect-ratio:2.15;border-radius:20px;background:#f9e1bc url(apartment.webp) 48% 74%/153% auto;overflow:hidden;isolation:isolate}
+.cp-tag{background:#fffbf1ee;color:#77483b;border-radius:15px;position:absolute;top:8px;left:8px;font-size:12px;font-weight:600;padding:4px 9px}
+.cp-owner{width:46%;position:absolute;left:11%;bottom:0;transform-origin:50% 85%}.cp-owner :is(img,canvas){display:block;width:100%;height:auto}.cp-owner canvas{position:absolute;inset:0}
+#cp-home .cp-hit{width:29%;position:absolute;left:53%;bottom:7%}#cp-home .cp-hit:active{background:none}
+.cp-heart,.cp-z,.cp-props i{display:none;position:absolute;pointer-events:none}.cp-props i{width:12%;bottom:7%;left:48%}
+.cp-heart,.cp-z{color:#d96958;left:50%;top:25%;font-size:27px;font-weight:800;text-shadow:1px 2px #fff3ce}.cp-z{font-size:19px;color:#644544;left:70%}
+.cp-caption{display:block;padding:9px 0 5px}.cp-form{display:flex;gap:8px;margin:6px 0}.cp-form input{font:16px system-ui;border:1px solid var(--p-line);background:var(--p-bg);color:inherit;min-width:0;flex:1;border-radius:14px;padding:10px}
+#cp-home .cp-primary{background:var(--p-accent);color:var(--p-accent-ink);padding:0 14px;font-weight:600}
+#cp-home .cp-rename{font-size:17px;font-weight:600}.cp-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:0 2px 12px}
+.cp-meter{display:flex;gap:5px;align-items:center;font-size:12px}.cp-meter b{width:21px;font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.cp-meter progress{flex:1;min-width:0;width:0;height:8px;appearance:none;accent-color:#d68972;border:none;background:var(--p-line);border-radius:8px;overflow:hidden}
+.cp-meter progress::-webkit-progress-bar{background:var(--p-line)}.cp-meter progress::-webkit-progress-value{background:var(--fill,#dc9676);border-radius:8px}.cp-meter:nth-child(2){--fill:#df8495}.cp-meter:nth-child(3){--fill:#74abab}.cp-meter:nth-child(4){--fill:#95ac69}
+.cp-actions{grid-template-columns:repeat(5,minmax(0,1fr));font-size:12px}#cp-home .cp-actions button{background:var(--p-bg);padding:5px 0}.cp-actions i{display:block;width:31px;margin:0 auto 3px}
+#cp-home .cp-tip{color:var(--p-muted);font-size:12px;line-height:1.65;margin:8px 0}.cp-note:not(:empty),.cp-daily{padding:9px 11px;background:var(--p-green);font-size:12px;border-radius:14px;overflow-wrap:anywhere}.cp-note:not(:empty){margin:8px 0;background:var(--p-peach)}
+.cp-daily{flex-wrap:wrap}.cp-good,.cp-step,.cp-record{padding:10px 0;border-bottom:1px solid var(--p-line);font-size:13px}.cp-good>i{width:37px}.cp-step span,.cp-record small{color:var(--p-muted)}.cp-record{justify-content:flex-start;align-items:start;gap:12px}.cp-record small{white-space:nowrap}
+#cp-home svg,#cp-open svg,.cp-follower svg,.cp-animal{display:block;width:100%;overflow:visible;pointer-events:none}
+#pw-room .cp-follower{position:absolute;display:block;transform:translate(-50%,-86%);transition:left .78s ease-in-out .1s,top .78s ease-in-out .1s}
+.cp-flip .cp-animal{transform:scaleX(-1)}#pw-room:is(.renovating,.in-garden) .cp-follower{display:none}
+#pw-room.is-still .cp-follower{transition:none}#pw-room.is-still .cp-follower *{animation:none}
+/* Breathing, ear flick, tail swish, sniff and a low play bow, independently timed. */
+.cp-closed{display:none}.cp-animal g[class]{transform-box:fill-box;transform-origin:center bottom}
+.cp-animal .cp-tail{transform-origin:15% 90%;animation:cp-wag 2.8s ease-in-out infinite}
+:is(.cp-breed2,.cp-breed3) .cp-tail{animation-duration:1.25s}.cp-body{animation:cp-breathe 3s ease-in-out infinite}
+.cp-head{animation:cp-sniff 9s ease-in-out infinite}.cp-breed1 .cp-head,.cp-breed3 .cp-head{animation-delay:-4s}
+.cp-ear{animation:cp-flick 5.4s ease-in-out infinite}.cp-animal .cp-eyes{transform-origin:center;animation:cp-blink 4.6s infinite}
+.cp-breed0 .cp-eyes,.cp-breed3 .cp-eyes{animation-delay:-1.8s}
+@keyframes cp-wag{0%,65%,100%{transform:rotate(-5deg)}30%,80%{transform:rotate(13deg)}}
+@keyframes cp-breathe{50%{transform:scaleY(1.06)}}@keyframes cp-sniff{0%,20%,40%,70%,100%{transform:translateY(0)}30%{transform:rotate(-7deg)}76%,86%{transform:translateY(12%) rotate(-6deg)}80%{transform:translateY(8%) rotate(-3deg)}}
+@keyframes cp-flick{0%,76%,92%,100%{transform:rotate(0)}80%,88%{transform:rotate(-13deg)}}@keyframes cp-blink{0%,45%,50%,100%{transform:scaleY(1)}47%,48%{transform:scaleY(.06)}}
+@keyframes cp-run{50%{transform:translateY(-10%) rotate(-3deg)}}@keyframes cp-step{0%,100%{transform:translateX(-22%)}50%{transform:translateX(20%)}}
+:is(.cp-moving,[data-action=play],[data-action=fetch]) .cp-rig{animation:cp-run .32s ease-in-out infinite}
+:is(.cp-moving,[data-action=play],[data-action=fetch]) .cp-near{animation:cp-step .32s infinite}
+:is(.cp-moving,[data-action=play],[data-action=fetch]) .cp-far{animation:cp-step .32s -.16s infinite}
+.cp-scene[data-action] .cp-owner{animation:cp-lean 1.2s ease-in-out 2}
+@keyframes cp-lean{50%{transform:translateX(8%) rotate(9deg)}}
+:is([data-action=pet],[data-action=brush],[data-action=snuggle],[data-action=bath]) .cp-head{animation:cp-nuzzle 1.2s ease-in-out infinite}
+@keyframes cp-nuzzle{50%{transform:translate(-10%,-5%) rotate(-11deg)}}
+:is([data-action=pet],[data-action=nap],[data-action=brush],[data-action=snuggle],[data-action=bath],.cp-drowsy) .cp-eyes{display:none}
+:is([data-action=pet],[data-action=nap],[data-action=brush],[data-action=snuggle],[data-action=bath],.cp-drowsy) .cp-closed{display:block}
+:is([data-action=pet],[data-action=snuggle]) .cp-heart,[data-action=nap] .cp-z{display:block;animation:cp-rise 1.2s ease-out infinite}
+@keyframes cp-rise{from{opacity:0;transform:translateY(15px) scale(.6)}45%{opacity:1}to{opacity:0;transform:translateY(-20px)}}
+:is([data-action=nap],.cp-drowsy) .cp-rig{transform:scaleY(.72)}:is([data-action=nap],.cp-drowsy) :is(.cp-head,.cp-tail){animation:none;transform:translateY(14%)}
+[data-action=feed] .cp-head{animation:cp-eat .64s ease-in-out infinite}@keyframes cp-eat{50%{transform:translate(-6%,17%) rotate(-9deg)}}
+[data-action=feed] .cp-prop-feed,[data-action=nap] .cp-prop-nap{display:block}
+[data-action=brush] .cp-prop-brush,[data-action=pet] .cp-prop-pet{display:block;bottom:47%;left:56%;animation:cp-stroke .8s ease-in-out infinite}
+@keyframes cp-stroke{50%{transform:translate(-44%,15%) rotate(-21deg)}}
+[data-action=bath] .cp-prop-bath{display:block;bottom:34%;left:66%;animation:cp-rise 1s infinite}
+[data-action=snuggle] .cp-hit{animation:cp-cuddle 2.5s ease-in-out}@keyframes cp-cuddle{25%,75%{transform:translate(-60%,-3%)}}
+[data-action=play] .cp-prop-play,[data-action=fetch] .cp-prop-fetch{display:block;animation:cp-toss 2.4s ease-in-out}
+:is([data-action=play],[data-action=fetch]) .cp-hit{animation:cp-chase 2.4s ease-in-out}
+@keyframes cp-toss{25%{transform:translate(160%,-145%) rotate(190deg)}44%{transform:translate(310%,0) rotate(300deg)}62%{transform:translate(292%,-35%) rotate(355deg)}100%{transform:rotate(540deg)}}
+@keyframes cp-chase{0%,8%{transform:translateX(0)}9%{transform:scaleX(-1)}45%,56%{transform:translateX(50%) scaleX(-1)}57%{transform:translateX(50%)}88%{transform:translateX(-10%)}}
+@media(prefers-reduced-motion:reduce){#cp-home *,#cp-open *,#pw-room .cp-follower *{animation:none!important;transition:none!important}}
+
+#cp-home .cp-touch{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cp-stroking .cp-head{animation:none;transform:rotate(var(--turn)) translateY(-4%)}.cp-stroking .cp-eyes{display:none}.cp-stroking .cp-closed{display:block}
+.cp-stroking~.cp-heart{display:block;animation:cp-rise 1s infinite}.cp-done{position:relative}.cp-done:after{content:'✓';position:absolute;right:3px;top:2px;background:var(--p-green);color:var(--p-ink);border-radius:50%;width:15px;font:600 11px/15px system-ui}

@@ -35,6 +35,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="life.css">
 <link rel="stylesheet" href="station.css">
+<link rel="stylesheet" href="companions.css">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>我们的小窝</title><link rel="stylesheet" href="app.css"><link rel="stylesheet" href="status.css"><link rel="stylesheet" href="chat.css"><link rel="stylesheet" href="arcade.css"><link rel="stylesheet" href="market.css"><link rel="stylesheet" href="mine.css"><link rel="stylesheet" href="memory.css"><link rel="stylesheet" href="phone.css"><link rel="stylesheet" href="rooms.css"><link rel="stylesheet" href="pastry.css">
@@ -120,6 +121,8 @@
   <div class="lf-tools"></div>
   <button id="lf-mail" type="button" aria-haspopup="dialog" aria-controls="life"></button>
 </section>
+<button id="cp-open" hidden aria-haspopup="dialog" aria-controls="cp-home"></button>
+<dialog id="cp-home" aria-labelledby="cp-title"></dialog>
 <div id="pw-room" class="home-map" aria-label="我们的小窝，一室一厅" role="group">
   <div class="home-viewport">
     <button id="chat-open" type="button" aria-haspopup="dialog" aria-controls="chat" disabled>
@@ -270,6 +273,9 @@
 <script src="theme-skins.js"></script>
 <script src="wardrobe.js"></script>
 <script src="station.js"></script>
+<script src="companions.js"></script>
+<script src="companion-art.js"></script>
+<script src="companion-view.js"></script>
 <script src="station-view.js"></script>
 <script src="pastry-rules.js"></script>
 <script src="cafe-rules.js"></script>
