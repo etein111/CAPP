@@ -202,9 +202,10 @@ class Handler(BaseHTTPRequestHandler):
                         db.execute('DELETE FROM calico WHERE id=?',(json.loads(raw)['id'],))
                     created=False
                 elif write:
-                    result=chat.send(db,me,raw)
+                    draft=json.loads(raw)
+                    result=chat.send(db,me,draft)
                     created=db.total_changes>0
-                    ask=created and calico.enqueue(db,result)
+                    ask=created and calico.enqueue(db,result,draft.get('webSearch',False))
                 elif url.path=='/api/messages/recalled':
                     match=re.fullmatch('after=([0-9]{1,18})',url.query)
                     if not match:raise ValueError

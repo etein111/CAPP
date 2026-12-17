@@ -114,9 +114,10 @@ def history(db, query):
     return dict(items=items, more=len(rows) > PAGE)
 
 
-def send(db, sender, raw):
-    data = json.loads(raw)
-    if not isinstance(data, dict) or set(data) - {'replyTo','sticker'} != {'clientId', 'text', 'image'}:
+def send(db, sender, data):
+    if not isinstance(data, dict) or set(data) - {'replyTo','sticker','webSearch'} != {'clientId', 'text', 'image'}:
+        raise ValueError
+    if type(data.get('webSearch',False)) is not bool:
         raise ValueError
     nonce, text, image = data['clientId'], data['text'], data['image']
     if not isinstance(nonce, str) or not re.fullmatch('[0-9a-f]{32}', nonce):

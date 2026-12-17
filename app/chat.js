@@ -332,7 +332,7 @@ function mountChat(token) {
     pair = next;
     if (me !== next.me) {
       me = next.me; other = me==='cat'?'dog':'cat';
-      clearWarm();summary=null;clearDraft();
+      setWeb(false);clearWarm();summary=null;clearDraft();
     }
     if(token){stickers.sync(next.chat?.stickers);applySummary(next.chat)}else localSummary();
     calico.sync(next);
@@ -600,8 +600,54 @@ function mountChat(token) {
       caret = selection.getRangeAt(0).cloneRange();
     }
   }
-  input.addEventListener('blur',rememberCaret);
-  document.addEventListener('selectionchange',()=>{if(document.activeElement===input) rememberCaret();});
+  const mention=q('#calico-mention'),web=q('#calico-web');
+  function setWeb(enabled){
+    web.setAttribute('aria-checked',String(enabled));
+    web.querySelector('small').textContent=enabled?'已开启':'已关闭';
+  }
+  web.onclick=()=>setWeb(web.getAttribute('aria-checked')!=='true');
+  let composing=false,mentionDismissed=false;
+  // Work on the text at the caret only: rebuilding the draft would lose inline faces.
+  function mentionRange(){
+    if(!token||saving||composing||document.activeElement!==input)return;
+    const selection=getSelection();
+    if(!selection?.isCollapsed||!input.contains(selection.focusNode))return;
+    let node=selection.focusNode,end=selection.focusOffset;
+    if(node.nodeType===Node.ELEMENT_NODE){
+      node=node.childNodes[end-1];end=node?.length;
+    }
+    if(node?.nodeType!==Node.TEXT_NODE)return;
+    const match=node.data.slice(0,end).match(/[@＠]三?$/);
+    if(!match||node.data.startsWith('三花',match.index+1))return;
+    const range=document.createRange();
+    range.setStart(node,match.index);range.setEnd(node,end);
+    return range;
+  }
+  function suggest(show){
+    if(mention.hidden===!show)return;
+    const end=nearEnd();mention.hidden=!show;
+    if(end)bottom();
+  }
+  function updateMention(){
+    const available=!!mentionRange();
+    if(!available)mentionDismissed=false;
+    suggest(available&&!mentionDismissed);
+  }
+  function completeMention(){
+    const range=mentionRange();
+    suggest(false);
+    if(!range)return;
+    const text=document.createTextNode('@三花 ');
+    range.deleteContents();range.insertNode(text);
+    getSelection().collapse(text,text.length);
+    rememberCaret();changed();
+  }
+  input.addEventListener('compositionstart',()=>{composing=true;suggest(false);});
+  input.addEventListener('compositionend',()=>{composing=false;updateMention();});
+  input.addEventListener('blur',()=>{rememberCaret();composing=mentionDismissed=false;suggest(false);});
+  document.addEventListener('selectionchange',()=>{
+    if(document.activeElement===input){rememberCaret();updateMention();}
+  });
   function insertFace(i) {
     if (saving) return;
     if (!caret || !input.contains(caret.commonAncestorContainer)) {
@@ -614,6 +660,9 @@ function mountChat(token) {
     face.scrollIntoView({block:'nearest'});changed();
   }
   function updateSend() {
+    if(saving||!draftText)suggest(false);
+    web.hidden=!token||!/[@＠]三花/.test(draftText);
+    web.disabled=saving;
     send.disabled = saving || preparing || draftText.length > 2000 || !(draftText.trim() || draftImage);
     send.textContent = saving ? '发送中' : '发送';
     input.setAttribute('aria-readonly',String(saving));
@@ -637,18 +686,26 @@ function mountChat(token) {
   }
   input.onbeforeinput=e=>{if(saving) e.preventDefault();};
   input.oninput=e=>{
+    mentionDismissed=false;
     if (!e.isComposing && !input.textContent && !input.querySelector('.face') && input.childNodes.length===1 && input.firstChild.nodeName==='BR') input.replaceChildren();
-    changed();
+    changed();if(!e.isComposing)updateMention();
   };
-  input.onfocus=()=>toggleFaces(false);
+  input.onfocus=()=>{toggleFaces(false);updateMention();};
   // Keep the editor focused through the tap. iOS can't reliably reopen the
   // keyboard after an async send, and the user may have dismissed it by then.
   function keepTyping(e) {
     if (e.button===0 && document.activeElement===input) e.preventDefault();
   }
-  send.addEventListener('pointerdown',keepTyping);
-  send.addEventListener('mousedown',keepTyping);
+  for(const button of [send,mention,web]){
+    button.addEventListener('pointerdown',keepTyping);
+    button.addEventListener('mousedown',keepTyping);
+  }
+  mention.onclick=completeMention;
   input.onkeydown=e=>{
+    if(!mention.hidden&&!e.isComposing){
+      if(e.key==='Escape'){e.preventDefault();mentionDismissed=true;suggest(false);return;}
+      if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();completeMention();return;}
+    }
     if (e.key==='Enter' && !e.isComposing && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) {
       e.preventDefault();if (!send.disabled) form.requestSubmit();
     }
@@ -702,7 +759,8 @@ function mountChat(token) {
     saving=true;updateSend();error('');
     clientId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
     try {
-      await store.send(sender,{clientId,text:draftText.trim(),image:draftImage,replyTo:quote?.id});
+      const webSearch=!web.hidden&&web.getAttribute('aria-checked')==='true';
+      await store.send(sender,{clientId,text:draftText.trim(),image:draftImage,replyTo:quote?.id,webSearch:webSearch||undefined});
       if(!token)localSummary();
       if (me===sender) {warm=null;clearDraft();bottom();void refresh(true);}
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
