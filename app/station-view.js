@@ -1,8 +1,9 @@
 function mountStation(send,links){
-  const {prizes,fees,series,goals}=Station,{el,button}=Tables;
+  const {prizes,fees,series,goals,bubbleBox}=Station,{el,button}=Tables;
   const q=s=>document.querySelector(s),area=q('#pw-box'),trigger=q('[data-page="box"]');
   const shop=q('.shop-front'),wallet=q('[data-wallet]'),tabs=q('.ss-tabs'),scene=q('.ss-scene');
   const body=q('.ss-body'),bottom=q('.ss-bottom'),modal=q('#ss-modal'),note=q('.ss-note');
+  const chat=q('#chat'),bubbleButton=q('#chat-bubbles');
   const btn=(t,fn,c='',disabled=false)=>button(t,fn,c,disabled);
   const text=t=>el('p','ss-copy',t),title=t=>el('strong','ss-heading',t);
   const group=(cls,...nodes)=>{const r=el('div','ss-'+cls);r.append(...nodes);return r};
@@ -18,7 +19,9 @@ function mountStation(send,links){
   const use=fn=>()=>{go('home');fn()};
   function art(i,role=me){
     const a=el('span','ss-art');a.setAttribute('aria-hidden','true');
-    if(prizes[i].suit)a.append(Wardrobe.sample(pet(role),prizes[i].suit));
+    if(prizes[i].bubble){
+      a.classList.add('ss-bubble-art');a.dataset.skin=prizes[i].bubble;
+    }else if(prizes[i].suit)a.append(Wardrobe.sample(pet(role),prizes[i].suit));
     else{
       a.classList.add('ss-sticker');
       a.style.backgroundPosition=`${i%4*100/3}% ${Math.floor(i/4)*100/3}%`;
@@ -50,7 +53,7 @@ function mountStation(send,links){
       }
       const entry=w.log[0];
       if(animation&&!reduced())await delay(730);
-      if(area.hidden)return;
+      if(area.hidden&&!modal.open)return;
       links.sound(animation?'reveal':'coin');after?.(entry);
     }finally{
       busy=false;shop.removeAttribute('aria-busy');scene.classList.remove('turning','opening');render();
@@ -59,15 +62,53 @@ function mountStation(send,links){
   function draw(op,id){
     act([op,id],entry=>detail(entry.item,entry),op==='spin'?'turning':'opening');
   }
+  function sample(i,copy){
+    const b=el('span','ss-sample',copy);
+    b.dataset.skin=prizes[i].bubble;return b;
+  }
+  function wear(i){
+    act(['bubble',i],()=>{
+      modal.close();
+      note.textContent=i===null?'已恢复默认气泡。':`已换上「${prizes[i].name}」，去聊天看看吧。`;
+    });
+  }
+  function bubbleGrid(picking=false){
+    const grid=group('bubble-grid');
+    for(const i of bubbleBox.items){
+      const active=w.bubbles[me]===i;
+      const b=btn('',()=>picking&&owns(i)?wear(i):detail(i));
+      b.append(sample(i,prizes[i].name),el('small','',active?'使用中 ✓':owns(i)?picking?'点按换上':'已解锁':'预览 ›'));
+      if(active)b.classList.add('worn');
+      grid.append(b);
+    }
+    return grid;
+  }
+  function openBoxes(){
+    if(chat.open)chat.close();
+    go('box');select(4);
+  }
+  bubbleButton.onclick=()=>{
+    modal.classList.remove('ss-reveal');
+    const parts=[text('两人共享，各自选择，对方也看得到。'),bubbleGrid(true)];
+    if(w.bubbles[me]!==null)parts.push(btn('恢复默认气泡',()=>wear(null),'ss-soft'));
+    if(!bubbleBox.items.every(owns))parts.push(btn('去惊喜站看盲盒',openBoxes,'ss-primary'));
+    dialog('我的聊天气泡',...parts);
+  };
   function detail(i,entry){
-    const {name,type,desc,suit}=prizes[i],owned=owns(i),parts=[];
+    const {name,type,desc,suit,bubble}=prizes[i],owned=owns(i),parts=[];
     const ribbon=entry?(entry.guarantee?'第五颗 · 保底新款':entry.repeat?'再次相遇':'新收藏'):(owned?'已收藏':'未收集');
-    const picture=suit?group('duo',art(i,0),art(i,1)):art(i);
+    const picture=bubble?group('try-on',sample(i,prizes[i].sample),petAvatar(pair.me)):
+      suit?group('duo',art(i,0),art(i,1)):art(i);
     parts.push(group('prize',picture),el('b','ss-prize-name',name),text(desc));
     if(entry?.supply!=null)parts.push(text('随盒附赠 · '+Companions.goods[entry.supply][0]+' ×1，已放进宠物背包。'));
     if(entry?.note)parts.push(el('blockquote','',`${names(1-entry.p)} 写给你：${entry.note}`));
     if(entry?.repeat)parts.push(text(entry.stars?'扭蛋已集齐，返还 2 颗小窝星星。':'重复款化成了 1 片星砂。'));
-    if(suit){
+    if(bubble){
+      const active=w.bubbles[me]===i;
+      if(owned)parts.push(btn(active?'恢复默认气泡':'换上气泡',()=>wear(active?null:i),'ss-primary'));
+      else parts.push(btn('查看气泡盲盒',openBoxes,'ss-primary'));
+      if(chat.open)parts.push(btn('返回我的气泡',bubbleButton.onclick,'ss-soft'));
+    }else if(suit){
       const d=ThemeSkins.details[suit];parts.push(text(d.slice(1,4).join(' · ')),text(d[4]));
       if(owned)parts.push(btn('整套穿上',async()=>{
         if(busy)return;
@@ -86,7 +127,7 @@ function mountStation(send,links){
     else if(i<12){
       parts.push(btn(w.tickets[i]?`放进约定簿 · 剩 ${w.tickets[i]} 张`:'约会券已用完',()=>act(['redeem',i],()=>{go('game');links.book()}),'ss-primary',!w.tickets[i]));
     }
-    if(owned)parts.push(btn(w.pin===i?'从柜台取下':'摆在惊喜站柜台',()=>act(['pin',w.pin===i?null:i],()=>modal.close()),'ss-soft'));
+    if(owned&&!chat.open)parts.push(btn(w.pin===i?'从柜台取下':'摆在惊喜站柜台',()=>act(['pin',w.pin===i?null:i],()=>modal.close()),'ss-soft'));
     dialog(`${ribbon} · ${type}`,...parts);
     modal.classList.toggle('ss-reveal',!!entry);
   }
@@ -106,10 +147,16 @@ function mountStation(send,links){
     // Only the priced button spends coins; touching the illustration previews its motion.
     scene.onclick=()=>{
       if(busy||reduced())return;
-      const motion=tab?'turning':'opening';
-      scene.classList.add(motion);links.sound(tab?'lock':'paper');
+      const motion=tab===1?'turning':'opening';
+      scene.classList.add(motion);links.sound(tab===1?'lock':'paper');
       setTimeout(()=>{if(!busy)scene.classList.remove(motion)},760);
     };
+  }
+  function bubbleBoxes(){
+    const count=bubbleBox.items.filter(owns).length;
+    body.append(group('row',title('悄悄话系列'),el('b','',`已收藏 ${count} / ${bubbleBox.items.length}`)),bubbleGrid());
+    shopAction('拆气泡盲盒',bubbleBox.price,()=>draw('box',bubbleBox.id),count===bubbleBox.items.length);
+    body.append(text('每盒随机一款不重复 · 两人共享，聊天里各自换'));
   }
   function boxes(){
     const picker=group('picker');
@@ -137,6 +184,7 @@ function mountStation(send,links){
   }
   function gallery(){
     body.append(group('row',title(`我们的收藏  ${w.album.length} / ${prizes.length}`),el('b','','星砂 '+w.dust)),text('点图案试穿、使用约会券，或兑换未收集的扭蛋。'));
+    body.append(title('聊天气泡'),bubbleGrid());
     for(const [name,start,end] of [['限定套装',16,22],['经典装扮与家具',0,4],['约会券',4,12],['限定摆件',12,16]]){
       const shelf=group('shelf');
       for(let i=start;i<end;i++){
@@ -184,11 +232,11 @@ function mountStation(send,links){
     const logo=shop.querySelector('.shop-title strong');logo.replaceChildren('两个人的杂货铺');
     if(w.pin!==null)logo.prepend(art(w.pin));
     shop.dataset.mode=tab;
-    tabs.replaceChildren();['套装盲盒','扭蛋机','图鉴','赚币'].forEach((name,i)=>{
+    tabs.replaceChildren();[[0,'套装盲盒'],[4,'气泡盲盒'],[1,'扭蛋机'],[2,'图鉴'],[3,'赚币']].forEach(([i,name])=>{
       const b=btn(name,()=>select(i));b.setAttribute('aria-pressed',String(i===tab));
       if(i===3&&earnings().available)b.classList.add('ss-waiting');tabs.append(b);
     });
-    scene.hidden=tab>1;body.replaceChildren();[boxes,capsules,gallery,earn][tab]();
+    scene.hidden=tab===2||tab===3;body.replaceChildren();[boxes,capsules,gallery,earn,bubbleBoxes][tab]();
     const waiting=w.parcels[1-me],poor=w.coins<fees.wrap;
     const gift=btn('',waiting?null:poor?()=>select(3):wrap,'ss-gift',!!waiting);
     gift.append(art(5),group('label',el('b','',waiting?'礼物已寄出':`给${names(1-me)}藏个扭蛋`),el('small','',waiting?'等对方拆开悄悄话':'附一张秘密纸条 · 3 币')),el('b','',waiting?'♡':poor?'赚币 ›':'写一张 ›'));
@@ -205,5 +253,15 @@ function mountStation(send,links){
     const key=[me,pair.cat.name,pair.dog.name,pet(0),pet(1)].join(':');
     if(key!==latest){latest=key;render()}
   }
-  return {pairChanged,paint(state,next){w=state.station;pairChanged(next);render()},page(){if(!area.hidden)render()}};
+  function paint(state,next){
+    const previous=w?.bubbles;
+    w=state.station;
+    bubbleButton.disabled=false;
+    if(w.bubbles.some((id,p)=>id!==previous?.[p])){
+      const [cat,dog]=w.bubbles.map(i=>prizes[i]?.bubble);
+      window.dispatchEvent(new CustomEvent('chat-skins',{detail:{cat,dog}}));
+    }
+    pairChanged(next);render();
+  }
+  return {pairChanged,paint,page(){if(!area.hidden)render()}};
 }

@@ -20,7 +20,7 @@ body:has(#chat[open]) {overflow:hidden}
 #chat[open] {display:flex;flex-direction:column}
 #chat button,#photo-view button {font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;padding:0}
 #chat svg {width:24px;height:24px;display:block;margin:auto;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round}
-#chat .chat-top {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;text-align:center;gap:9px;background:var(--p-paper);padding:max(10px,env(safe-area-inset-top)) 14px 10px;border-bottom:1px solid var(--p-line)}
+#chat .chat-top {display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;align-items:center;text-align:center;gap:4px;background:var(--p-paper);padding:max(10px,env(safe-area-inset-top)) 9px 10px;border-bottom:1px solid var(--p-line)}
 #chat-title {font-size:17px;display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
 #chat small {color:var(--p-muted);font-size:12px;line-height:1.6}
 #chat .chat-avatar {width:40px;height:40px;flex:none;border-radius:15px;object-fit:contain;background:var(--p-peach)}
@@ -90,6 +90,45 @@ body:has(#chat[open]) {overflow:hidden}
 #chat #message-actions button {width:100%;border-radius:13px;background:var(--p-bg);font-size:15px;font-weight:600}
 #chat #message-actions [data-cancel] {background:none;margin-top:6px;color:var(--p-muted)}
 #chat #message-actions :is([data-recall],[data-confirm]) {color:light-dark(#a13a38,#ffaba1);background:var(--p-peach)}
-#chat .chat-top:has(#chat-alerts:not([hidden])) {grid-template-columns:44px minmax(0,1fr) 44px 48px;gap:4px}
+#chat .chat-top:has(#chat-alerts:not([hidden])) {grid-template-columns:44px minmax(0,1fr) repeat(3,44px)}
+#chat .chat-top [data-chat-info] {display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #chat #chat-alerts {color:var(--p-muted);border-radius:16px}
 #chat #chat-alerts[aria-pressed=true] {background:var(--p-peach);color:var(--p-accent)}
+
+/* The six illustrated stamps share a single strip with the blind-box previews. */
+[data-skin=toast] {--stamp:0%;--milk:#fff8dc;--jam:#ffdda3;--crust:#dd9b53;--pen:#684019;--night:#553c29;--dots:#d88b4930}
+[data-skin=peach] {--stamp:20%;--milk:#fff1e9;--jam:#ffc9d7;--crust:#ee91a1;--pen:#783948;--night:#54323d;--dots:#ee6d902b}
+[data-skin=berry] {--stamp:40%;--milk:#fffaf4;--jam:#ffdfd6;--crust:#e68174;--pen:#80382e;--night:#573630;--dots:#dc563a26}
+[data-skin=clover] {--stamp:60%;--milk:#f4ffe8;--jam:#c9edd0;--crust:#79bc91;--pen:#235743;--night:#254239;--dots:#4baa7c2b}
+[data-skin=moon] {--stamp:80%;--milk:#f9f4ff;--jam:#dcd2ff;--crust:#ac95df;--pen:#4c3975;--night:#3a3159;--dots:#8a68d032}
+[data-skin=whale] {--stamp:100%;--milk:#e9fcff;--jam:#bfe7ff;--crust:#69b4d8;--pen:#204f70;--night:#203e54;--dots:#57a8de36}
+[data-skin=toast] {--print:repeating-linear-gradient(120deg,transparent 0 7px,#f5a84914 7px 10px)}
+[data-skin=berry] {--print:linear-gradient(#ed63590d 50%,transparent 50%) 0 0/100% 14px,linear-gradient(90deg,#ed63590d 50%,transparent 50%) 0 0/14px 100%}
+[data-skin=clover] {--print:repeating-linear-gradient(45deg,transparent 0 8px,#61c59320 8px 9px),repeating-linear-gradient(-45deg,transparent 0 8px,#61c59320 8px 9px)}
+[data-skin=moon] {--print:radial-gradient(circle,#fff9c580 1px,transparent 1.5px) 0 0/21px 17px,radial-gradient(circle,var(--dots) 1px,transparent 1.5px) 5px 5px/17px 23px}
+[data-skin=whale] {--print:radial-gradient(ellipse at 50% 0,transparent 55%,var(--dots) 58% 66%,transparent 70%) 0 100%/18px 8px repeat-x}
+#chat .chat-row>.bubble[data-skin]:not(.single),.ss .ss-sample {
+  position:relative;display:block;isolation:isolate;
+  color:light-dark(var(--pen),var(--milk));border:1.5px solid var(--crust);
+  background:var(--print,radial-gradient(circle,var(--dots) 1px,transparent 1.5px) 3px 1px / 10px 10px),
+    linear-gradient(155deg,light-dark(var(--milk),var(--night)) 20%,light-dark(var(--jam),color-mix(in srgb,var(--night) 85%,var(--crust))));
+  border-radius:7px 19px 17px 19px;box-shadow:inset 0 0 0 2px #ffffff36,0 2px 0 var(--dots);
+  min-width:52px;text-align:left;
+}
+#chat .chat-row.mine>.bubble[data-skin]:not(.single),.ss .ss-sample {border-radius:19px 7px 19px 17px}
+#chat .bubble[data-skin]:not(.single)::after,.ss .ss-sample::after,.ss .ss-bubble-art {
+  content:'';background:url('bubble-stamps.svg') var(--stamp) center / 600% 100% no-repeat;
+  aspect-ratio:6/5;pointer-events:none;
+}
+#chat .bubble[data-skin]:not(.single)::after,.ss .ss-sample::after {
+  position:absolute;top:-15px;right:-6px;width:27px;filter:drop-shadow(0 1px 0 #fff8);
+}
+#chat .mine .bubble[data-skin]:not(.single)::after,.ss .ss-sample::after {right:auto;left:-6px}
+#chat .chat-row:has(>.bubble[data-skin]:not(.single)) {margin-top:22px}
+#chat .bubble[data-skin]:not(.single,.picture) {padding:11px 14px 9px}
+#chat .chat-row>.bubble[data-skin=berry]:not(.single),.ss .ss-sample[data-skin=berry] {border-style:dashed}
+#chat .chat-row>.bubble[data-skin=clover]:not(.single),.ss .ss-sample[data-skin=clover] {border-bottom-width:3px}
+#chat .chat-row>.bubble[data-skin=moon]:not(.single),.ss .ss-sample[data-skin=moon] {box-shadow:inset 0 0 0 2px #ffffff3d,0 2px 7px #9b80ed42}
+#chat .bubble[data-skin] .quote {color:inherit;border-color:var(--crust)}
+#chat .bubble[data-skin].picture {padding:10px 5px 5px}
+#chat .bubble[data-skin].picture .chat-image {min-width:0}

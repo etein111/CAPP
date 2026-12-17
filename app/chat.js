@@ -454,10 +454,26 @@ function mountChat(token) {
     target.scrollIntoView({block:'center'});target.classList.add('origin');
     setTimeout(()=>target.classList.remove('origin'),1400);
   }
+  // Style by sender, not by screen side. A partner can change their look while
+  // this thread is open; keep the existing message nodes, selection and images.
+  let bubbleSkins={};
+  function styleBubble(bubble,role){
+    const skin=bubbleSkins[role];
+    if(skin)bubble.dataset.skin=skin;
+    else delete bubble.dataset.skin;
+  }
+  window.addEventListener('chat-skins',({detail})=>{
+    const end=chat.open&&nearEnd();
+    bubbleSkins=detail;
+    for(const b of chat.querySelectorAll('.chat-row>.bubble'))styleBubble(b,b.parentNode.dataset.sender);
+    if(end)bottom();
+  });
   function row(item, inMemory=false) {
     if(item.recalled||removed.has(item.id))return tombstone(item);
     const node = document.createElement('div'), bubble = document.createElement('div'), img = petAvatar(item.sender);
     node.className = 'chat-row'+(item.sender === me ? ' mine' : '');
+    node.dataset.sender=item.sender;
+    styleBubble(bubble,item.sender);
     img.className = 'chat-avatar '+item.sender;
     img.alt = item.sender === me ? '我' : pair[other].name;
     bubble.className = 'bubble';

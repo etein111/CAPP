@@ -24,12 +24,27 @@ const Station=(()=>{
     {name:'春日花园',items:[18,19]},
     {name:'星海来信',items:[20,21]}
   ];
+  // Append-only prize IDs: both players share the album, not the equipped style.
+  const bubbleBox={id:series.length,price:6,items:[]};
+  for(const [bubble,name,sample] of [
+    ['toast','土松吐司','给你留了最香的一角'],
+    ['peach','猪猪蜜桃','今天也要贴贴呀'],
+    ['berry','莓莓奶油','第一口甜的分给你'],
+    ['clover','四叶来信','今天的好运寄给你'],
+    ['moon','星月晚安','梦里见，晚安啦'],
+    ['whale','晴海小鲸','想和你去听海']
+  ]){
+    bubbleBox.items.push(prizes.length);
+    prizes.push({name,bubble,sample,type:'聊天气泡',desc:'两人共享，各自换装。对方也能看到你选的气泡。'});
+  }
+  const boxes=[...series,bubbleBox];
   const fees={spin:3,box:9,wrap:3,craft:4};
   const goals=[[3,2],[8,3],[15,5]];
   // Keep the old six-entry collection readable by phones still running the previous release.
   function get(s){
     const w=s.station??={coins:12,dust:0,spins:s.draws||0,parcels:[null,null],log:[],album:[],
       tickets:prizes.map(()=>0),pin:null};
+    w.bubbles??=[null,null];
     for(const i of s.collection)if(!w.album.includes(i)){
       w.album.push(i);if(i===4||i===5)w.tickets[i]++;
     }
@@ -53,7 +68,12 @@ const Station=(()=>{
     check(Array.isArray(v));
     const [op,id]=v,w=get(s),peer=1-p;
     const missing=pool=>pool.filter(i=>!w.album.includes(i));
-    const spend=()=>{check(w.coins>=fees[op],'惊喜币不足，先去赚币吧。');w.coins-=fees[op];};
+    let cost=fees[op]||0;
+    const spend=()=>{check(w.coins>=cost,'惊喜币不足，先去赚币吧。');w.coins-=cost;};
+    if(op==='bubble'){
+      check(v.length===2 && (id===null || (bubbleBox.items.includes(id) && w.album.includes(id))),'请先解锁这款气泡。');
+      w.bubbles[p]=id;return;
+    }
     if(op==='claim'){
       const {today,paid,available}=progress(w,talk);
       check(available>0,'还没有新的聊天奖励。');
@@ -77,8 +97,9 @@ const Station=(()=>{
     }
     let item,guarantee=false,note;
     if(op==='box'){
-      check(Number.isInteger(id)&&id>=0&&id<series.length);
-      const pool=missing(series[id].items);check(pool.length,'这套已经集齐啦。');
+      check(Number.isInteger(id)&&id>=0&&id<boxes.length);
+      const pool=missing(boxes[id].items);check(pool.length,'这套已经集齐啦。');
+      cost=boxes[id].price??fees.box;
       spend();item=pick(pool);
     }else if(op==='craft'){
       check(missing(capsule).includes(id)&&w.dust>=fees.craft,'请选择未收藏的款式，并准备 4 片星砂。');
@@ -100,11 +121,11 @@ const Station=(()=>{
     if(item<6&&!repeat)s.collection.push(item);
     s.draws++;
     const supply=op==='craft'?undefined:Companions.drop(s,op==='box'?'盲盒':'扭蛋',pick);
-    record(w,{op,p,item,note,repeat,guarantee,supply,stars:repeat&&complete?2:0,coins:-(fees[op]||0)});
+    record(w,{op,p,item,note,repeat,guarantee,supply,stars:repeat&&complete?2:0,coins:-cost});
   }
   function hide(s){
     const w=get(s);
     w.parcels=w.parcels.map(x=>x?{at:x.at}:null);
   }
-  return {prizes,series,fees,goals,get,game,progress,action,hide,unlocked};
+  return {prizes,series,bubbleBox,fees,goals,get,game,progress,action,hide,unlocked};
 })();
