@@ -56,7 +56,7 @@ const Station=(()=>{
   }
   function game(s,g){
     const w=get(s),coins=g.result.winner==='miss'?1:Math.max(2,Math.floor(g.result.stars/2));
-    w.coins+=coins;g.result.coins=coins;record(w,{op:'game',kind:g.kind,coins});
+    w.coins+=coins;g.result.coins=coins;record(w,{op:'game',kind:g.kind,coins,supply:g.result.supply});
   }
   function progress(w,talk){
     const today=Living.day(Date.now()),count=talk?.day===today?talk.count:0;
@@ -120,7 +120,8 @@ const Station=(()=>{
     if(item>=4&&item<12)w.tickets[item]++;
     if(item<6&&!repeat)s.collection.push(item);
     s.draws++;
-    record(w,{op,p,item,note,repeat,guarantee,stars:repeat&&complete?2:0,coins:-cost});
+    const supply=op==='craft'?undefined:Companions.drop(s,op==='box'?'盲盒':'扭蛋',pick);
+    record(w,{op,p,item,note,repeat,guarantee,supply,stars:repeat&&complete?2:0,coins:-cost});
   }
   function hide(s){
     const w=get(s);

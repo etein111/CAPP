@@ -100,6 +100,7 @@ function mountStation(send,links){
     const picture=bubble?group('try-on',sample(i,prizes[i].sample),petAvatar(pair.me)):
       suit?group('duo',art(i,0),art(i,1)):art(i);
     parts.push(group('prize',picture),el('b','ss-prize-name',name),text(desc));
+    if(entry?.supply!=null)parts.push(text('随盒附赠 · '+Companions.goods[entry.supply][0]+' ×1，已放进宠物背包。'));
     if(entry?.note)parts.push(el('blockquote','',`${names(1-entry.p)} 写给你：${entry.note}`));
     if(entry?.repeat)parts.push(text(entry.stars?'扭蛋已集齐，返还 2 颗小窝星星。':'重复款化成了 1 片星砂。'));
     if(bubble){
@@ -170,7 +171,7 @@ function mountStation(send,links){
     });
     body.append(picker,looks);
     shopAction('拆一盒',fees.box,()=>draw('box',set),done);
-    body.append(text('每盒一整套 · 同系列不重复 · 两个人都能穿'));
+    body.append(text('每盒一整套 · 同系列不重复 · 两个人都能穿 · 另送一件宠物用品'));
   }
   function capsules(){
     const meter=group('meter');
@@ -178,7 +179,7 @@ function mountStation(send,links){
     const count=w.album.filter(i=>i<16).length;
     body.append(group('row',meter,el('b','',count===16?'全套已集齐':`再 ${5-w.spins%5} 颗必出新款`)));
     shopAction('扭一颗',fees.spin,()=>draw('spin'));
-    body.append(text('经典装扮、家具、约会券和限定摆件 · 共 16 款'));
+    body.append(text('经典装扮、家具、约会券和限定摆件 · 共 16 款。每颗另送一件宠物用品。'));
     const details=el('details');details.append(el('summary','','扭蛋掉率与星砂规则'),text('普通款 12 件各 7.5%，限定摆件 4 件各 2.5%。每第 5 颗从未收集款中等概率抽取，收到的扭蛋也计入。重复款给 1 片星砂，4 片可去图鉴选一件缺少的扭蛋；集齐后重复款改送 2 颗小窝星星。重复的约会券仍可用。'));body.append(details);
   }
   function gallery(){
@@ -217,6 +218,7 @@ function mountStation(send,links){
       if(e.item!==undefined){
         const link=btn(prizes[e.item].name+' ›',()=>detail(e.item),'ss-link');link.prepend(art(e.item));line.append(link);
       }
+      if(e.supply!=null)line.append(el('small','','宠物 · '+Companions.goods[e.supply][0]+' +1'));
       b.append(line,el('strong','',e.coins?`${e.coins>0?'+':''}${e.coins} 币`:e.op==='craft'?'−4 星砂':''));
       if(e.note)b.append(el('blockquote','',`${names(1-e.p)}：${e.note}`));list.append(b);
     }
