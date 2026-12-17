@@ -51,15 +51,17 @@ def api_key():
     return key if key.isascii() and key.isprintable() and ' ' not in key else ''
 
 
-def complete(key, items, prompt=PROMPT, *, image=None):
+def complete(key, items, prompt=PROMPT, *, image=None, prose=False):
     content = json.dumps(items, ensure_ascii=False)
     if image is not None:
         url = 'data:image/jpeg;' + 'base64,' + base64.b64encode(image).decode('ascii')
         content = [{'type':'text','text':content}, {'type':'image_url','image_url':{'url':url}}]
-    payload = dict(model=MODEL, thinking={'type':'disabled'}, response_format={'type':'json_object'},
-                   max_tokens=4600, messages=[{'role':'system', 'content':prompt},
+    payload = dict(model=MODEL, thinking={'type':'disabled'},
+                   max_tokens=12288 if prose else 4600, messages=[{'role':'system', 'content':prompt},
                    {'role':'user', 'content':content}])
-    with closing(http.client.HTTPSConnection('api.deepseek.com', timeout=45,
+    if not prose:
+        payload['response_format']={'type':'json_object'}
+    with closing(http.client.HTTPSConnection('api.deepseek.com', timeout=180 if prose else 45,
                                               context=ssl.create_default_context())) as conn:
         conn.request('POST', '/chat/completions', json.dumps(payload, ensure_ascii=False).encode(),
                      {'Content-Type':'application/json', 'Authorization':'Bearer '+key})
@@ -68,6 +70,11 @@ def complete(key, items, prompt=PROMPT, *, image=None):
             raise Problem({401:'DeepSeek 密钥未通过验证。',402:'DeepSeek 账户余额不足。',
                            429:'整理得有点快，请稍后再试。'}.get(res.status,'DeepSeek 暂时无法连接，请稍后重试。'))
         choice = json.loads(res.read(512_000))['choices'][0]
+        if prose and choice['finish_reason'] in ('stop','length'):
+            text=choice['message']['content']
+            if choice['finish_reason']=='length':
+                text+='\n\n（已达本次输出上限，发送「@三花 继续」可接着写。）'
+            return {'text':text}
         if choice['finish_reason'] != 'stop':
             raise Problem('这次整理没有完成，请再试一次。')
         return json.loads(choice['message']['content'])
