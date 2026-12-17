@@ -51,15 +51,25 @@ def api_key():
     return key if key.isascii() and key.isprintable() and ' ' not in key else ''
 
 
-def complete(key, items, prompt=PROMPT, *, image=None, prose=False):
-    content = json.dumps(items, ensure_ascii=False)
+def complete(key, items, prompt=PROMPT, *, image=None, prose=False, web=False):
+    messages = [{'role':'system', 'content':prompt}]
+    if web:
+        prose = True  # Server-side search only supports text responses.
+        content = items['question']
+        messages[0]['content'] += '\n今天是北京时间 ' + items['today'] + '。'
+        for _, question, answer in items.get('history', []):
+            messages.extend([{'role':'user','content':question}, {'role':'assistant','content':answer}])
+    else:
+        content = json.dumps(items, ensure_ascii=False)
     if image is not None:
         url = 'data:image/jpeg;' + 'base64,' + base64.b64encode(image).decode('ascii')
         content = [{'type':'text','text':content}, {'type':'image_url','image_url':{'url':url}}]
+    messages.append({'role':'user', 'content':content})
     payload = dict(model=MODEL, thinking={'type':'disabled'},
-                   max_tokens=12288 if prose else 4600, messages=[{'role':'system', 'content':prompt},
-                   {'role':'user', 'content':content}])
-    if not prose:
+                   max_tokens=12288 if prose else 4600, messages=messages)
+    if web:
+        payload['tools']=[{'type':'deepseek_web_search'}]
+    elif not prose:
         payload['response_format']={'type':'json_object'}
     with closing(http.client.HTTPSConnection('api.deepseek.com', timeout=180 if prose else 45,
                                               context=ssl.create_default_context())) as conn:
@@ -69,11 +79,18 @@ def complete(key, items, prompt=PROMPT, *, image=None, prose=False):
         if res.status != 200:
             raise Problem({401:'DeepSeek 密钥未通过验证。',402:'DeepSeek 账户余额不足。',
                            429:'整理得有点快，请稍后再试。'}.get(res.status,'DeepSeek 暂时无法连接，请稍后重试。'))
-        choice = json.loads(res.read(512_000))['choices'][0]
+        result = json.loads(res.read(2_000_000 if web else 512_000))
+        if 'error' in result:
+            raise Problem('DeepSeek 暂时无法完成请求，请稍后重试。')
+        choice = result['choices'][0]
         if prose and choice['finish_reason'] in ('stop','length'):
             text=choice['message']['content']
             if choice['finish_reason']=='length':
                 text+='\n\n（已达本次输出上限，发送「@三花 继续」可接着写。）'
+            if web:
+                message=choice['message']
+                return {'text':text,'annotations':message.get('annotations') or [],
+                        'server_tool_calls':message.get('server_tool_calls') or []}
             return {'text':text}
         if choice['finish_reason'] != 'stop':
             raise Problem('这次整理没有完成，请再试一次。')

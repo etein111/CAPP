@@ -87,9 +87,11 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
     const pose=vision?'work':({task:'chores',search:'work'}[r.kind]||'idle');
     wrap.append(calicoArt(pose),card);
     const label=vision?'识图':r.kind==='task'?'任务':'助手';
-    card.append(el('strong','','三花 · '+(r.links?.length?(vision?'识图与联网搜索':'联网搜索'):label)));
+    const webLabel={searched:'已联网',unused:'未使用搜索',failed:'搜索失败'}[r.webStatus];
+    const status=webLabel?(vision?'识图 · ':'')+webLabel:r.links?.length?'联网搜索':label;
+    card.append(el('strong','','三花 · '+status));
     if(r.pending){
-      wrap.classList.add('cc-thinking');card.append(el('p','',vision?'三花正在看图…':r.kind==='search'?'三花正在查资料…':'三花正在想…'));
+      wrap.classList.add('cc-thinking');card.append(el('p','',vision?'三花正在看图…':r.kind==='search'?'DeepSeek 正在处理问题…':'三花正在想…'));
       schedule();return wrap;
     }
     if(!r.steps&&!r.failed)article(card,r);
@@ -160,7 +162,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
       const b=button('',()=>{dialog.close();mention(cmd);});
       b.append(calicoArt(icon),el('b','',name));tools.append(b);
     }
-    body.append(hero,tools,el('p','cc-note','可以接着最近 4 次 @三花 的文字问答追问。打开「联网搜索」后，三花会按需查询网页、学术文献或新闻，点开来源就能核对。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
+    body.append(hero,tools,el('p','cc-note','可以接着最近 4 次 @三花 的文字问答追问。打开「联网搜索」后，DeepSeek 会按需搜索，回复上方会显示是否联网。点「查看来源」核对原文。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
     if(!dialog.open)dialog.showModal();body.scrollTop=0;tasks(null,target);
   }
   opener.hidden=!token;opener.onclick=()=>show();
