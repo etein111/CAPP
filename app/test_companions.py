@@ -76,3 +76,24 @@ class CompanionTest(unittest.TestCase):
         self.assertEqual(back['values'],[30,0,0,0]);self.assertEqual(back['xp'],20)
         self.assertEqual(back['days'],2)
         self.act('nap',2);self.act('play',2)
+
+    def test_meeting_is_shared_without_awarding_care_and_explicit_walk_is_exclusive(self):
+        adopted=self.act('adopt',1,'团团',2)['companions']
+        self.assertEqual(adopted['pets'][1]['arrival'],2)
+        for point in ([5,50,72],[1,8,71],[1,50,100],[0,50,80,0],None):
+            self.act('meet',1,point,expect=400)
+        self.act('meet',1,[2,46,76],role='dog')
+        met=self.read()['companions']
+        self.assertEqual(met['log'],adopted['log'])
+        self.assertEqual(met['pets'][1]['stay']['point'],[2,46,76])
+        self.assertEqual(met['pets'][1]['counts'],[0,0])
+        fed=self.act('feed',1,[2,46,76])['companions']['pets'][1]
+        self.assertEqual(fed['xp'],4)
+        walk=self.act('lead',1,role='dog')['companions']
+        self.assertEqual(walk['walk'],[False,True])
+        self.assertNotIn('stay',walk['pets'][1])
+        self.act('lead',1,expect=400)
+        self.act('meet',1,[3,32,78],expect=400)
+        released=self.act('lead',1,[3,32,78],role='dog')['companions']
+        self.assertEqual(released['walk'],[False,False])
+        self.assertEqual(released['pets'][1]['stay']['point'],[3,32,78])

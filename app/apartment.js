@@ -179,6 +179,19 @@ function mountApartment(root,art){
     }
     if(target)move('idle',target);else note('旁边放不下两个人了，挪一挪家具吧。');
   }
+  function approachAnimal(point){
+    if(draft||garden||busy||pan?.playState==='running')return;
+    showMap(false);
+    const [r]=point,[x,y]=world(point),items=state?layout(state.life).items:[];
+    let best=Infinity,target;
+    for(let u=14;u<=86;u+=2)for(let v=62;v<=92;v+=2){
+      const pt=[r,u,v];
+      if(!Together.close(pt,point)||occupied(items,r,u,v)||!separated(pt,lastPoints[1-me]))continue;
+      const [a,b]=world(pt),score=Math.abs(Math.abs(a-x)-106)+Math.abs(b-y+22);
+      if(score<best){best=score;target=pt}
+    }
+    if(target)move('idle',target);else note('旁边有点挤，挪一挪家具再来吧。');
+  }
   async function invite(index){
     if(busy||draft||duet.active||pan?.playState==='running')return;
     busy=true;
@@ -250,7 +263,7 @@ function mountApartment(root,art){
         if(y>=62)points[p]=nearest(room,x,y,p?points[0]:null)||points[p];
       }
     }
-    art.companions?.place(stage,points,stopped);
+    art.companions?.place({stage,points,stopped,route,approachAnimal,actors,me});
     const trips=points.map((point,p)=>actor(p,point));
     if(draft||trips.some(Boolean))duet.cancel();
     if(!garden)follow(current,trips[me],changed);
