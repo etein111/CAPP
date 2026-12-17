@@ -24,11 +24,12 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
   }
   function reply(r){
     const wrap=el('div','cc-reply'),card=el('div');wrap.dataset.calico=r.id;wrap.dataset.stamp=r.stamp;
-    const pose={game:'game',task:'chores',search:'work'}[r.kind]||'idle';
+    const vision=r.kind==='vision'||r.kind==='vision_web';
+    const pose=vision?'work':({game:'game',task:'chores',search:'work'}[r.kind]||'idle');
     wrap.append(calicoArt(pose),card);
-    card.append(el('strong','','三花 · '+({game:'陪玩',task:'任务',search:'联网搜索',chat:'小窝助手'}[r.kind])));
+    card.append(el('strong','','三花 · '+({game:'陪玩',task:'任务',search:'联网搜索',chat:'小窝助手',vision:'识图',vision_web:r.links?'识图与联网搜索':'识图'}[r.kind])));
     if(r.pending){
-      wrap.classList.add('cc-thinking');card.append(el('p','',r.kind==='search'?'三花正在查资料…':'三花正在想…'));
+      wrap.classList.add('cc-thinking');card.append(el('p','',vision?'三花正在看图…':r.kind==='search'?'三花正在查资料…':'三花正在想…'));
       schedule();return wrap;
     }
     const text=el('p');writeMessage(text,r.text);card.append(text);
@@ -91,7 +92,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
   function show(target){
     status.textContent='';body.replaceChildren();
     const hero=el('div','cc-hero'),copy=el('div');
-    copy.append(el('strong','','喵，叫我三花就好'),el('p','','在聊天里 @三花，我会在原话下面回复你们。'));
+    copy.append(el('strong','','喵，叫我三花就好'),el('p','','输入 @ 就能叫我。附上或引用图片，还可以问我图里有什么。'));
     hero.append(copy,calicoArt('idle'));
     const tools=el('div','cc-tools');
     for(const [name,icon,cmd] of [['@三花','miss',''],['记任务','chores','任务 '],['大富翁','game',null]]){

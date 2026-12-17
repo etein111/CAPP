@@ -1,5 +1,6 @@
 """Shared memories. Manual AI actions or two opt-ins for new messages."""
 from contextlib import closing
+import base64
 import http.client
 import json
 import os
@@ -50,10 +51,14 @@ def api_key():
     return key if key.isascii() and key.isprintable() and ' ' not in key else ''
 
 
-def complete(key, items, prompt=PROMPT):
+def complete(key, items, prompt=PROMPT, *, image=None):
+    content = json.dumps(items, ensure_ascii=False)
+    if image is not None:
+        url = '[image omitted]' + base64.b64encode(image).decode('ascii')
+        content = [{'type':'text','text':content}, {'type':'image_url','image_url':{'url':url}}]
     payload = dict(model=MODEL, thinking={'type':'disabled'}, response_format={'type':'json_object'},
                    max_tokens=4600, messages=[{'role':'system', 'content':prompt},
-                   {'role':'user', 'content':json.dumps(items, ensure_ascii=False)}])
+                   {'role':'user', 'content':content}])
     with closing(http.client.HTTPSConnection('api.deepseek.com', timeout=45,
                                               context=ssl.create_default_context())) as conn:
         conn.request('POST', '/chat/completions', json.dumps(payload, ensure_ascii=False).encode(),

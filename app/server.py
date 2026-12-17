@@ -204,7 +204,10 @@ class Handler(BaseHTTPRequestHandler):
                 if write and url.path!='/api/messages':
                     result=chat.action(db,me,url.path.rsplit('/',1)[1],raw)
                     if url.path.endswith('/recall'):
-                        db.execute('DELETE FROM calico WHERE id=?',(json.loads(raw)['id'],))
+                        # A reply about a quoted picture must disappear with the original.
+                        db.execute('''DELETE FROM calico WHERE id=:id OR (kind IN ('vision','vision_web')
+                            AND id IN (SELECT id FROM messages WHERE reply_to=:id AND image IS NULL))''',
+                            {'id':json.loads(raw)['id']})
                     created=False
                 elif write:
                     draft=json.loads(raw)
