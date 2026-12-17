@@ -617,6 +617,13 @@ function mountChat(token) {
     changed();
   };
   input.onfocus=()=>toggleFaces(false);
+  // Keep the editor focused through the tap. iOS can't reliably reopen the
+  // keyboard after an async send, and the user may have dismissed it by then.
+  function keepTyping(e) {
+    if (e.button===0 && document.activeElement===input) e.preventDefault();
+  }
+  send.addEventListener('pointerdown',keepTyping);
+  send.addEventListener('mousedown',keepTyping);
   input.onkeydown=e=>{
     if (e.key==='Enter' && !e.isComposing && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) {
       e.preventDefault();if (!send.disabled) form.requestSubmit();
@@ -657,7 +664,7 @@ function mountChat(token) {
     try {
       await store.send(sender,{clientId,text:draftText.trim(),image:draftImage,replyTo:quote?.id});
       if(!token)localSummary();
-      if (me===sender) {warm=null;clearDraft();bottom();await refresh(true);}
+      if (me===sender) {warm=null;clearDraft();bottom();void refresh(true);}
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
     finally {saving=false;updateSend();}
   };
