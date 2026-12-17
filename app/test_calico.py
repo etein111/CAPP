@@ -1,0 +1,112 @@
+"""Exercise the companion over authenticated HTTP with temporary chat storage."""
+import threading
+import time
+import unittest
+from unittest.mock import patch
+from concurrent.futures import ThreadPoolExecutor
+
+import calico
+import test_chat
+
+
+class CalicoTest(unittest.TestCase):
+    setUp = test_chat.ChatTest.setUp
+    tearDown = test_chat.ChatTest.tearDown
+    start_server = test_chat.ChatTest.start_server
+    call = test_chat.ChatTest.call
+    draft = staticmethod(test_chat.ChatTest.draft)
+
+    def response(self, i):
+        for _ in range(100):
+            rows = self.call('dog', '/api/calico?ids='+str(i))
+            if rows and not rows[0].get('pending'):
+                return rows[0]
+            time.sleep(.01)
+        self.fail('三花没有回复')
+
+    @patch('calico.memory.api_key', return_value='fake')
+    @patch('calico.memory.complete', return_value={'text':'好呀！'})
+    def test_only_mentions_and_duplicate_delivery(self, complete, key):
+        self.call('guest','/api/calico',expect=401)
+        self.call('cat',data=self.draft(1,'私人对话'))
+        draft = self.draft(2,'不用分享 @三花 你好')
+        with ThreadPoolExecutor(2) as pool:
+            a,b = pool.map(lambda _:self.call('cat',data=draft),range(2))
+        self.assertEqual(a,b)
+        self.assertEqual(self.response(a['id'])['text'],'好呀！')
+        self.call('dog',data=self.draft(3,'＠三花 再见'))
+        self.response(3)
+        self.assertEqual(complete.call_count,2)
+        self.assertEqual(complete.call_args_list[0].args[1]['message'],'你好')
+        self.assertEqual(complete.call_args.args[1]['history'],[['cat','你好','好呀！']])
+        self.assertEqual(len(self.call('cat')['items']),3)
+        self.assertEqual(self.call('cat')['items'][2]['calico']['text'],'好呀！')
+
+    @patch('calico.memory.api_key',return_value='fake')
+    def test_recall_while_provider_busy(self,key):
+        started,finish = threading.Event(),threading.Event()
+        def slow(*args):
+            started.set();finish.wait(3)
+            return {'text':'不应显示'}
+        with patch('calico.memory.complete',side_effect=slow):
+            self.call('cat',data=self.draft(1,'@三花 你好'))
+            try:
+                self.assertTrue(started.wait(2))
+                self.call('cat','/api/messages/recall',{'id':1})
+                self.call('dog',data=self.draft(2,'@三花 陪玩'))
+            finally:
+                finish.set()
+            self.assertEqual(self.response(2)['kind'],'game')
+            self.assertEqual(self.call('dog','/api/calico?ids=1'),[])
+            self.assertNotIn('calico',self.call('dog')['items'][0])
+
+    @patch('calico.memory.api_key',return_value=None)
+    def test_shared_tasks_conflict_and_recall(self,key):
+        self.call('cat',data=self.draft(1,'@三花 任务 买菜、做饭'))
+        t=self.response(1)
+        cmd={'id':1,'step':1,'stamp':t['stamp']}
+        self.call('dog','/api/calico',cmd)
+        self.call('cat','/api/calico',cmd,expect=409)
+        self.assertEqual(self.call('cat','/api/calico')[0]['done'],[None,'dog'])
+        self.call('cat','/api/messages/recall',{'id':1})
+        self.assertEqual(self.call('dog','/api/calico'),[])
+        self.call('cat',data=self.draft(2,'@三花 任务 拍照'))
+        self.assertEqual(self.response(2)['steps'],['拍照'])
+
+    @patch('calico.memory.api_key',return_value=None)
+    def test_safe_search_without_key(self,key):
+        with patch('calico.http.client.HTTPSConnection') as conn:
+            res=conn.return_value.getresponse.return_value
+            res.status=200
+            res.read.return_value=b'''<rss><channel>
+                <item><title>bad</title><link>javascript:alert(1)</link></item>
+                <item><title>good</title><link>https://example.org</link></item>
+                </channel></rss>'''
+            self.call('cat',data=self.draft(1,'@三花 搜索 苏州'))
+            links=self.response(1)['links']
+            self.assertEqual([i['url'] for i in links],['https://example.org'])
+            conn.assert_called_once_with('cn.bing.com',timeout=8)
+
+    def test_solo_separation_three_seats_join_and_turns(self):
+        route='/api/calico/game'
+        self.call('guest',route,expect=401)
+        start=dict(op='start',room='dog',rev=0,world='sea',days=12,level='smart')
+        self.call('cat',route,start,expect=400)
+        solo=self.call('dog',route,start)['dog']['game']
+        self.assertEqual(solo['players'],['dog','bot'])
+        self.assertNotIn('deck',solo)
+        self.assertNotIn('dog',self.call('cat',route))
+        self.call('dog',route,dict(start,room='pair'))
+        move=dict(room='pair',rev=1,op='move',v='roll')
+        self.call('dog',route,move,expect=400)
+        self.call('dog',route,dict(move,op='join'),expect=400)
+        game=self.call('cat',route,dict(move,op='join'))['pair']['game']
+        self.assertEqual(game['players'],['dog','cat','bot'])
+        self.call('dog',route,move,expect=409)
+        move['rev']=2
+        self.call('cat',route,move,expect=400)
+        self.call('dog',route,dict(move,op='bot'),expect=400)
+        state=self.call('dog',route,move)
+        self.assertEqual(state['dog']['game'],solo)
+        self.assertEqual(state['pair'],self.call('cat',route)['pair'])
+        self.assertEqual(state['pair']['game']['phase'],'walk')

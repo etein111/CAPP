@@ -304,7 +304,7 @@ function mountChat(token) {
     try{const data=await store.summary(role);if(role===me)applySummary(data);}catch{}
   }
   function canRead(){
-    return chat.open&&!q('#memory').open&&!actions.open&&!view.open&&!document.hidden&&last&&nearEnd();
+    return chat.open&&!document.getElementById('calico').open&&!q('#memory').open&&!actions.open&&!view.open&&!document.hidden&&last&&nearEnd();
   }
   async function markRead() {
     if(!canRead())return;
@@ -335,6 +335,7 @@ function mountChat(token) {
       clearWarm();summary=null;clearDraft();
     }
     if(token){stickers.sync(next.chat?.stickers);applySummary(next.chat)}else localSummary();
+    calico.sync(next);
     q('#chat-title').textContent = pair[other].name;
     q('[data-chat-info]').textContent = token ? '我们的小窝' : `本机体验 · 我是${pair[me].name}`;
     open.disabled=quick.disabled=false;
@@ -414,6 +415,7 @@ function mountChat(token) {
     if(selected?.id===id)actions.close();
     if(quote?.id===id){setQuote(null);error('原消息已撤回，草稿已保留。');}
     const node=log.querySelector(`[data-message="${id}"]`);
+    log.querySelector(`[data-calico="${id}"]`)?.remove();
     if(node)node.replaceWith(tombstone({sender:node.classList.contains('mine')?me:other}));
     for(const b of log.querySelectorAll(`[data-quote="${id}"]`)){
       b.disabled=true;b.textContent='原消息已撤回';
@@ -515,7 +517,9 @@ function mountChat(token) {
     let prev = prepend ? null : last;
     for (const message of items) {
       if (!prev || message.sentAt-prev.sentAt > 300000) fragment.append(timestamp(message));
-      fragment.append(row(message)); prev=message;
+      fragment.append(row(message));
+      if(message.calico&&!removed.has(message.id))fragment.append(calico.reply(message.calico));
+      prev=message;
     }
     if (prepend) {
       if (prev && first.sentAt-prev.sentAt<=300000 && log.firstElementChild?.matches('time')) log.firstElementChild.remove();
@@ -704,6 +708,13 @@ function mountChat(token) {
     } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
     finally {saving=false;updateSend();}
   };
+  const calico=mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention(prefix){
+    if(saving||preparing)return;
+    if(!chat.open)open.click();
+    if(!/^[＠@]三花/.test(draftText))input.prepend(document.createTextNode('@三花 '+prefix));
+    input.focus();const range=document.createRange();range.selectNodeContents(input);range.collapse(false);
+    const selection=getSelection();selection.removeAllRanges();selection.addRange(range);changed();
+  }});
   const memory=mountMemory({token,store,avatar:petAvatar,pair:()=>pair,row:item=>row(item,true)});
   q('#memory').addEventListener('close',markRead);
   q('[data-memory]').onclick=()=>memory.open();

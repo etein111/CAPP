@@ -1,6 +1,6 @@
 // A shared view of public inventory. Only the rules module can award or spend it.
 function marketBag({g,previous,pad,area,names,me,sound}){
-  const {el,button,pet}=Tables;
+  const {el,button}=Tables,pet=p=>MarketFX.pet(g,p),next=p=>(p+1)%g.cash.length;
   const catalogue={
     shield:['免租券','#3587bd','落在对方营业店铺时自动用 1 张，全额免租。',
       '<path d="M20 6 32 11V19Q32 28 20 35Q8 28 8 19V11Z"/><path d="m14 20 4 4 8-9"/>'],
@@ -20,9 +20,9 @@ function marketBag({g,previous,pad,area,names,me,sound}){
     n.innerHTML=`<svg aria-hidden="true" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${catalogue[key][3]}</svg>`;
     return n;
   }
-  const bar=el('div','mb-bar'),tab=button('',()=>{detail=null;show(1-owner);},'mb-switch'),hint=el('div','mb-info');
+  const bar=el('div','mb-bar'),tab=button('',()=>{detail=null;show(next(owner));},'mb-switch'),hint=el('div','mb-info');
   const cells={},balances=[];
-  for(const p of [0,1])balances.push(Object.fromEntries(keys.map(k=>[k,Number(g[k][p])])));
+  for(const p of g.cash.keys())balances.push(Object.fromEntries(keys.map(k=>[k,Number(g[k][p])])));
   for(const {key,p,amount} of items)balances[p][key]-=amount;
   let owner=me,detail=null;
   bar.setAttribute('role','group');bar.setAttribute('aria-label','商街道具栏');bar.append(tab);
@@ -32,7 +32,7 @@ function marketBag({g,previous,pad,area,names,me,sound}){
   }
   function show(p){
     owner=p;tab.replaceChildren(pet(p),el('span','',names[p]+' ⇄'));
-    tab.setAttribute('aria-label',`${names[p]}的道具，点击查看${names[1-p]}的道具`);
+    tab.setAttribute('aria-label',`${names[p]}的道具，点击查看${names[next(p)]}的道具`);
     for(const key of keys){
       const b=cells[key],n=balances[p][key],value=key==='surge'?(n?'+50%':'0'):String(n);
       b.lastChild.textContent=value;b.classList.toggle('empty',!n);

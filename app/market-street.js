@@ -1,7 +1,7 @@
 // Unroll a small part of the circular route around the camera. Positions are
 // measured in plots, not pixels, so 39 -> 0 and reverse cards stay continuous.
 function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling,die,sprite,sound,scorePanel}){
-  const {el,button,pet}=Tables,{map,title,districts,colors,world}=Market.forGame(g);
+  const {el,button}=Tables,pet=p=>MarketFX.pet(g,p),{map,title,districts,colors,world}=Market.forGame(g);
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wrap=n=>(n%map.length+map.length)%map.length;
   const delta=(a,b)=>wrap(a-b+20)-20;
@@ -15,13 +15,17 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
   const area=el('div','m-window'),park=el('div','m-park');
   const bay=el('div','ms-bay'),street=el('div','ms-street'),garden=el('div','ms-garden');
   const track=el('div','ms-track'),badge=el('span','ms-district');
-  const actors=[0,1].map(p=>{
+  const actors=g.pos.map((_,p)=>{
     const pawn=el('div',`m-pawn p${p}`);pawn.append(pet(p));pawn.setAttribute('aria-label',names[p]);return pawn;
   });
   const caption=button('',()=>select(focus),'ms-caption');
   const back=button('‹',()=>look(focus-1),'ms-arrow prev'),next=button('›',()=>look(focus+1),'ms-arrow next');
   back.setAttribute('aria-label','上一格');next.setAttribute('aria-label','下一格');
-  const locate=button('',()=>look(focus===here?g.pos[1-g.actor]:here),'ms-locate');
+  function nextPawn(){
+    const positions=[...new Set(g.pos)];
+    return positions[(positions.indexOf(focus)+1)%positions.length]??here;
+  }
+  const locate=button('',()=>look(nextPawn()),'ms-locate');
   if(world.id!=='island')marketScenery(area,world.id,bay,street,garden);
   area.append(bay,street,garden,track,...actors,badge,locate,back,caption,next,park);
   if(g.phase==='walk'){
@@ -63,9 +67,9 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
     const d=t.d??map[wrap(i+1)].d??map[wrap(i-1)].d;
     badge.textContent=districts[d]||world.name;badge.style.setProperty('--district',colors[d]||'#ffda85');
     caption.replaceChildren(el('strong','',`${i+1} 号 · ${title(t,lv)} ›`),el('small','',describe(i)));
-    const home=i===here;
-    locate.hidden=home&&g.pos[0]===g.pos[1];
-    locate.replaceChildren(pet(home?1-g.actor:g.actor),el('span','',home?'看对方':'回棋子'));
+    const next=g.pos.indexOf(nextPawn());
+    locate.hidden=i===here&&g.pos.every(x=>x===here);
+    locate.replaceChildren(pet(next),el('span','',next===g.actor?'回棋子':'看'+names[next]));
   }
   function paint(x){
     camera=x;
@@ -84,12 +88,17 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
       b.lastChild.classList.toggle('occupied',positions.some(v=>Math.abs(delta(v,i))<.42));
       b.tabIndex=Math.abs(dx)<1.38?0:-1;
     }
-    const pair=Math.max(0,1-Math.abs(delta(...positions))*2);
     actors.forEach((pawn,p)=>{
       const dx=delta(positions[p],x),onRoute=landings.has(positions[p]);
+      let offset=0,overlap=0;
+      positions.forEach((position,k)=>{
+        if(k===p)return;
+        const weight=Math.max(0,1-Math.abs(delta(positions[p],position))*2);
+        offset+=Math.sign(p-k)*weight*8.7;overlap+=weight;
+      });
       pawn.hidden=Math.abs(dx)>1.9;
       pawn.classList.toggle('on-route',onRoute);
-      pawn.style.transform=`translateX(${dx*37.5+(p?1:-1)*pair*8.7}cqw) scale(${onRoute ? .5 : 1-pair*.12})`;
+      pawn.style.transform=`translateX(${dx*37.5+offset}cqw) scale(${onRoute ? .5 : 1-overlap*.12})`;
     });
   }
   function tween(duration,update){
