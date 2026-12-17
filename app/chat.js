@@ -332,6 +332,7 @@ function mountChat(token) {
     pair = next;
     if (me !== next.me) {
       me = next.me; other = me==='cat'?'dog':'cat';
+      composing=mentionDismissed=false;setRetry(null);
       setWeb(false);clearWarm();summary=null;clearDraft();
     }
     if(token){stickers.sync(next.chat?.stickers);applySummary(next.chat)}else localSummary();
@@ -578,59 +579,42 @@ function mountChat(token) {
     } catch { if(epoch===session) error('更早的消息没有加载成功，请重试。','older'); }
     finally { older.disabled=false; }
   };
+  const mention=q('#calico-mention'),web=q('#calico-web'),facePreview=q('.chat-face-preview');
+  const retry=q('.chat-retry'),retryButton=retry.querySelector('[data-retry]'),dismiss=retry.querySelector('[data-dismiss]');
+  let composing=false,mentionDismissed=false,failedMessage=null;
+  function showFacesInDraft(){
+    facePreview.hidden=tray.hidden||!input.value.includes('[');
+    facePreview.replaceChildren();
+    if(!facePreview.hidden){
+      writeMessage(facePreview,input.value);
+      facePreview.scrollTop=facePreview.scrollHeight;
+    }
+  }
   function toggleFaces(show) {
     const end = nearEnd();
     tray.hidden = !show; faces.setAttribute('aria-expanded',String(show));
     if (show){input.blur();stickers?.open()}
+    showFacesInDraft();
     if (end) bottom();
   }
-  // The native editor keeps IME composition intact. Only inserted faces are atomic;
-  // the wire format is plain text, including line breaks and [表情] labels.
-  let draftText = '', caret;
-  function editorText(node) {
-    if (node.nodeType === Node.TEXT_NODE) return node.data;
-    if (node.classList?.contains('face')) return `[${node.getAttribute('aria-label')}]`;
-    if (node.tagName === 'BR') return node.nextSibling ? '\n' : '';
-    let value = '';
-    for (const child of node.childNodes) {
-      if (child.previousSibling && child.nodeName === 'DIV') value += '\n';
-      value += editorText(child);
-    }
-    return value;
-  }
-  function rememberCaret() {
-    const selection = window.getSelection();
-    if (selection.rangeCount && input.contains(selection.anchorNode) && input.contains(selection.focusNode)) {
-      caret = selection.getRangeAt(0).cloneRange();
-    }
-  }
-  const mention=q('#calico-mention'),web=q('#calico-web');
   function updatePhotoHint(){
     const photo=draftImage||quote?.hasImage;
-    input.setAttribute('aria-placeholder',token&&photo?'@三花 问问这张图…':'说点什么…');
-    web.querySelector('strong').textContent=photo?'识图 · 联网搜索':'联网搜索';
+    const hint=token&&photo?'@三花 问问这张图…':'说点什么…';
+    if(!composing&&input.placeholder!==hint)input.placeholder=hint;
+    const label=web.querySelector('strong'),text=photo?'识图 · 联网搜索':'联网搜索';
+    if(label.textContent!==text)label.textContent=text;
   }
   function setWeb(enabled){
     web.setAttribute('aria-checked',String(enabled));
     web.querySelector('small').textContent=enabled?'已开启':'已关闭';
   }
-  web.onclick=()=>setWeb(web.getAttribute('aria-checked')!=='true');
-  let composing=false,mentionDismissed=false;
-  // Work on the text at the caret only: rebuilding the draft would lose inline faces.
+  web.onclick=()=>!composing&&setWeb(web.getAttribute('aria-checked')!=='true');
   function mentionRange(){
-    if(!token||saving||composing||document.activeElement!==input)return;
-    const selection=getSelection();
-    if(!selection?.isCollapsed||!input.contains(selection.focusNode))return;
-    let node=selection.focusNode,end=selection.focusOffset;
-    if(node.nodeType===Node.ELEMENT_NODE){
-      node=node.childNodes[end-1];end=node?.length;
-    }
-    if(node?.nodeType!==Node.TEXT_NODE)return;
-    const match=node.data.slice(0,end).match(/[@＠]三?$/);
-    if(!match||node.data.startsWith('三花',match.index+1))return;
-    const range=document.createRange();
-    range.setStart(node,match.index);range.setEnd(node,end);
-    return range;
+    if(!token||composing||document.activeElement!==input)return;
+    const end=input.selectionEnd;
+    if(input.selectionStart!==end)return;
+    const match=input.value.slice(0,end).match(/[@＠]三?$/);
+    if(match&&!input.value.startsWith('三花',match.index+1))return [match.index,end];
   }
   function suggest(show){
     if(mention.hidden===!show)return;
@@ -638,45 +622,43 @@ function mountChat(token) {
     if(end)bottom();
   }
   function updateMention(){
+    if(composing)return;
     const available=!!mentionRange();
     if(!available)mentionDismissed=false;
     suggest(available&&!mentionDismissed);
   }
   function completeMention(){
     const range=mentionRange();
-    suggest(false);
     if(!range)return;
-    const text=document.createTextNode('@三花 ');
-    range.deleteContents();range.insertNode(text);
-    getSelection().collapse(text,text.length);
-    rememberCaret();changed();
+    input.setRangeText('@三花 ',...range,'end');changed();
   }
+  // Candidate selection and the marked text belong to the system keyboard.
+  // WebKit may report isComposing=false on the key that confirms a candidate.
   input.addEventListener('compositionstart',()=>{composing=true;suggest(false);});
-  input.addEventListener('compositionend',()=>{composing=false;updateMention();});
-  input.addEventListener('blur',()=>{rememberCaret();composing=mentionDismissed=false;suggest(false);});
-  document.addEventListener('selectionchange',()=>{
-    if(document.activeElement===input){rememberCaret();updateMention();}
+  input.addEventListener('compositionend',()=>{composing=false;updatePhotoHint();changed();});
+  input.addEventListener('blur',()=>{
+    if(composing){composing=false;changed();}
+    mentionDismissed=false;suggest(false);
   });
-  function insertFace(i) {
-    if (saving) return;
-    if (!caret || !input.contains(caret.commonAncestorContainer)) {
-      caret = document.createRange();caret.selectNodeContents(input);caret.collapse(false);
-    }
-    const face = chatFace(i);
-    face.contentEditable = 'false';
-    caret.deleteContents();caret.insertNode(face);
-    caret.setStartAfter(face);caret.collapse(true);
-    face.scrollIntoView({block:'nearest'});changed();
+  document.addEventListener('selectionchange',()=>{
+    if(document.activeElement===input&&!composing)updateMention();
+  });
+  for(const type of ['selectionchange','click','keyup'])input.addEventListener(type,updateMention);
+  function insertFace(i){
+    if(composing)return;
+    input.setRangeText(`[${chatFaces[i]}]`,input.selectionStart,input.selectionEnd,'end');
+    changed();showFacesInDraft();
   }
-  function updateSend() {
-    if(saving||!draftText)suggest(false);
-    web.hidden=!token||!/[@＠]三花/.test(draftText);
-    web.disabled=saving;
-    send.disabled = saving || preparing || draftText.length > 2000 || !(draftText.trim() || draftImage);
-    send.textContent = saving ? '发送中' : '发送';
-    input.setAttribute('aria-readonly',String(saving));
-    q('[data-photo]').disabled = saving || preparing;
-    attachment.querySelector('button').disabled = saving;
+  function updateSend(){
+    if(!composing){
+      if(!input.value)suggest(false);
+      web.hidden=!token||!/[@＠]三花/.test(input.value);
+    }
+    send.disabled=saving||preparing||!!failedMessage||input.value.length>2000||!(input.value.trim()||draftImage);
+    send.textContent=saving?'发送中':'发送';
+    retryButton.disabled=saving||preparing;dismiss.disabled=saving;
+    q('[data-photo]').disabled=saving||preparing;
+    attachment.querySelector('button').disabled=saving;
     reply.querySelector('button').disabled=saving;q('[data-reply]').disabled=saving;
   }
   function clearAttachment() {
@@ -685,37 +667,50 @@ function mountChat(token) {
     img.removeAttribute('src'); attachment.hidden=true;
     draftImage = null; clientId = null; updatePhotoHint();updateSend();
   }
+  function fitInput(){
+    if(composing||!chat.open||CSS.supports('field-sizing','content'))return;
+    if(input.offsetHeight===44&&input.scrollHeight<=input.clientHeight)return;
+    input.style.height='auto';
+    input.style.height=Math.min(98,input.scrollHeight+2)+'px';
+  }
   function clearDraft() {
-    setQuote(null);input.replaceChildren();caret=null;draftText='';clearAttachment();toggleFaces(false);error('');
+    setQuote(null);input.value='';fitInput();clearAttachment();toggleFaces(false);error('');
   }
-  function changed() {
-    draftText=editorText(input);
-    if (nearEnd()) bottom();
-    clientId=null;error(draftText.length>2000 ? '消息太长了，请分开发送。' : '');updateSend();
+  function changed(){
+    if(composing)return;
+    const end=nearEnd();
+    clientId=null;mentionDismissed=false;fitInput();
+    error(input.value.length>2000?'消息太长了，请分开发送。':'');updateSend();updateMention();
+    if(end)bottom();
   }
-  input.onbeforeinput=e=>{if(saving) e.preventDefault();};
-  input.oninput=e=>{
-    mentionDismissed=false;
-    if (!e.isComposing && !input.textContent && !input.querySelector('.face') && input.childNodes.length===1 && input.firstChild.nodeName==='BR') input.replaceChildren();
-    changed();if(!e.isComposing)updateMention();
+  input.onbeforeinput=e=>{
+    if(composing||e.isComposing||!e.cancelable||e.inputType!=='deleteContentBackward')return;
+    const end=input.selectionEnd;
+    if(input.selectionStart!==end||input.value[end-1]!==']')return;
+    const face=input.value.slice(0,end).match(/\[([^\[\]\n]{1,10})\]$/);
+    if(face&&faceIndex.has(face[1])){
+      e.preventDefault();input.setRangeText('',face.index,end,'end');changed();
+    }
   };
+  input.oninput=e=>{if(!e.isComposing&&!composing)changed();};
   input.onfocus=()=>{toggleFaces(false);updateMention();};
   // Keep the editor focused through the tap. iOS can't reliably reopen the
   // keyboard after an async send, and the user may have dismissed it by then.
   function keepTyping(e) {
     if (e.button===0 && document.activeElement===input) e.preventDefault();
   }
-  for(const button of [send,mention,web]){
+  for(const button of [send,mention,web,retryButton,dismiss]){
     button.addEventListener('pointerdown',keepTyping);
     button.addEventListener('mousedown',keepTyping);
   }
   mention.onclick=completeMention;
   input.onkeydown=e=>{
-    if(!mention.hidden&&!e.isComposing){
+    if(composing||e.isComposing||e.keyCode===229)return;
+    if(!mention.hidden){
       if(e.key==='Escape'){e.preventDefault();mentionDismissed=true;suggest(false);return;}
       if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();completeMention();return;}
     }
-    if (e.key==='Enter' && !e.isComposing && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) {
+    if (e.key==='Enter' && !e.shiftKey && !matchMedia('(pointer:coarse)').matches) {
       e.preventDefault();if (!send.disabled) form.requestSubmit();
     }
   };
@@ -762,25 +757,53 @@ function mountChat(token) {
     const image=Array.from(e.clipboardData?.files || []).find(f=>f.type.startsWith('image/'));
     if (image) { e.preventDefault();attach(image); }
   };
-  form.onsubmit=async e=>{
-    e.preventDefault();if(send.disabled) return;
-    const sender=me;
-    saving=true;updateSend();error('');
-    clientId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
-    try {
-      const webSearch=!web.hidden&&web.getAttribute('aria-checked')==='true';
-      await store.send(sender,{clientId,text:draftText.trim(),image:draftImage,replyTo:quote?.id,webSearch:webSearch||undefined});
+  function setRetry(message){
+    failedMessage=message;retry.hidden=!message;
+    retry.querySelector('span').textContent=message?'未发送：'+(message.payload.text||'照片'):'';
+    updateSend();
+  }
+  async function deliver(message){
+    const {sender,payload}=message;
+    saving=true;updateSend();
+    try{
+      await store.send(sender,payload);
       if(!token)localSummary();
-      if (me===sender) {warm=null;clearDraft();bottom();void refresh(true);}
-    } catch {if(me===sender)error('没有发出去，内容已保留，请再试一次。');}
-    finally {saving=false;updateSend();}
+      if(me===sender){
+        if(failedMessage===message)setRetry(null);
+        warm=null;bottom();void refresh(true);
+      }
+    }catch{
+      if(me!==sender)return;
+      // Never overwrite a new draft or the keyboard's uncommitted input.
+      if(composing||input.value||quote||draftImage||preparing){setRetry(message);return;}
+      setRetry(null);input.value=message.raw;fitInput();showFacesInDraft();
+      setQuote(removed.has(payload.replyTo)?null:message.quote);
+      if(payload.image){
+        draftImage=payload.image;attachment.hidden=false;
+        attachment.querySelector('img').src=URL.createObjectURL(draftImage);updatePhotoHint();
+      }
+      if(/[@＠]三花/.test(input.value))setWeb(!!payload.webSearch);
+      clientId=payload.clientId;
+      error('没有发出去，内容已保留，请再试一次。');
+    }finally{saving=false;updateSend();}
+  }
+  retryButton.onclick=()=>{if(failedMessage&&!saving&&!preparing)deliver(failedMessage);};
+  dismiss.onclick=()=>{if(!saving)setRetry(null);};
+  form.onsubmit=e=>{
+    e.preventDefault();if(composing||send.disabled)return;
+    clientId ||= Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    const webSearch=!web.hidden&&web.getAttribute('aria-checked')==='true';
+    const raw=input.value;
+    const message={sender:me,quote,raw,payload:{clientId,text:raw.trim(),image:draftImage,replyTo:quote?.id,webSearch:webSearch||undefined}};
+    // Clear on the tap, not when the server replies: the next composition may
+    // already be in progress by then. Keep the same focused textarea alive.
+    clearDraft();void deliver(message);
   };
   const calico=mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention(prefix){
-    if(saving||preparing)return;
+    if(composing||preparing)return;
     if(!chat.open)open.click();
-    if(!/^[＠@]三花/.test(draftText))input.prepend(document.createTextNode('@三花 '+prefix));
-    input.focus();const range=document.createRange();range.selectNodeContents(input);range.collapse(false);
-    const selection=getSelection();selection.removeAllRanges();selection.addRange(range);changed();
+    if(!/^[＠@]三花/.test(input.value))input.setRangeText('@三花 '+prefix,0,0,'end');
+    input.focus();input.setSelectionRange(input.value.length,input.value.length);changed();
   }});
   const memory=mountMemory({token,store,avatar:petAvatar,pair:()=>pair,row:item=>row(item,true)});
   q('#memory').addEventListener('close',markRead);
@@ -788,10 +811,11 @@ function mountChat(token) {
   open.onclick=quick.onclick=()=>{
     if(chat.open)return;
     q('[data-close]').setAttribute('aria-label',document.querySelector('#pw-game').hidden?'关闭聊天':'返回游戏');
-    chat.showModal();resize();refresh(true);
+    chat.showModal();resize();fitInput();refresh(true);
   };
   q('[data-close]').onclick=()=>chat.close();
   chat.onclose=()=>{
+    composing=mentionDismissed=false;suggest(false);
     stickers?.close();memory.close();
     session++;first=last=undefined;reading=rerun=false;
     log.replaceChildren();older.hidden=latest.hidden=q('.chat-empty').hidden=true;
