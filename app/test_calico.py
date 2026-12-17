@@ -1,6 +1,7 @@
 """Exercise the companion over authenticated HTTP with temporary chat storage."""
 import base64
 import io
+import json
 import threading
 import time
 import unittest
@@ -151,6 +152,22 @@ class CalicoTest(unittest.TestCase):
         search.assert_called_once_with('大熊猫 食物')
         self.assertIn('image',complete.call_args_list[0].kwargs)
         self.assertNotIn('image',complete.call_args.kwargs)
+
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.http.client.HTTPSConnection')
+    def test_vision_provider_payload_contains_decodable_jpeg(self,conn,key):
+        res=conn.return_value.getresponse.return_value
+        res.status=200
+        res.read.return_value=b'{"choices":[{"finish_reason":"stop","message":{"content":"{\\\"text\\\":\\\"blue\\\"}"}}]}'
+        image=photo('blue')
+        self.call('cat',data=self.draft(1,'@三花 什么颜色？',image))
+        self.assertEqual(self.response(1)['text'],'blue')
+        body=json.loads(conn.return_value.request.call_args.args[2])
+        content=body['messages'][-1]['content']
+        self.assertEqual(json.loads(content[0]['text'])['question'],'什么颜色？')
+        header,encoded=content[1]['image_url']['url'].split(',',1)
+        self.assertEqual(header,'data:'+'image/jpeg;base64')
+        self.assertEqual(base64.b64decode(encoded,validate=True),base64.b64decode(image))
 
     def test_solo_separation_three_seats_join_and_turns(self):
         route='/api/calico/game'
