@@ -1,5 +1,12 @@
 const releaseNotes = [
   {
+    "version": "1.14.2", "date": "2026-12-17", "icon": "heart",
+    "title": "表情包各自排好队了",
+    "changes": [
+      "修复 iPhone 上表情包上下重叠的问题。每张表情都有独立的格子，滚动和切换期数时也能看清、点准。"
+    ]
+  },
+  {
     "version": "1.14.1", "date": "2026-12-17", "icon": "heart",
     "title": "表情包导入更顺畅了",
     "changes": [
