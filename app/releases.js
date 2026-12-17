@@ -1,5 +1,12 @@
 const releaseNotes = [
   {
+    "version": "1.16.2", "date": "2026-12-17", "icon": "heart",
+    "title": "三花查资料时也会核对网址",
+    "changes": [
+      "联网询问官网时，三花能结合网页标题、网址和摘要回答。点「查看来源」可直接打开原网页。"
+    ]
+  },
+  {
     "version": "1.16.1", "date": "2026-12-17", "icon": "heart",
     "title": "打个 @，三花就来了",
     "changes": [

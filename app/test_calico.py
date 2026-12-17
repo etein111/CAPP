@@ -89,7 +89,7 @@ class CalicoTest(unittest.TestCase):
             self.assertEqual(reply['text'],'请看官网 [1]')
             self.assertEqual(complete.call_args_list[0].args[1]['question'],'苏州博物馆几点开门？')
             self.assertNotIn('history',complete.call_args_list[0].args[1])
-            self.assertEqual(complete.call_args.args[1]['sources'],[{'title':'good','snippet':''}])
+            self.assertEqual(complete.call_args.args[1]['sources'],[{'title':'good','url':'https://example.org','snippet':''}])
             links=reply['links']
             self.assertEqual([i['url'] for i in links],['https://example.org'])
             conn.assert_called_once_with('cn.bing.com',timeout=8)
