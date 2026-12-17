@@ -295,6 +295,7 @@ const Arcade = (() => {
     if(extra)g.result.firstBonus=extra;
     const stars=(w==='miss'?2:bonuses[g.kind])+extra;
     s.stars+=stars;g.result.stars=stars;
+    g.result.supply=Companions.drop(s,'游戏结算',pick);
     Station.game(s,g);
     Living.progress(s,w==='miss'?1:g.plus?4:3,g.kind);
     s.stats[[0,1,'tie','team','miss'].indexOf(w)]++;
@@ -417,6 +418,7 @@ const Arcade = (() => {
         }
         break;
       }
+      case 'companion': Companions.action(s,p,v,check,pick);break;
       case 'life': Living.action(s,p,v,check);break;
       case 'station': Station.action(s,p,v,check,pick,talk);break;
       case 'card':
@@ -445,6 +447,7 @@ const Arcade = (() => {
   function view(state,p) {
     const s=clone(state);
     Station.hide(s);
+    Companions.get(s);
     for(const g of matches(s)) {
       if(!g.result || g.kind==='market')engine(g).hide?.(g,p);
     }

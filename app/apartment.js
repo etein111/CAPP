@@ -250,6 +250,7 @@ function mountApartment(root,art){
         if(y>=62)points[p]=nearest(room,x,y,p?points[0]:null)||points[p];
       }
     }
+    art.companions?.place(stage,points,stopped);
     const trips=points.map((point,p)=>actor(p,point));
     if(draft||trips.some(Boolean))duet.cancel();
     if(!garden)follow(current,trips[me],changed);

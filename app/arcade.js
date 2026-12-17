@@ -404,6 +404,7 @@ function mountArcade(token,onState) {
       const result=el('div','a-finish');
       result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`+(g.result.coins?` · 惊喜币 +${g.result.coins}`:'')),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
         row(button('再来一局',()=>act('start',g.kind==='market'?[g.kind,g.mode,false,g.world??'island']:[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
+      if(g.result.supply!=null)result.prepend(el('strong','',`宠物背包 · ${Companions.goods[g.result.supply][0]} +1`));
       if(g.result.honor)result.prepend(el('strong','',`★ ${g.result.honor}${g.result.firstBonus?' · 首次达成，含 3 颗奖励星':''}`));
       area.append(result);
     } else {

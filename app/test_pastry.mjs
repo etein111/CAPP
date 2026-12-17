@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 
-const code=['market-worlds','market','mine','extensions','living','station','pastry-rules','cafe-rules','rules']
+const code=['market-worlds','market','mine','extensions','living','station','companions','pastry-rules','cafe-rules','rules']
   .map(n=>readFileSync(new URL(n+'.js',import.meta.url),'utf8')).join('\n');
 const Arcade=vm.runInNewContext(code+';Arcade');
 function game(mode,plus=true){

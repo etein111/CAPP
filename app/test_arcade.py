@@ -59,6 +59,7 @@ class ArcadeTest(unittest.TestCase):
         self.send('start', kind)
         self.assertFalse(self.g['result'])
         self.before = self.state['stars']
+        self.supplies = self.state['companions']['bag'].copy()
 
     def finished(self, expected=None):
         result = self.g['result']
@@ -68,6 +69,8 @@ class ArcadeTest(unittest.TestCase):
         peer = self.call(1)
         self.assertEqual(peer['game']['result'], result)
         self.assertEqual(peer['stars'], self.before+result['stars'])
+        self.supplies[result['supply']] += 1
+        self.assertEqual(peer['companions']['bag'], self.supplies)
         self.assertEqual(peer['history'][0]['kind'], self.g['kind'])
         cards = [c for c in peer['cards'] if c['match'] == self.g['id']]
         self.assertEqual(len(cards), 2 if result['winner'] in [0, 1] else 1)
