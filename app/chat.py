@@ -7,7 +7,7 @@ from urllib.parse import parse_qs
 
 PAGE = 30
 MAX_IMAGE = 1_500_000
-FIELDS = 'id, sender, sent_at, body, image IS NOT NULL, reply_to, recalled'
+FIELDS = 'id, sender, sent_at, body, image IS NOT NULL, reply_to, recalled, sticker'
 RECALL_MS = 120_000
 
 
@@ -20,6 +20,8 @@ def init(db):
         UNIQUE(sender, client_id))''')
     db.execute('CREATE INDEX IF NOT EXISTS messages_sender ON messages(sender, id)')
     columns = {r[1] for r in db.execute('PRAGMA table_info(messages)')}
+    if 'sticker' not in columns:
+        db.execute('ALTER TABLE messages ADD COLUMN sticker INTEGER REFERENCES stickers(id)')
     if 'reply_to' not in columns:
         db.execute('ALTER TABLE messages ADD COLUMN reply_to INTEGER REFERENCES messages(id)')
     if 'recalled' not in columns:
@@ -70,7 +72,7 @@ def action(db, me, op, raw):
                 raise TimeoutError
             # Keep the original id and nonce for references and idempotent retries.
             rev = status(db, me)['revision'] + 1
-            db.execute("UPDATE messages SET body='',image=NULL,reply_to=NULL,recalled=? WHERE id=?",(rev,i))
+            db.execute("UPDATE messages SET body='',image=NULL,sticker=NULL,reply_to=NULL,recalled=? WHERE id=?",(rev,i))
             for table in ('memory_marks','memory_likes','memory_notes'):
                 db.execute(f'DELETE FROM {table} WHERE id=?',(i,))
             db.execute('DELETE FROM memory_diaries WHERE EXISTS (SELECT 1 FROM json_each(sources) WHERE value=?)',(i,))
@@ -80,8 +82,9 @@ def action(db, me, op, raw):
 
 
 def encode(row, db=None):
-    seq, sender, sent_at, text, image, reply_to, recalled = row
+    seq, sender, sent_at, text, image, reply_to, recalled, sticker = row
     item = dict(id=seq, sender=sender, sentAt=sent_at, text=text, hasImage=bool(image))
+    if sticker and not recalled:item['sticker']=sticker
     if recalled:
         item['recalled'] = True
     elif reply_to and db is not None:
@@ -113,7 +116,7 @@ def history(db, query):
 
 def send(db, sender, raw):
     data = json.loads(raw)
-    if not isinstance(data, dict) or set(data) - {'replyTo'} != {'clientId', 'text', 'image'}:
+    if not isinstance(data, dict) or set(data) - {'replyTo','sticker'} != {'clientId', 'text', 'image'}:
         raise ValueError
     nonce, text, image = data['clientId'], data['text'], data['image']
     if not isinstance(nonce, str) or not re.fullmatch('[0-9a-f]{32}', nonce):
@@ -122,7 +125,12 @@ def send(db, sender, raw):
         raise ValueError
     text = text.strip()
     text.encode('utf-8')
-    if image is not None:
+    sticker=data.get('sticker')
+    if 'sticker' in data:
+        if (not valid_id(sticker) or text or image is not None or
+                not db.execute('SELECT 1 FROM stickers WHERE id=?',(sticker,)).fetchone()):
+            raise ValueError
+    elif image is not None:
         if not isinstance(image, str):
             raise ValueError
         image = base64.b64decode(image, validate=True)
@@ -140,9 +148,9 @@ def send(db, sender, raw):
     if reply is not None and (not valid_id(reply) or not db.execute(
             'SELECT 1 FROM messages WHERE id=? AND recalled=0', (reply,)).fetchone()):
         raise ValueError
-    db.execute('''INSERT INTO messages(sender, client_id, sent_at, body, image, reply_to)
-                  VALUES (?,?,?,?,?,?)''',
-               (sender, nonce, time.time_ns() // 1_000_000, text, image, reply))
+    db.execute('''INSERT INTO messages(sender, client_id, sent_at, body, image, reply_to, sticker)
+                  VALUES (?,?,?,?,?,?,?)''',
+               (sender, nonce, time.time_ns() // 1_000_000, text, image, reply, sticker))
     return encode(db.execute(f'SELECT {FIELDS} FROM messages WHERE sender=? AND client_id=?',
                              (sender, nonce)).fetchone(), db)
 
