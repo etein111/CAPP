@@ -1,5 +1,12 @@
 const releaseNotes = [
   {
+    "version": "1.16.3", "date": "2026-12-17", "icon": "heart",
+    "title": "修好三花看图时的图片传输",
+    "changes": [
+      "修复图片发送给三花后提示没看清的问题。之前没认出的照片可以直接引用，再 @三花 提问。"
+    ]
+  },
+  {
     "version": "1.16.2", "date": "2026-12-17", "icon": "heart",
     "title": "三花也会看图啦",
     "changes": [

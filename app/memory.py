@@ -54,7 +54,7 @@ def api_key():
 def complete(key, items, prompt=PROMPT, *, image=None):
     content = json.dumps(items, ensure_ascii=False)
     if image is not None:
-        url = '[image omitted]' + base64.b64encode(image).decode('ascii')
+        url = 'data:image/jpeg;' + 'base64,' + base64.b64encode(image).decode('ascii')
         content = [{'type':'text','text':content}, {'type':'image_url','image_url':{'url':url}}]
     payload = dict(model=MODEL, thinking={'type':'disabled'}, response_format={'type':'json_object'},
                    max_tokens=4600, messages=[{'role':'system', 'content':prompt},
