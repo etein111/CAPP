@@ -295,7 +295,7 @@ const Wardrobe=(()=>{
     };
     art.src=`light/${id}.webp`;return canvas;
   }
-  return {costume,sample,refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
+  return {warp,costume,sample,refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
     duet(pet,p,still){return compose(pet+'-idle',looks[p],still,true)},
     get outfitKey(){return looks.join(':')},
     preview(img,id,look){if(paused)img.src=`light/${id}.webp`;dress(img,id,look,paused)}};

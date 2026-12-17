@@ -15,6 +15,7 @@
         growth:()=>life.open('成长'),
         decorate:i=>home.decorate(i)
       });
+      const companions=mountCompanions(v=>arcade.act('companion',v,Number(pair.me==='dog')));
       q('#pw-feed').disabled=true;
       function render(state) {
         life.paint(state,pair);
@@ -24,7 +25,7 @@
         q('#pw-feed').textContent = state.fed ? '小点心准备好啦 ♡' : '给它们准备小点心';
         q('#pw-feed').disabled = state.fed;
         q('#pw-feed-status').textContent = state.fed ? '两只贴贴，一起收下 5 颗小窝星星。' : '一人一口，刚刚好。';
-        station.paint(state,pair);
+        station.paint(state,pair);companions.paint(state,pair);
       }
       q('#pw-feed').onclick=()=>arcade?.act('feed');
       qa('[data-page]').forEach(b => b.onclick=()=>{
@@ -32,7 +33,7 @@
         for(const link of qa('[data-page]')) link.setAttribute('aria-pressed',String(link===b));
         arcade?.page();station.page();
       });
-      const home=mountApartment(q('#pw-room'),{prop:key=>key+'.webp',resident:(id,still)=>still?`light/${id}.webp`:`motion/${id}.webp`});
+      const home=mountApartment(q('#pw-room'),{companions,prop:key=>key+'.webp',resident:(id,still)=>still?`light/${id}.webp`:`motion/${id}.webp`});
       q('#both-now').addEventListener('motionchange',e=>home.animate(e.detail));
       phoneSession(device=>launchPresence((next,token,store)=>{
         pair=next;
@@ -40,6 +41,6 @@
         life ||= mountLife(home,Station.prizes.slice(0,6),v=>arcade.act('life',v,Number(pair.me==='dog')),store.markReleases);
         life.pairChanged(pair);
         arcade ||= mountArcade(token,render);
-        arcade.setPair(pair);station.pairChanged(pair);
+        arcade.setPair(pair);station.pairChanged(pair);companions.pairChanged(pair);
       },device));
     })();
