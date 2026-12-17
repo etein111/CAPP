@@ -1,5 +1,12 @@
 const releaseNotes = [
   {
+    "version": "1.14.1", "date": "2026-12-17", "icon": "heart",
+    "title": "表情包导入更顺畅了",
+    "changes": [
+      "修复部分公众号链接跳转后无法提取的问题，可以继续查找水豚噜噜的往期表情。"
+    ]
+  },
+  {
     "version": "1.14.0", "date": "2026-12-17", "icon": "heart",
     "title": "两个人的表情包抽屉",
     "changes": [

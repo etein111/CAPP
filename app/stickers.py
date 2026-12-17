@@ -24,7 +24,7 @@ class ImportProblem(ValueError):
     pass
 
 
-def canonical(raw, media=False):
+def canonical(raw, media=False, *, redirect=False):
     if not isinstance(raw, str) or len(raw)>2048 or re.search(r'[\s\\\x00-\x1f]',raw):
         raise ImportProblem('请粘贴完整的公众号文章链接。')
     try:
@@ -44,7 +44,8 @@ def canonical(raw, media=False):
         params=dict(parse_qsl(query)) if u.path=='/s' else {}
         if u.path=='/s' and not (params.get('__biz') and params.get('mid')):
             raise ImportProblem('请使用公众号文章的完整分享链接。')
-        query=urlencode([(key,params[key]) for key in keys if key in params])
+        # WeChat can add transient parameters on its own redirects (e.g. nwr_flag).
+        if not redirect:query=urlencode([(key,params[key]) for key in keys if key in params])
     return urlunsplit(('https',u.netloc,u.path,query,''))
 
 
@@ -53,7 +54,7 @@ class ArticleRedirect(HTTPRedirectHandler):
 
     def redirect_request(self,req,fp,code,msg,headers,newurl):
         try:
-            target=canonical(newurl,req.host!='mp.weixin.qq.com')
+            target=canonical(newurl,req.host!='mp.weixin.qq.com',redirect=True)
         except ImportProblem:
             raise ImportProblem('微信要求验证或链接已变更，请在微信打开原文后重新复制链接。') from None
         return super().redirect_request(req,fp,code,msg,headers,target)
