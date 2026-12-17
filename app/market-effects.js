@@ -5,7 +5,7 @@ const MarketFX=(()=>{
   function pet(g,p){
     const role=g.players?.[p];
     if(role!=='bot')return Tables.pet(role?Number(role==='dog'):p);
-    const img=el('img','a-pet cc-cat');img.alt='三花';img.src='light/cat-game.webp';return img;
+    const img=el('img','a-pet cc-cat');img.alt='';img.src='light/cat-game.webp';return img;
   }
   const signed=n=>n>0?'+'+n:'−'+Math.abs(n);
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));

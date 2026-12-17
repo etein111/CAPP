@@ -1,3 +1,5 @@
+const DEFAULT_CALICO='三花';
+const calicoName=pair=>pair?.chat?.calico?.name||DEFAULT_CALICO;
 async function calicoApi(token,path='',data){
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
   try{
@@ -8,10 +10,59 @@ async function calicoApi(token,path='',data){
   }finally{clearTimeout(timer);}
 }
 function calicoArt(pose){const img=new Image();img.src=`light/cat-${pose}.webp`;img.alt='';return img;}
-function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
+function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention,rename}){
   const {el,button}=Tables,dialog=document.getElementById('calico'),body=dialog.querySelector('.cc-body');
   const status=dialog.querySelector('.cc-status'),opener=document.getElementById('chat-calico');
   let pair,stamp,timer,version=0,saving=false;
+  const editor=dialog.querySelector('.cc-rename'),field=editor.querySelector('input'),hint=editor.querySelector('[role=status]');
+  const save=editor.querySelector('[type=submit]');
+  let nickname=DEFAULT_CALICO,nameRev=0,editingRev=0;
+  function tag(){return el('span','cc-nick',nickname);}
+  function named(node,before='',after=''){
+    node.append(before,tag(),after);return node;
+  }
+  function applyName(info){
+    if(!info?.name||info.nameRev<nameRev)return;
+    nameRev=info.nameRev;
+    if(nickname===info.name)return;
+    nickname=info.name;
+    opener.querySelector('span').textContent=nickname;
+    opener.setAttribute('aria-label',nickname+'助手');
+    dialog.querySelector('#cc-title').textContent=nickname+'的小桌';
+    for(const root of [body,log])for(const node of root.querySelectorAll('.cc-nick'))node.textContent=nickname;
+    rename(nickname);
+  }
+  function editName(){
+    editingRev=nameRev;field.value=nickname;hint.textContent='';
+    editor.hidden=false;body.hidden=true;field.focus();field.select();
+  }
+  function closeEditor(){editor.hidden=true;body.hidden=false;}
+  editor.querySelector('[data-cancel-name]').onclick=closeEditor;
+  field.oninput=()=>{hint.textContent='';};
+  editor.querySelector('[data-default]').onclick=()=>{hint.textContent='';field.value=DEFAULT_CALICO;field.focus();};
+  editor.onsubmit=async e=>{
+    e.preventDefault();if(save.disabled)return;
+    const name=field.value.trim();
+    if(!/^[a-zA-Z0-9\u3400-\u4dbf\u4e00-\u9fff]{1,8}$/.test(name)){
+      hint.textContent='请输入 1～8 个汉字、英文字母或数字。';field.focus();return;
+    }
+    save.disabled=true;field.readOnly=true;hint.textContent='正在保存…';
+    editor.querySelector('[data-default]').disabled=true;
+    const requestRev=editingRev;
+    try{
+      const result=await calicoApi(token,'',{op:'rename',name,nameRev:requestRev});
+      applyName(result);
+      if(!editor.hidden&&field.value.trim()===name&&requestRev===editingRev)closeEditor();
+    }catch(e){
+      if(e.message==='changed'){
+        editingRev=nameRev;
+        hint.textContent='对方刚修改了名字，请核对上方的新名字后再保存。';
+      }else hint.textContent='没有保存成功，请再试一次。';
+    }finally{
+      save.disabled=false;field.readOnly=false;
+      editor.querySelector('[data-default]').disabled=false;
+    }
+  };
   const md=window.markdownit?.({html:false,linkify:true});
   function link(url){
     let dest;try{dest=new URL(url);}catch{return el('span');}
@@ -89,9 +140,9 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
     const label=vision?'识图':r.kind==='task'?'任务':'助手';
     const webLabel={searched:'已联网',unused:'未使用搜索',failed:'搜索失败'}[r.webStatus];
     const status=webLabel?(vision?'识图 · ':'')+webLabel:r.links?.length?'联网搜索':label;
-    card.append(el('strong','','三花 · '+status));
+    card.append(named(el('strong'),'',' · '+status));
     if(r.pending){
-      wrap.classList.add('cc-thinking');card.append(el('p','',vision?'三花正在看图…':r.kind==='search'?'DeepSeek 正在处理问题…':'三花正在想…'));
+      wrap.classList.add('cc-thinking');card.append(r.kind==='search'?el('p','','DeepSeek 正在处理问题…'):named(el('p'),'',vision?'正在看图…':'正在想…'));
       schedule();return wrap;
     }
     if(!r.steps&&!r.failed)article(card,r);
@@ -144,7 +195,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
       const rows=await calicoApi(token,'',cmd);if(seq!==version)return;
       update(rows);status.textContent='';const list=body.querySelector('.cc-tasks');
       list.replaceChildren(...rows.map(taskCard));
-      if(!rows.length)list.append(el('p','','还没有清单。试试「@三花 任务 买菜、做饭、洗碗」。'));
+      if(!rows.length)list.append(named(el('p'),'还没有清单。试试「@',' 任务 买菜、做饭、洗碗」。'));
       if(target)list.querySelector(`[data-task="${target}"]`)?.scrollIntoView({block:'center'});
     }catch(e){
       if(seq!==version)return;
@@ -155,14 +206,17 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
   function show(target){
     status.textContent='';body.replaceChildren();
     const hero=el('div','cc-hero'),copy=el('div');
-    copy.append(el('strong','','你好，我是三花'),el('p','','输入 @ 让我写文章、查资料、分析问题，也可以发图或引用图片提问。'));
+    closeEditor();
+    const intro=el('div','cc-intro');
+    intro.append(named(el('strong'),'你好，我是'),button('改名',editName));
+    copy.append(intro,el('p','','输入 @ 让我写文章、查资料、分析问题，也可以发图或引用图片提问。'));
     hero.append(copy,calicoArt('idle'));
     const tools=el('div','cc-tools');
-    for(const [name,icon,cmd] of [['@三花','miss',''],['记任务','chores','任务 ']]){
+    for(const [name,icon,cmd] of [['','miss',''],['记任务','chores','任务 ']]){
       const b=button('',()=>{dialog.close();mention(cmd);});
-      b.append(calicoArt(icon),el('b','',name));tools.append(b);
+      b.append(calicoArt(icon),name?el('b','',name):named(el('b'),'@'));tools.append(b);
     }
-    body.append(hero,tools,el('p','cc-note','可以接着最近 4 次 @三花 的文字问答追问。打开「联网搜索」后，DeepSeek 会按需搜索，回复上方会显示是否联网。点「查看来源」核对原文。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
+    body.append(hero,tools,named(el('p','cc-note'),'可以接着最近 4 次 @',' 的文字问答追问。打开「联网搜索」后，DeepSeek 会按需搜索，回复上方会显示是否联网。点「查看来源」核对原文。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
     if(!dialog.open)dialog.showModal();body.scrollTop=0;tasks(null,target);
   }
   opener.hidden=!token;opener.onclick=()=>show();
@@ -170,6 +224,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
   dialog.onclose=()=>{version++;markRead();};
   function sync(next){
     pair=next;const info=next.chat?.calico;if(!info)return;
+    applyName(info);
     if(stamp===info.stamp)return;
     stamp=info.stamp;clearWarm();refresh(true);
     if(dialog.open)tasks();
@@ -183,7 +238,15 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
   let world='island',days=12,level='smart',local={};
   const here=()=>active()&&!area.hidden;
   const current=()=>rooms?.[room]?.game;
-  const name=role=>role==='bot'?'三花':pair[role].name;
+  const name=role=>role==='bot'?calicoName(pair):pair[role].name;
+  // The rules engine stores the original bot label in receipts, including
+  // older saves. Localize only those generated strings, never the saved game.
+  function displayGame(g){
+    if(!g||name('bot')===DEFAULT_CALICO)return g;
+    const label=text=>text.replaceAll(DEFAULT_CALICO,name('bot'));
+    return {...g,notes:g.notes.map(label),album:g.album.map(card=>({...card,label:label(card.label)})),
+      result:g.result&&{...g.result,why:label(g.result.why)}};
+  }
   async function request(cmd){
     if(token)return calicoApi(token,'/game',cmd);
     const key='capp.calico.market.'+pair.me;
@@ -226,7 +289,7 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
   }
   function setup(){
     const hero=el('div','cc-hero'),copy=el('div');
-    copy.append(el('strong','','和三花逛商街'),el('p','','独立存档 · 不影响双人对局和奖惩'));
+    copy.append(el('strong','',`和${name('bot')}逛商街`),el('p','','独立存档 · 不影响双人对局和奖惩'));
     hero.append(copy,calicoArt('game'));area.append(hero);
     if(!rooms){area.append(line('正在找回商街…'));return;}
     const pane=el('div','cc-config');area.append(pane);
@@ -239,13 +302,13 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
       }
       pane.append(group);
     }
-    select('陪玩人数',[[pair.me,'1+1 · 我和三花'],...(token?[['pair','2+1 · 三人赛']]:[])],room,k=>room=k);
+    select('陪玩人数',[[pair.me,`1+1 · 我和${name('bot')}`],...(token?[['pair','2+1 · 三人赛']]:[])],room,k=>room=k);
     if(!token)pane.append(line('配对后可邀请另一位加入 2+1。'));
-    const g=current();
+    const g=displayGame(current());
     if(g&&!g.result){
       const join=g.waiting&&pair.me!==g.players[0];
       pane.append(el('strong','',`${Market.forGame(g).world.name} · 第 ${Math.ceil(g.step/g.players.length)} / ${g.days} 天`),
-        line(g.waiting?join?`${name(g.players[0])} 和三花在等你加入。`:'邀请已发出，等对方从游乐场的「三花陪玩」加入。':`轮到${name(g.players[g.turn])}了`));
+        line(g.waiting?join?`${name(g.players[0])} 和${name('bot')}在等你加入。`:`邀请已发出，等对方从游乐场的「${name('bot')}陪玩」加入。`:`轮到${name(g.players[g.turn])}了`));
       if(!g.waiting||join)pane.append(button(join?'加入三人赛':'继续陪玩',()=>{if(join)load('join');else{selected=true;render();}},'a-primary'));
       pane.append(button(g.waiting?(join?'婉拒邀请':'取消邀请'):'结束本局',()=>{confirm=true;render();},'a-plain'));
       return;
@@ -260,17 +323,17 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
     }
     pane.append(maps,line(Market.forGame({world}).world.feature));
     select('天数',[12,24,40].map(n=>[n,n+' 天']),days,k=>days=k);
-    select('难度',[['easy','悠闲三花'],['smart','精明店长']],level,k=>level=k);
-    pane.append(line(room==='pair'?'发起者先走，另一位加入后开局。三家各自经营，按净资产比高低。':'你先走。三花也要掷骰、交租、经营店铺，按净资产比高低。'),
-      button(room==='pair'?'邀请'+name(pair.me==='cat'?'dog':'cat')+'加入':'和三花开一局',()=>load('start'),'a-primary'));
+    select('难度',[['easy','悠闲'+name('bot')],['smart','精明店长']],level,k=>level=k);
+    pane.append(line(room==='pair'?'发起者先走，另一位加入后开局。三家各自经营，按净资产比高低。':`你先走。${name('bot')}也要掷骰、交租、经营店铺，按净资产比高低。`),
+      button(room==='pair'?'邀请'+name(pair.me==='cat'?'dog':'cat')+'加入':`和${name('bot')}开一局`,()=>load('start'),'a-primary'));
   }
   function draw(){
     clearTimeout(timer);
-    const g=current(),old=previous;previous=null;
+    const g=displayGame(current()),old=previous;previous=null;
     const bar=el('div','a-bar');
     bar.append(button(selected?'‹ 陪玩':'‹ 游乐场',()=>{
       if(selected){selected=false;confirm=false;render();}else back();
-    },'a-plain'),el('h3','',g&&selected?`${Market.forGame(g).world.name} · ${Math.ceil(g.step/g.players.length)}/${g.days} 天`:'爪印商街 · 三花陪玩'));
+    },'a-plain'),el('h3','',g&&selected?`${Market.forGame(g).world.name} · ${Math.ceil(g.step/g.players.length)}/${g.days} 天`:`爪印商街 · ${name('bot')}陪玩`));
     area.append(bar);
     if(error){area.append(button(error+' 点此刷新',()=>load(),'a-choice cc-error'));return;}
     if(g&&confirm){area.append(el('div','a-warning','结束后无法恢复这局进度。'),row(button('继续保留',()=>{confirm=false;render();},'a-choice'),button('确认结束',()=>load('leave'),'a-primary')));return;}
@@ -287,8 +350,8 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
       });return panel;
     }
     const touring=MarketFX.animating(g,old),score=scores(touring?old:g),turn=el('div','a-turn');
-    const text=me===g.turn?'轮到你啦':bot?'三花在盘算…':`等${names[g.turn]}行动`;
-    turn.append(el('strong','',touring?'商街结算中…':text),line(`${names.length-1}+1 · ${g.difficulty==='easy'?'悠闲三花':'精明店长'}`));
+    const text=me===g.turn?'轮到你啦':bot?name('bot')+'在盘算…':`等${names[g.turn]}行动`;
+    turn.append(el('strong','',touring?'商街结算中…':text),line(`${names.length-1}+1 · ${g.difficulty==='easy'?'悠闲'+name('bot'):'精明店长'}`));
     area.append(score,turn);
     if(g.result&&!touring){
       const block=el('div','a-finish');

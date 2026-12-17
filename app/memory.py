@@ -85,13 +85,12 @@ def complete(key, items, prompt=PROMPT, *, image=None, prose=False, web=False):
         choice = result['choices'][0]
         if prose and choice['finish_reason'] in ('stop','length'):
             text=choice['message']['content']
-            if choice['finish_reason']=='length':
-                text+='\n\n（已达本次输出上限，发送「@三花 继续」可接着写。）'
+            truncated=choice['finish_reason']=='length'
             if web:
                 message=choice['message']
-                return {'text':text,'annotations':message.get('annotations') or [],
+                return {'text':text,'truncated':truncated,'annotations':message.get('annotations') or [],
                         'server_tool_calls':message.get('server_tool_calls') or []}
-            return {'text':text}
+            return {'text':text,'truncated':truncated}
         if choice['finish_reason'] != 'stop':
             raise Problem('这次整理没有完成，请再试一次。')
         return json.loads(choice['message']['content'])

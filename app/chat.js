@@ -581,6 +581,21 @@ function mountChat(token) {
   };
   const mention=q('#calico-mention'),web=q('#calico-web'),facePreview=q('.chat-face-preview');
   const retry=q('.chat-retry'),retryButton=retry.querySelector('[data-retry]'),dismiss=retry.querySelector('[data-dismiss]');
+  let nickname=DEFAULT_CALICO;
+  function mentionsBot(text,start=false){
+    const prefix=start?'^':'(?:^|[^a-zA-Z0-9._%+-])';
+    if(nickname===DEFAULT_CALICO)return (start?/^[@＠]三花/:/[@＠]三花/).test(text);
+    // Names are limited to letters, digits and Chinese characters on the server.
+    return new RegExp(prefix+'[@＠]'+nickname+'(?=$|[\\s,，:：、。！!？?；;])').test(text);
+  }
+  function rename(name){
+    nickname=name;
+    mention.setAttribute('aria-label','提及'+name);
+    mention.querySelector('strong').textContent=name;
+    mention.querySelector('strong').hidden=name.length>4;
+    mention.querySelector('span').textContent='@'+name;
+    if(!composing){updatePhotoHint();updateMention();updateSend();}
+  }
   let composing=false,mentionDismissed=false,failedMessage=null;
   function showFacesInDraft(){
     facePreview.hidden=tray.hidden||!input.value.includes('[');
@@ -599,7 +614,7 @@ function mountChat(token) {
   }
   function updatePhotoHint(){
     const photo=draftImage||quote?.hasImage;
-    const hint=token&&photo?'@三花 问问这张图…':'说点什么…';
+    const hint=token&&photo?`@${nickname} 问问这张图…`:'说点什么…';
     if(!composing&&input.placeholder!==hint)input.placeholder=hint;
     const label=web.querySelector('strong'),text=photo?'识图 · 联网搜索':'联网搜索';
     if(label.textContent!==text)label.textContent=text;
@@ -613,8 +628,10 @@ function mountChat(token) {
     if(!token||composing||document.activeElement!==input)return;
     const end=input.selectionEnd;
     if(input.selectionStart!==end)return;
-    const match=input.value.slice(0,end).match(/[@＠]三?$/);
-    if(match&&!input.value.startsWith('三花',match.index+1))return [match.index,end];
+    const match=input.value.slice(0,end).match(/[@＠]([^@＠\s]{0,7})$/);
+    if(!match||!nickname.startsWith(match[1])||input.value.startsWith(nickname,match.index+1))return;
+    if(nickname!==DEFAULT_CALICO&&match.index&&/[a-zA-Z0-9._%+-]/.test(input.value[match.index-1]))return;
+    return [match.index,end];
   }
   function suggest(show){
     if(mention.hidden===!show)return;
@@ -630,7 +647,7 @@ function mountChat(token) {
   function completeMention(){
     const range=mentionRange();
     if(!range)return;
-    input.setRangeText('@三花 ',...range,'end');changed();
+    input.setRangeText(`@${nickname} `,...range,'end');changed();
   }
   // Candidate selection and the marked text belong to the system keyboard.
   // WebKit may report isComposing=false on the key that confirms a candidate.
@@ -652,7 +669,7 @@ function mountChat(token) {
   function updateSend(){
     if(!composing){
       if(!input.value)suggest(false);
-      web.hidden=!token||!/[@＠]三花/.test(input.value);
+      web.hidden=!token||!mentionsBot(input.value);
     }
     send.disabled=saving||preparing||!!failedMessage||input.value.length>2000||!(input.value.trim()||draftImage);
     send.textContent=saving?'发送中':'发送';
@@ -782,7 +799,7 @@ function mountChat(token) {
         draftImage=payload.image;attachment.hidden=false;
         attachment.querySelector('img').src=URL.createObjectURL(draftImage);updatePhotoHint();
       }
-      if(/[@＠]三花/.test(input.value))setWeb(!!payload.webSearch);
+      if(mentionsBot(input.value))setWeb(!!payload.webSearch);
       clientId=payload.clientId;
       error('没有发出去，内容已保留，请再试一次。');
     }finally{saving=false;updateSend();}
@@ -799,10 +816,10 @@ function mountChat(token) {
     // already be in progress by then. Keep the same focused textarea alive.
     clearDraft();void deliver(message);
   };
-  const calico=mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention(prefix){
+  const calico=mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,rename,mention(prefix){
     if(composing||preparing)return;
     if(!chat.open)open.click();
-    if(!/^[＠@]三花/.test(input.value))input.setRangeText('@三花 '+prefix,0,0,'end');
+    if(!mentionsBot(input.value,true))input.setRangeText(`@${nickname} `+prefix,0,0,'end');
     input.focus();input.setSelectionRange(input.value.length,input.value.length);changed();
   }});
   const memory=mountMemory({token,store,avatar:petAvatar,pair:()=>pair,row:item=>row(item,true)});

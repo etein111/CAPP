@@ -197,7 +197,7 @@ function mountArcade(token,onState) {
     area.append(top);
     const buddy=button('',()=>companionTable.open(),'cc-lobby');
     const cat=new Image();cat.src='light/cat-game.webp';cat.alt='';
-    const copy=el('div');copy.append(el('strong','','爪印商街 · 三花陪玩'),el('small','','1+1 单挑  ·  2+1 三人赛'));
+    const copy=el('div');copy.append(el('strong','',`爪印商街 · ${calicoName(pair)}陪玩`),el('small','','1+1 单挑  ·  2+1 三人赛'));
     buddy.append(cat,copy,el('b','cc-lobby-action',calicoLabel()));area.append(buddy);
     if(g) {
       const shortcut=button('',()=>resume(g),'a-resume');shortcut.append(art(g.kind));
@@ -321,7 +321,7 @@ function mountArcade(token,onState) {
     if(!kind){view='lobby';lobby();return;}
     const [name,cat,tag,time,rule]=catalog[kind];
     if(kind==='market'){
-      area.append(back('商街 · 世界地图'),button('三花陪玩 · 1+1 / 2+1',()=>companionTable.open(selectedWorld),'a-choice cc-open-market'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
+      area.append(back('商街 · 世界地图'),button(`${calicoName(pair)}陪玩 · 1+1 / 2+1`,()=>companionTable.open(selectedWorld),'a-choice cc-open-market'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
         choose:id=>{selectedWorld=id;},
         setMode:n=>{selectedMode=n;},resume,controls,rules:rule,
         invite:()=>offer(kind,selectedMode,false),
@@ -537,7 +537,7 @@ function mountArcade(token,onState) {
     if(focusTable){focusTable=false;window.scrollTo({top:0,behavior:'instant'});}
   }
   function setPair(next) {
-    const first=!pair,rename=pair && (names[0]!==next.cat.name || names[1]!==next.dog.name);
+    const first=!pair,rename=pair && (names[0]!==next.cat.name || names[1]!==next.dog.name || calicoName(pair)!==calicoName(next));
     names=[next.cat.name,next.dog.name];pair=next;
     MineView.syncCrew(area,pair);companionTable.sync(next);
     if(s&&area.hidden)tab.classList.toggle('has-turn',hasTurn());

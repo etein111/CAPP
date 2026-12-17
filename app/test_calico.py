@@ -34,6 +34,56 @@ class CalicoTest(unittest.TestCase):
             time.sleep(.01)
         self.fail('三花没有回复')
 
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.complete',return_value={'text':'好呀'})
+    def test_shared_name_history_and_restart(self,complete,key):
+        route='/api/calico'
+        cmd=dict(op='rename',name='团子7',nameRev=0)
+        self.call('guest',route,cmd,expect=401)
+        for invalid in ('','@小猫','两 个','小猫猫猫猫猫猫猫猫','<b>',None):
+            self.call('cat',route,dict(cmd,name=invalid),expect=400)
+        self.call('cat',data=self.draft(1,'@三花 夏天去哪'))
+        self.response(1)
+        self.assertEqual(self.call('dog',route,cmd),dict(name='团子7',nameRev=1))
+        self.call('cat',route,dict(cmd,name='小白'),expect=409)
+        self.tearDown()
+        self.start_server()
+        self.assertEqual(self.call('cat','/api/status')['chat']['calico']['name'],'团子7')
+        self.call('dog',data=self.draft(2,'@三花 不要触发 @团子77 测试'))
+        self.call('cat',data=self.draft(3,'私聊 ＠团子7：继续'))
+        self.response(3)
+        self.assertEqual(complete.call_count,2)
+        self.assertIn('你是团子7',complete.call_args.args[2])
+        self.assertEqual(complete.call_args.args[1]['history'],[['cat','夏天去哪','好呀']])
+        self.call('dog',data=self.draft(4,'@团子7 任务 读书、做饭'))
+        self.assertEqual(self.response(4)['steps'],['读书','做饭'])
+        self.call('cat',route,dict(cmd,name='三花',nameRev=1))
+        self.call('dog',data=dict(self.draft(5,'@三花 再推荐一个'),webSearch=True))
+        self.response(5)
+        self.assertEqual(complete.call_args.args[1]['history'][-1],['cat','继续','好呀'])
+        self.assertEqual([m['id'] for m in self.call('dog')['items'] if 'calico' in m],[1,3,4,5])
+
+    @patch('calico.memory.api_key',return_value='fake')
+    def test_queued_photo_keeps_name_while_renaming(self,key):
+        started,finish=threading.Event(),threading.Event()
+        def slow(*args,**kwargs):
+            started.set()
+            finish.wait(4)
+            return {'text':'回答'}
+        with patch('calico.memory.complete',side_effect=slow) as complete:
+            self.call('cat','/api/calico',dict(op='rename',name='Mimi',nameRev=0))
+            self.call('cat',data=self.draft(1,'@Mimi 写诗'))
+            self.assertTrue(started.wait(2))
+            try:
+                self.call('dog',data=self.draft(2,'a@Mimi.com'))
+                self.call('dog',data=self.draft(3,'@Mimi 看图',photo('red')))
+                self.call('cat','/api/calico',dict(op='rename',name='布丁',nameRev=1))
+            finally:finish.set()
+            self.assertEqual(self.response(3)['text'],'回答')
+            self.assertEqual(complete.call_count,2)
+            self.assertEqual(complete.call_args.args[1]['question'],'看图')
+            self.assertIn('Mimi',complete.call_args.args[2])
+
     @patch('calico.memory.api_key', return_value='fake')
     @patch('calico.memory.complete', return_value={'text':'好呀！'})
     def test_only_mentions_and_duplicate_delivery(self, complete, key):
