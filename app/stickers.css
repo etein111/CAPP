@@ -12,8 +12,12 @@
 #chat .st-selector small{white-space:nowrap}
 #chat .st-numbers{overflow-x:auto;padding:3px 4px;scrollbar-width:none;position:relative}
 #chat .st-numbers button{min-height:36px;flex-shrink:0;font-size:13px;max-width:190px;text-overflow:ellipsis;overflow:hidden}
-#chat .st-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:3px 4px 8px;max-height:min(26dvh,210px)}
-#chat .st-send{border-radius:15px;aspect-ratio:1;overflow:hidden;background:#fff;box-shadow:0 1px 3px #85472414}
+#chat .st-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-content:start;padding:3px 4px 8px;max-height:min(26dvh,210px)}
+/* WebKit sizes auto rows from the button minimum when the button itself has aspect-ratio.
+   Reserve the square in normal flow, independently of lazy image loading. */
+#chat .st-send{position:relative;display:block;width:100%;appearance:none;border-radius:15px;overflow:hidden;background:#fff;box-shadow:0 1px 3px #85472414}
+#chat .st-send::before{content:"";display:block;padding-top:100%}
+#chat .st-send img.st-image{position:absolute;inset:0;height:100%;aspect-ratio:auto}
 #chat .st-send:active{transform:scale(.92)}
 #chat img.st-image{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:inherit;font-size:12px}
 #chat .chat-row .bubble.st-message{background:none;padding:0;box-shadow:none;border:0}
