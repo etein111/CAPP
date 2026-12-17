@@ -17,7 +17,11 @@ function mountArcade(token,onState) {
     draw[ctx.g.kind](ctx);
   }
   const selectedGame=state=>state && Arcade.matches(state).find(g=>g.kind===selectedKind&&(g.kind!=='market'||(g.world??'island')===selectedWorld));
-  const hasTurn=()=>Arcade.matches(s).some(g=>!g.result && (g.turn===me || g.turn===null && !g.ready[me]));
+  function invited(){
+    const invite=pair?.chat?.calico?.invite;
+    return invite?.waiting&&invite.host!==pair.me;
+  }
+  const hasTurn=()=>invited()||Arcade.matches(s).some(g=>!g.result && (g.turn===me || g.turn===null && !g.ready[me]));
   function restore() {
     const state=Arcade.fresh();
     try {
@@ -182,7 +186,7 @@ function mountArcade(token,onState) {
   function calicoLabel(){
     const invite=pair.chat?.calico?.invite;
     if(!invite)return '开局 ›';
-    return invite.waiting&&invite.host!==pair.me?'待加入 ›':'三人桌 ›';
+    return invited()?'待加入 ›':'三人桌 ›';
   }
   function lobby() {
     const g=s.game,count=s.cards.filter(c=>!resolved(c)).length;
@@ -191,7 +195,7 @@ function mountArcade(token,onState) {
     headline.append(el('h2','','今天玩什么？'),el('small','',`${Object.keys(catalog).length} 款双人游戏 · ${offline?'同屏轮流':'双人同步'}`));
     top.append(headline,button(`约定簿${count?' · '+count:''}`,()=>{cardSection='约定';go('book');},'a-book'));
     area.append(top);
-    const buddy=button('',()=>openCalico(),'cc-lobby');
+    const buddy=button('',()=>companionTable.open(),'cc-lobby');
     const cat=new Image();cat.src='light/cat-game.webp';cat.alt='';
     const copy=el('div');copy.append(el('strong','','爪印商街 · 三花陪玩'),el('small','','1+1 单挑  ·  2+1 三人赛'));
     buddy.append(cat,copy,el('b','cc-lobby-action',calicoLabel()));area.append(buddy);
@@ -317,7 +321,7 @@ function mountArcade(token,onState) {
     if(!kind){view='lobby';lobby();return;}
     const [name,cat,tag,time,rule]=catalog[kind];
     if(kind==='market'){
-      area.append(back('商街 · 世界地图'),button('三花陪玩 · 1+1 / 2+1',()=>openCalico(null,selectedWorld),'a-choice cc-open-market'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
+      area.append(back('商街 · 世界地图'),button('三花陪玩 · 1+1 / 2+1',()=>companionTable.open(selectedWorld),'a-choice cc-open-market'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
         choose:id=>{selectedWorld=id;},
         setMode:n=>{selectedMode=n;},resume,controls,rules:rule,
         invite:()=>offer(kind,selectedMode,false),
@@ -536,6 +540,7 @@ function mountArcade(token,onState) {
     const first=!pair,rename=pair && (names[0]!==next.cat.name || names[1]!==next.dog.name);
     names=[next.cat.name,next.dog.name];pair=next;
     MineView.syncCrew(area,pair);companionTable.sync(next);
+    if(s&&area.hidden)tab.classList.toggle('has-turn',hasTurn());
     const action=area.querySelector('.cc-lobby-action');
     if(action&&action.textContent!==calicoLabel())action.textContent=calicoLabel();
     if(offline) {

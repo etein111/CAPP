@@ -7,33 +7,57 @@ async function calicoApi(token,path='',data){
     return await res.json();
   }finally{clearTimeout(timer);}
 }
-function openCalico(room,world){
-  document.getElementById('calico').close();document.getElementById('chat').close();
-  if(document.getElementById('pw-game').hidden)document.querySelector('[data-page=game]').click();
-  window.dispatchEvent(new CustomEvent('calico-market',{detail:{room,world}}));
-}
 function calicoArt(pose){const img=new Image();img.src=`light/cat-${pose}.webp`;img.alt='';return img;}
 function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
   const {el,button}=Tables,dialog=document.getElementById('calico'),body=dialog.querySelector('.cc-body');
-  const status=dialog.querySelector('.cc-status'),opener=document.getElementById('chat-calico'),invite=document.getElementById('calico-invite');
+  const status=dialog.querySelector('.cc-status'),opener=document.getElementById('chat-calico');
   let pair,stamp,timer,version=0,saving=false;
   function source(node,title,url){
     let dest;try{dest=new URL(url);}catch{return;}
     if(!['http:','https:'].includes(dest.protocol))return;
     const a=el('a','',title);a.href=dest.href;a.target='_blank';a.rel='noopener noreferrer';node.append(a);
   }
+  function article(card,r){
+    const text=el('p','cc-article'),actions=el('div','cc-actions');
+    for(const line of r.text.split('\n')){
+      if(text.hasChildNodes())text.append('\n');
+      const heading=line.match(/^#{1,4} (.+)/);
+      if(heading)text.append(el('b','',heading[1]));
+      else text.append(line);
+    }
+    if(r.text.length>320||r.text.split('\n').length>9){
+      const toggle=button('阅读全文',()=>{
+        const folded=text.classList.toggle('cc-folded');
+        toggle.textContent=folded?'阅读全文':'收起';
+        toggle.setAttribute('aria-expanded',String(!folded));
+        const history=log.closest('.chat-history');
+        history.scrollTop+=card.getBoundingClientRect().top-history.getBoundingClientRect().top-8;
+      });
+      text.classList.add('cc-folded');toggle.setAttribute('aria-expanded','false');actions.append(toggle);
+    }
+    const copy=button('复制全文',async()=>{
+      const refs=(r.links||[]).map((s,i)=>`[${i+1}] ${s.title} ${s.url}`);
+      try{
+        await navigator.clipboard.writeText([r.text,...refs].join('\n\n'));
+        copy.textContent=refs.length?'已复制含来源':'已复制';
+      }catch{copy.textContent='请长按正文复制';}
+      setTimeout(()=>copy.textContent='复制全文',2400);
+    });
+    actions.append(copy);card.append(text,actions);
+  }
   function reply(r){
     const wrap=el('div','cc-reply'),card=el('div');wrap.dataset.calico=r.id;wrap.dataset.stamp=r.stamp;
     const vision=r.kind==='vision'||r.kind==='vision_web';
-    const pose=vision?'work':({game:'game',task:'chores',search:'work'}[r.kind]||'idle');
+    const pose=vision?'work':({task:'chores',search:'work'}[r.kind]||'idle');
     wrap.append(calicoArt(pose),card);
-    card.append(el('strong','','三花 · '+({game:'陪玩',task:'任务',search:'联网搜索',chat:'小窝助手',vision:'识图',vision_web:r.links?'识图与联网搜索':'识图'}[r.kind])));
+    const label=vision?'识图':r.kind==='task'?'任务':'助手';
+    card.append(el('strong','','三花 · '+(r.links?.length?(vision?'识图与联网搜索':'联网搜索'):label)));
     if(r.pending){
       wrap.classList.add('cc-thinking');card.append(el('p','',vision?'三花正在看图…':r.kind==='search'?'三花正在查资料…':'三花正在想…'));
       schedule();return wrap;
     }
-    const text=el('p');writeMessage(text,r.text);card.append(text);
-    if(r.kind==='game'&&!r.failed)card.append(button('去爪印商街 ›',()=>openCalico(/2\s*[+＋]\s*1|三人/.test(r.request)?'pair':undefined)));
+    if(!r.steps&&!r.failed&&(r.text.length>120||r.links?.length||r.text.split('\n').length>9))article(card,r);
+    else{const text=el('p');writeMessage(text,r.text);card.append(text);}
     if(r.steps){
       wrap.classList.add('cc-task');
       card.append(button(`查看清单 · ${r.done.filter(Boolean).length}/${r.steps.length} ›`,()=>show(r.id)));
@@ -43,6 +67,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
       sources.append(el('summary','',`查看来源 · ${r.links.length} 篇`));
       r.links.forEach((item,i)=>{
         source(sources,`[${i+1}] ${item.title}`,item.url);
+        if(item.publisher)sources.append(el('small','',[item.publisher,item.published].filter(Boolean).join(' · ')));
         if(item.snippet)sources.append(el('small','',item.snippet));
       });
       card.append(sources);
@@ -92,26 +117,21 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
   function show(target){
     status.textContent='';body.replaceChildren();
     const hero=el('div','cc-hero'),copy=el('div');
-    copy.append(el('strong','','喵，叫我三花就好'),el('p','','输入 @ 就能叫我。附上或引用图片，还可以问我图里有什么。'));
+    copy.append(el('strong','','你好，我是三花'),el('p','','输入 @ 让我写文章、查资料、分析问题，也可以发图或引用图片提问。'));
     hero.append(copy,calicoArt('idle'));
     const tools=el('div','cc-tools');
-    for(const [name,icon,cmd] of [['@三花','miss',''],['记任务','chores','任务 '],['大富翁','game',null]]){
-      const b=button('',()=>{dialog.close();if(cmd===null)openCalico();else mention(cmd);});
+    for(const [name,icon,cmd] of [['@三花','miss',''],['记任务','chores','任务 ']]){
+      const b=button('',()=>{dialog.close();mention(cmd);});
       b.append(calicoArt(icon),el('b','',name));tools.append(b);
     }
-    body.append(hero,tools,el('p','cc-note','普通对话只带上最近 4 次 @三花的聊天。打开输入框上方的「联网搜索」，DeepSeek 会根据本次问题提炼关键词，通过必应查找资料并附上来源。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
+    body.append(hero,tools,el('p','cc-note','可以接着最近 4 次 @三花 的文字问答追问。打开「联网搜索」后，三花会按需查询网页、学术文献或新闻，点开来源就能核对。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
     if(!dialog.open)dialog.showModal();body.scrollTop=0;tasks(null,target);
   }
   opener.hidden=!token;opener.onclick=()=>show();
   dialog.querySelector('.cc-head button').onclick=()=>dialog.close();
   dialog.onclose=()=>{version++;markRead();};
-  invite.onclick=()=>openCalico('pair');
   function sync(next){
     pair=next;const info=next.chat?.calico;if(!info)return;
-    const game=info.invite;
-    invite.hidden=!(game?.waiting&&game.host!==pair.me);
-    if(!invite.hidden)invite.textContent=pair[game.host].name+' 和三花等你来玩爪印商街 · 加入 ›';
-    opener.classList.toggle('cc-ping',!invite.hidden);
     if(stamp===info.stamp)return;
     stamp=info.stamp;clearWarm();refresh(true);
     if(dialog.open)tasks();
@@ -187,7 +207,7 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
     if(g&&!g.result){
       const join=g.waiting&&pair.me!==g.players[0];
       pane.append(el('strong','',`${Market.forGame(g).world.name} · 第 ${Math.ceil(g.step/g.players.length)} / ${g.days} 天`),
-        line(g.waiting?join?`${name(g.players[0])} 和三花在等你加入。`:'邀请已放在对方的聊天窗口和游乐场里。':`轮到${name(g.players[g.turn])}了`));
+        line(g.waiting?join?`${name(g.players[0])} 和三花在等你加入。`:'邀请已发出，等对方从游乐场的「三花陪玩」加入。':`轮到${name(g.players[g.turn])}了`));
       if(!g.waiting||join)pane.append(button(join?'加入三人赛':'继续陪玩',()=>{if(join)load('join');else{selected=true;render();}},'a-primary'));
       pane.append(button(g.waiting?(join?'婉拒邀请':'取消邀请'):'结束本局',()=>{confirm=true;render();},'a-plain'));
       return;
@@ -246,11 +266,11 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
     }});
     area.append(pad);
   }
-  window.addEventListener('calico-market',({detail})=>{
-    clearTimeout(timer);room=token&&(detail.room==='pair'||(!detail.room&&pair.chat?.calico?.invite))?'pair':pair.me;
-    if(detail.world)world=detail.world;
+  function open(selectedWorld){
+    clearTimeout(timer);room=token&&pair.chat?.calico?.invite?'pair':pair.me;
+    if(selectedWorld)world=selectedWorld;
     previous=null;rooms=null;confirm=selected=false;error='';enter();load();
-  });
+  }
   function sync(next){
     const changed=pair?.me!==next.me;pair=next;
     if(!here())return;
@@ -259,5 +279,5 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
     if(info&&rooms&&(info.rev>rooms.pair.rev||info.solo>rooms[pair.me].rev))load();
   }
   document.addEventListener('visibilitychange',()=>{if(here()&&!document.hidden){render();load();}});
-  return {draw,sync,refresh:()=>load()};
+  return {open,draw,sync,refresh:()=>load()};
 }

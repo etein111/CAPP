@@ -14,8 +14,6 @@
 #calico-web[aria-checked=true] i:after{transform:translateX(17px)}
 #chat .cc-sources summary{font-size:13px;color:var(--p-accent);cursor:pointer;padding:9px 0 3px}
 #chat-calico img{display:block;height:27px;margin:-4px auto 0}
-#chat .cc-ping:after{content:'';width:8px;height:8px;border-radius:50%;background:#e47558;position:absolute;right:3px;top:0}
-#chat #calico-invite{display:block;width:100%;font-size:13px;background:var(--p-peach);border-radius:15px;margin-bottom:6px}
 #calico{width:min(430px,95%);border:1px solid var(--p-line);padding:0;background:var(--p-bg);color:var(--p-ink);border-radius:26px;max-height:86dvh;overflow:hidden;font:inherit;font-size:14px}
 #calico[open]{display:flex;flex-direction:column}
 #calico::backdrop{background:#35281e60;backdrop-filter:blur(5px)}
@@ -27,7 +25,7 @@
 #pet-couple-world .cc-hero,#pw-game .cc-lobby{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:22px;padding:9px 13px 9px 17px;text-align:left;background:radial-gradient(ellipse at 76% 120%,#eda36635 0 39%,transparent 40%),radial-gradient(#bf8c5225 1px,transparent 1px) 0 0/13px 13px,var(--p-peach);border:1px solid var(--p-line)}
 .cc-hero img{width:32%;max-width:105px;filter:drop-shadow(1px 3px 0 #a05a3622)}
 .cc-hero strong{display:block;font-size:18px;margin-bottom:6px}
-#calico .cc-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
+#calico .cc-tools{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:10px 0}
 #calico .cc-tools button{background:var(--p-paper);border:1px solid var(--p-line);padding:7px 2px;border-radius:16px;font-size:13px}
 .cc-tools img{display:block;width:80%;max-width:60px;margin:auto}
 #calico .cc-note,#calico small{color:var(--p-muted);font-size:12px}
@@ -44,6 +42,10 @@
 #chat .cc-reply>div{min-width:0;max-width:83%;padding:10px 13px 12px;border-radius:4px 18px 18px;background:var(--p-paper);border:1px solid var(--p-peach);overflow-wrap:anywhere}
 #chat .cc-reply strong{color:var(--p-accent);font-size:12px}
 #chat .cc-reply p{white-space:pre-wrap;font-size:15px;margin-top:4px}
+#chat .cc-article{line-height:1.75;-webkit-user-select:text;user-select:text}
+#chat .cc-folded{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
+#chat .cc-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--p-line);margin-top:8px}
+#chat .cc-actions button{min-height:40px}
 #chat .cc-reply a,#chat .cc-reply button{display:block;color:var(--p-accent);font-size:14px;line-height:1.5;text-align:left;padding:8px 0 4px;font-weight:600}
 #chat .cc-reply small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.cc-thinking>img,.cc-hero img{animation:cc-purr 2.5s ease-in-out infinite}}

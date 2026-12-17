@@ -55,7 +55,7 @@ class CalicoTest(unittest.TestCase):
     @patch('calico.memory.api_key',return_value='fake')
     def test_recall_while_provider_busy(self,key):
         started,finish = threading.Event(),threading.Event()
-        def slow(*args):
+        def slow(*args,**kwargs):
             started.set();finish.wait(3)
             return {'text':'不应显示'}
         with patch('calico.memory.complete',side_effect=slow):
@@ -66,7 +66,7 @@ class CalicoTest(unittest.TestCase):
                 self.call('dog',data=self.draft(2,'@三花 陪玩'))
             finally:
                 finish.set()
-            self.assertEqual(self.response(2)['kind'],'game')
+            self.assertEqual(self.response(2)['kind'],'chat')
             self.assertEqual(self.call('dog','/api/calico?ids=1'),[])
             self.assertNotIn('calico',self.call('dog')['items'][0])
 
@@ -116,12 +116,75 @@ class CalicoTest(unittest.TestCase):
         self.call('cat',data=dict(self.draft(1,'普通聊天'),webSearch=True))
         self.call('cat',data=dict(self.draft(2,'@三花 搜索 苏州'),webSearch=False))
         self.assertEqual(self.response(2)['kind'],'chat')
-        for i,text,kind in [(3,'任务 买菜、做饭','task'),(4,'陪玩','game')]:
-            self.call('cat',data=dict(self.draft(i,'@三花 '+text),webSearch=True))
-            self.assertEqual(self.response(i)['kind'],kind)
+        self.call('cat',data=dict(self.draft(3,'@三花 任务 买菜、做饭'),webSearch=True))
+        self.assertEqual(self.response(3)['kind'],'task')
         self.call('cat',data=dict(self.draft(5,'@三花 你好'),webSearch='false'),expect=400)
         self.assertEqual(complete.call_count,1)
         search.assert_not_called()
+
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.complete',return_value={'text':'普通回答'})
+    def test_game_words_are_only_questions(self,complete,key):
+        for i,text in enumerate(['陪玩','大富翁','开一局 2+1','写一篇关于玩游戏的论文','任务：写一个关于自然的论文'],1):
+            self.call('cat',data=self.draft(i,'@三花 '+text))
+            r=self.response(i)
+            self.assertEqual((r['kind'],r['text']),('chat','普通回答'))
+            self.assertEqual(complete.call_args.args[1]['message'],text)
+        self.assertTrue(all(not room['game'] for room in self.call('cat','/api/calico/game').values()))
+
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.http.client.HTTPSConnection')
+    def test_long_prose_and_continuation(self,conn,key):
+        res=conn.return_value.getresponse.return_value
+        res.status=200
+        for i,reason in enumerate(['stop','length'],1):
+            text='摘要\\n'+'自然与人类社会。'*300+'结语'
+            res.read.return_value=json.dumps({'choices':[{'finish_reason':reason,'message':{'content':text}}]}).encode()
+            self.call('cat',data=self.draft(i,'@三花 写论文'))
+            answer=self.response(i)['text']
+            body=json.loads(conn.return_value.request.call_args.args[2])
+            self.assertNotIn('response_format',body)
+            if i==1:self.assertEqual(answer,text)
+            else:
+                self.assertTrue(answer.startswith(text))
+                self.assertIn('@三花 继续',answer)
+                self.assertEqual(json.loads(body['messages'][-1]['content'])['history'][0][2],text)
+
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.complete')
+    @patch('calico.search',return_value=[])
+    @patch('calico.fetch')
+    def test_research_then_rewrite(self,fetch,search,complete,key):
+        article='引言\\n'+'生态系统。'*300+'结论 [1]'
+        complete.side_effect=[{'mode':'research','academic':'biodiversity','query':'生态多样性'},
+                              {'text':article},{'mode':'direct'}, {'text':'修改后的结论'}]
+        fetch.return_value=json.dumps({'message':{'items':[{'title':['Biodiversity'],'DOI':'10.1234/abc',
+            'author':[{'family':'Lee'}],'published':{'date-parts':[[2021]]},'container-title':['Journal']} ]}}).encode()
+        self.call('cat',data=dict(self.draft(1,'@三花 查资料写论文'),webSearch=True))
+        result=self.response(1)
+        self.assertEqual(result['text'],article)
+        self.assertIn('2021',result['links'][0]['snippet'])
+        self.assertIn('biodiversity',fetch.call_args.args[1])
+        self.call('dog',data=dict(self.draft(2,'@三花 修改结论'),webSearch=True))
+        self.assertEqual(self.response(2)['text'],'修改后的结论')
+        self.assertNotIn('history',complete.call_args_list[2].args[1])
+        previous=complete.call_args.args[1]['history'][0][2]
+        self.assertIn(article,previous)
+        self.assertIn('https://doi.org/10.1234/abc',previous)
+        search.assert_called_once_with('生态多样性')
+
+    @patch('calico.search',return_value=[])
+    @patch('calico.fetch')
+    def test_news_requires_publisher_date(self,fetch,search):
+        from email.utils import format_datetime
+        now=calico.datetime.now(calico.BEIJING)
+        dates=['unknown']+[format_datetime(now+calico.timedelta(days=d)) for d in [1,-8,0]]
+        items=''.join(f'<item><title>{i}</title><link>https://example.org/{i}</link><pubDate>{dt}</pubDate></item>' for i,dt in enumerate(dates))
+        fetch.return_value=f'<rss><channel>{items}</channel></rss>'.encode()
+        results=calico.sources_for({'mode':'news','section':'tech'},'科技')
+        self.assertEqual([r['title'] for r in results],['3'])
+        self.assertEqual(results[0]['published'],now.strftime('%Y-%m-%d %H:%M'))
+        self.assertEqual(results[0]['publisher'],'IT之家')
 
     @patch('calico.memory.api_key',return_value='fake')
     @patch('calico.memory.complete',return_value={'text':'图片描述','query':'不应搜索'})
