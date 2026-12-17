@@ -1,4 +1,5 @@
 """Exercise the paired library through the same HTTP API used on phones."""
+import base64
 import http.client
 from io import BytesIO
 import unittest
@@ -92,6 +93,26 @@ class StickerTest(unittest.TestCase):
         self.assertEqual((len(pack['items']),pack['animated']),(2,1))
         self.assertEqual(self.image('dog',pack['items'][0]).n_frames,2)
         self.assertEqual(self.call('dog','/api/status')['chat']['stickers'],max(pack['items']))
+
+    def test_selected_screenshot_tiles_append_and_retry(self):
+        def tile(color):
+            buf=BytesIO()
+            Image.new('RGB',(120,120),color).save(buf,'PNG')
+            return base64.b64encode(buf.getvalue()).decode()
+        red,blue,green=map(tile,('red','blue','green'))
+        url='/api/stickers/upload'
+        body=dict(author='我们',series='截图收藏',number=3,tiles=[red,blue,red])
+        self.call('guest',url,body,expect=401)
+        response=self.call('cat',url,body)
+        self.assertEqual((response['added'],response['duplicates']),(2,1))
+        self.assertEqual(self.call('dog',url,body)['added'],0)
+        for invalid in ([green,'bad'],[red]*9,[]):
+            self.call('dog',url,dict(body,tiles=invalid),expect=422 if 'bad' in invalid else 400)
+        extra=self.call('dog',url,dict(body,tiles=[green,red]))
+        self.assertEqual(extra,dict(pack=response['pack'],added=1,duplicates=1))
+        pack=next(p for p in self.call('cat','/api/stickers') if p['id']==extra['pack'])
+        self.assertEqual((pack['series'],pack['number'],len(pack['items']),pack['animated']),('截图收藏',3,3,0))
+        self.assertEqual(self.image('cat',pack['items'][2]).getpixel((0,0)),(0,128,0))
 
     def test_wechat_redirect_keeps_transient_query_only_for_network_request(self):
         dest = ARTICLE+'?nwr_flag=1'

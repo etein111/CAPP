@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from zipfile import ZipFile
+import base64
 import gzip
 import http.client
 import json
@@ -17,7 +18,7 @@ import sqlite3
 import threading
 import time
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 
 class ImportProblem(ValueError):
@@ -171,6 +172,7 @@ def init(db):
         id INTEGER PRIMARY KEY, pack INTEGER REFERENCES sticker_packs(id),
         ordinal INTEGER, digest TEXT UNIQUE, mime TEXT, animated INTEGER, data BLOB)''')
     db.execute('CREATE INDEX IF NOT EXISTS sticker_order ON stickers(pack,ordinal)')
+    db.execute('CREATE TABLE IF NOT EXISTS sticker_samples (id INTEGER PRIMARY KEY REFERENCES stickers(id), sample BLOB)')
     for n,count in enumerate([14,17,24],1):
         source=f'builtin:pig:{n}'
         if db.execute('SELECT 1 FROM sticker_packs WHERE source=?',(source,)).fetchone():continue
@@ -178,6 +180,81 @@ def init(db):
             images=[checked(z.read(f'{n}-{i:02}.png')) for i in range(1,count+1)]
         if not all(images):raise ValueError('Invalid built-in sticker')
         save(db,dict(url=source,author='蜡笔小糊',series='猪猪大壮',number=n,title='猪猪大壮'+str(n)),images)
+    # Index the bundled PNGs once so importing the original screenshots is idempotent.
+    for sid,data in db.execute("SELECT s.id,s.data FROM stickers s JOIN sticker_packs p ON s.pack=p.id "
+                               "WHERE p.source LIKE 'builtin:%' AND s.id NOT IN (SELECT id FROM sticker_samples)"):
+        with Image.open(BytesIO(data)) as im:
+            db.execute('INSERT INTO sticker_samples VALUES(?,?)',(sid,sample(im)))
+
+
+def sample(im):
+    return im.convert('RGB').resize((24,24),Image.Resampling.LANCZOS).tobytes()
+
+
+def equivalent(prior,small):
+    delta=ImageChops.difference(prior,small)
+    if max(hi for _,hi in delta.getextrema())>=110:return False
+    distance=sum(ImageStat.Stat(delta).mean)
+    if distance<13:return True
+    if distance>=36:return False
+    # A two-pixel error in row detection is about 0.2 px in the thumbnail.
+    for direction in (-1,1):
+        aligned=Image.blend(prior,ImageChops.offset(prior,0,direction),.11)
+        other=Image.blend(small,ImageChops.offset(small,0,-direction),.11)
+        diff=ImageChops.difference(aligned,other).crop((0,1,24,23))
+        if max(hi for _,hi in diff.getextrema())<60 and sum(ImageStat.Stat(diff).mean)<min(17,distance*.84):
+            return True
+    return False
+
+
+def upload(db,body):
+    if not isinstance(body,dict) or set(body)!={'author','series','number','tiles'}:raise ValueError
+    author,series,num,tiles=(body[k] for k in ('author','series','number','tiles'))
+    if not all(isinstance(v,str) and v.isprintable() and 0<len(v.strip())<=40 for v in (author,series)):
+        raise ImportProblem('请检查作者和系列名，最多各 40 个字。')
+    author=author.strip();series=series.strip()
+    if type(num)!=int or not 0<=num<=99999 or not isinstance(tiles,list) or not 1<=len(tiles)<=8:raise ValueError
+    decoded=[]
+    for tile in tiles:
+        if not isinstance(tile,str) or len(tile)>1_200_000:raise ValueError
+        try:
+            with Image.open(BytesIO(base64.b64decode(tile,validate=True)),formats=['PNG']) as im:
+                if not 60<=im.width==im.height<=448 or im.is_animated:raise ValueError
+                # Re-encode only pixels, without container metadata or trailing bytes.
+                rgb=im.convert('RGB');rgb.info.clear();buf=BytesIO();rgb.save(buf,'PNG')
+                decoded.append((buf.getvalue(),sample(rgb)))
+        except (Image.DecompressionBombError,OSError,SyntaxError,ValueError) as exc:
+            raise ImportProblem('裁片无法读取，请重新选择截图。') from exc
+    source='shots:'+sha256(json.dumps([author,series,num]).encode()).hexdigest()
+    db.execute('BEGIN IMMEDIATE')
+    row=db.execute('SELECT id FROM sticker_packs WHERE source=?',(source,)).fetchone()
+    pack=row[0] if row else None
+    ordinal=db.execute('SELECT count(*) FROM stickers WHERE pack=?',(pack,)).fetchone()[0]
+    total=db.execute('SELECT count(*) FROM stickers').fetchone()[0]
+    samples=[(i,Image.frombytes('RGB',(24,24),raw)) for i,raw in db.execute('SELECT id,sample FROM sticker_samples')]
+    added=0;matched=None
+    for data,raw in decoded:
+        digest=sha256(data).hexdigest()
+        found=db.execute('SELECT pack FROM stickers WHERE digest=?',(digest,)).fetchone()
+        if found:matched=found[0];continue
+        small=Image.frombytes('RGB',(24,24),raw)
+        # Allow slight shifts and color-profile differences between phone screenshots.
+        for sid,prior in samples:
+            if equivalent(prior,small):
+                matched=db.execute('SELECT pack FROM stickers WHERE id=?',(sid,)).fetchone()[0]
+                break
+        else:
+            if total+added>=3000:raise ImportProblem('共享库最多存放 3000 张表情。')
+            if not pack:
+                title=series+(f' · 第 {num} 期' if num else '')
+                pack=db.execute('INSERT INTO sticker_packs(source,author,series,number,title,complete) VALUES(?,?,?,?,?,1)',
+                                (source,author,series,num,title)).lastrowid
+            sid=db.execute('INSERT INTO stickers(pack,ordinal,digest,mime,animated,data) VALUES(?,?,?,?,0,?)',
+                           (pack,ordinal+added,digest,'image/png',data)).lastrowid
+            db.execute('INSERT INTO sticker_samples VALUES(?,?)',(sid,raw))
+            samples.append((sid,small));added+=1
+    if added:db.execute('UPDATE sticker_packs SET count=? WHERE id=?',(ordinal+added,pack))
+    return dict(pack=pack if added else matched,added=added,duplicates=len(decoded)-added)
 
 
 def save(db,info,images):
@@ -271,6 +348,10 @@ def request(handler,write):
                 row=db.execute('SELECT data,mime FROM stickers WHERE id=?',(int(m[1]),)).fetchone()
                 if not row:return handler.reply(404)
                 return handler.reply(200,*row)
+            elif path=='/api/stickers/upload':
+                size=int(handler.headers.get('Content-Length','0'))
+                if not 1<=size<=10_000_000:return handler.reply(413)
+                result=upload(db,json.loads(handler.rfile.read(size)))
             elif path in ('/api/stickers/scan','/api/stickers/import'):
                 size=int(handler.headers.get('Content-Length','0'))
                 if not 1<=size<=4096:return handler.reply(413)

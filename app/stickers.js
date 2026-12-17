@@ -7,10 +7,10 @@ function mountStickers({token,tray,chat,send,bottom}){
     const b=el('button',cls,label);b.type='button';b.onclick=fn;return b;
   }
   async function request(path='',url){
-    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),path==='/import'?95000:24000);
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),path==='/import'||path==='/upload'?95000:24000);
     try{
       const res=await fetch('/api/stickers'+path,{method:url?'POST':'GET',signal:ctrl.signal,
-        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:url?JSON.stringify({url}):undefined});
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:url?JSON.stringify(path==='/upload'?url:{url}):undefined});
       if(!res.ok)throw Error((await res.json().catch(()=>({}))).error||'加载失败，请稍后重试。');
       return await (res.headers.get('Content-Type')?.startsWith('image/')?res.blob():res.json());
     }catch(e){throw Error(e.name==='AbortError'?'连接超时，已导入的表情会保留。':e.message)}
@@ -86,8 +86,8 @@ function mountStickers({token,tray,chat,send,bottom}){
     finally{loading=false;if(dirty)load()}
   }
   const dialog=el('dialog','st-import'),top=el('div','st-head'),form=el('form','st-form');
-  dialog.setAttribute('aria-label','导入公众号表情');chat.append(dialog);
-  const close=button('完成','',()=>dialog.close());top.append(el('strong','','导入公众号表情'),close);
+  dialog.setAttribute('aria-label','导入表情包');chat.append(dialog);
+  const close=button('完成','',()=>dialog.close());top.append(el('strong','','导入表情包'),close);
   const input=el('input');input.type='url';input.required=true;input.autocomplete='off';input.placeholder='粘贴公众号文章链接';input.setAttribute('aria-label',input.placeholder);
   const scan=el('button','st-primary','提取');scan.type='submit';form.append(input,scan);
   const list=el('div','st-issues'),note=el('p','st-note'),meter=el('progress'),footer=el('div','st-footer');
@@ -96,7 +96,15 @@ function mountStickers({token,tray,chat,send,bottom}){
     const on=choices.some(c=>!c.box.checked);choices.forEach(c=>c.box.checked=on);update();
   });
   const commit=button('加入共享库','st-primary',save);
-  footer.append(all,commit);dialog.append(top,el('p','st-info','自动寻找同系列往期。勾选想要的期数，添加后两个人都能发。'),form,note,meter,list,more,footer);
+  const articles=el('section'),tabs=el('div','st-bar');
+  const shots=screenshotPanel({el,button,request,dialog,refresh(pack){active=pack;dirty=true;tab(true)}});
+  const fromLink=button('公众号链接','',()=>mode(false)),fromShot=button('截图导入','',()=>mode(true));
+  function mode(on){
+    articles.hidden=on;shots.hidden=!on;
+    fromLink.setAttribute('aria-pressed',!on);fromShot.setAttribute('aria-pressed',on);
+  }
+  tabs.append(fromLink,fromShot);dialog.append(top,tabs,articles,shots);mode(false);
+  footer.append(all,commit);articles.append(el('p','st-info','自动寻找同系列往期。勾选想要的期数，添加后两个人都能发。'),form,note,meter,list,more,footer);
   let next,first,busy=false,choices=[],visited=new Set();
   function update(){
     const chosen=choices.filter(c=>c.box.checked);
