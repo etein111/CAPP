@@ -38,3 +38,17 @@
 #chat .st-footer{margin-top:10px}#chat .st-import progress{width:100%;accent-color:var(--p-accent)}
 @media(max-width:369px){#chat .st-faces{grid-template-columns:repeat(7,minmax(0,1fr))}#chat .st-bar button{padding:0 9px}}
 @media(max-height:520px){#chat .st-grid{max-height:18dvh}#chat .st-bar button,#chat .st-numbers button{min-height:30px}}
+#chat .sshot-tools,#chat .sshot-settings,#chat .sshot-pages{display:flex;gap:6px;align-items:center}
+#chat .sshot-pages{overflow:auto;margin:5px 0}
+#chat .sshot-pages button{background:var(--p-peach);min-height:36px}
+#chat .sshot-fields{display:grid;grid-template-columns:1.6fr 1fr .72fr;gap:5px;margin-top:10px}
+#chat .sshot-fields input,#chat .sshot-settings select{font:16px system-ui;min-width:0;padding:0 6px;height:41px;border:1px solid var(--p-line);background:var(--p-bg);color:inherit;border-radius:12px}
+#chat .sshot-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-height:28dvh;overflow:auto;overscroll-behavior:contain;padding:2px}
+#chat .sshot-grid button{min-width:0}
+#chat .sshot-grid button[aria-pressed=false]{opacity:.38}
+#chat .sshot-grid button[aria-pressed=true]::after{content:'✓';position:absolute;right:1px;top:1px;background:var(--p-accent);color:var(--p-accent-ink);border-radius:50%;width:19px;line-height:19px;font-size:13px}
+#chat .sshot-adjust{text-align:center}
+#chat .sshot-frame{position:relative;touch-action:none;user-select:none;-webkit-touch-callout:none;width:fit-content;margin:12px auto;overflow:hidden}
+#chat .sshot-frame img{display:block;max-height:49dvh;max-width:100%;pointer-events:none}
+#chat .sshot-rect{position:absolute;pointer-events:none;outline:2px solid #dd6538;outline-offset:-2px;box-shadow:0 0 0 100vmax #27160977;background-image:linear-gradient(to right,#dd6538 1px,transparent 1px),linear-gradient(to bottom,#dd6538 1px,transparent 1px)}
+#chat .sshot-settings{justify-content:center}

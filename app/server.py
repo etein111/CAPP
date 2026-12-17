@@ -26,7 +26,7 @@ POSES = {
     'cat': tuple('cat-' + s for s in ('work', 'game', *DAILY)) + SHARED_POSES,
     'dog': tuple('samoyed-' + s for s in ('calligraphy', 'school', *DAILY)) + SHARED_POSES,
 }
-FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','stickers.js','stickers.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','stickers.js','screenshot-stickers.js','stickers.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
@@ -100,7 +100,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False):
         if code==200 and self.command in ('PUT','POST') and self.path in (
-                '/api/messages','/api/play','/api/status','/api/memory','/api/stickers/import'):
+                '/api/messages','/api/play','/api/status','/api/memory','/api/stickers/import','/api/stickers/upload'):
             changed(self.server)
         self.send_response(code);self.send_header('Content-Type',mime)
         if code!=304:self.send_header('Content-Length',str(len(body)))
