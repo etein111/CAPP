@@ -88,6 +88,8 @@ function createMarket(world){
     for(let i=out.length-1;i>0;i--){const k=Math.floor(Math.random()*(i+1));[out[i],out[k]]=[out[k],out[i]];}
     return out;
   }
+  const nextSeat=(g,p)=>(p+1)%g.cash.length;
+  const each=(g,key,n=1)=>g.cash.forEach((_,p)=>grant(g,key,p,n));
   function migrate(g){
     g.reroll??=[0,0];g.surge??=[false,false];g.album??=[];
     // A legacy shared deck finishes its current cycle before splitting in two.
@@ -104,14 +106,14 @@ function createMarket(world){
     require(slot<pile.length);
     g.motion.flip=slot;
     g.card=pile.splice(slot,1)[0];g.drawn++;g.phase='letter';reward(g,'arts');
-    if(asksPartner(g.card))g.turn=1-g.actor;
+    if(asksPartner(g.card))g.turn=nextSeat(g,g.actor);
   }
   // Client and server share quotes, but the server rebuilds them on every move.
   // The only user input is a slot index, never a price, destination or effect.
   function options(g){
     const p=g.actor,pos=g.pos[p],shops=open(g,p),[, ,type,a]=letters[g.card];
     const cash=n=>({label:`收下 ${n} 枚`,op:'cash',n});
-    const both=n=>({label:`两人各得 ${n} 枚`,op:'pair',n});
+    const both=n=>({label:`每人得 ${n} 枚`,op:'pair',n});
     const go=n=>({label:`${n>0?'前进':'后退'} ${Math.abs(n)} 格 · ${map[(pos+n+40)%40].name}`,op:'travel',n});
     const shield={label:'免租券 +1',op:'shield'},again={label:'重掷券 +1',op:'reroll'};
     const coupon=n=>({label:`建设券 +${Math.min(n,100-g.coupon[p])}`,op:'coupon',n});
@@ -126,14 +128,14 @@ function createMarket(world){
       case 'orbit':return [cash(55+35*new Set(shops.map(t=>t.d)).size),...(g.surge[p]?[again]:[surge])];
       case 'signal':return [cash(90),go(nearest(t=>t.kind==='card'&&eventType(t.i)===1))];
       case 'nectar':return [cash(100),{label:`建设券 +${Math.min(60,100-g.coupon[p])} · 重掷券 +1`,op:type}];
-      case 'council':return [cash(60+55*shops.filter(t=>g.level[t.i]>=3).length),{label:'两人各领慢行券（上限 3）',op:'both'}];
-      case 'moonlight':return [cash(100),{label:'双方建设券 +50（上限 100）',op:type}];
+      case 'council':return [cash(60+55*shops.filter(t=>g.level[t.i]>=3).length),{label:'每人领慢行券（上限 3）',op:'both'}];
+      case 'moonlight':return [cash(100),{label:'全员建设券 +50（上限 100）',op:type}];
       case 'pearl':return [cash(120+35*g.shield[p]),go(nearest(t=>t.kind==='gift'))];
       case 'wormhole':{
         const d=nearest(t=>t.kind==='shop'&&g.owner[t.i]===-1);
         return [d>0?go(d):cash(90),go(-2)];
       }
-      case 'wish':return [{label:'两人各得免租券',op:'share'},...upgrades()];
+      case 'wish':return [{label:'每人得免租券',op:'share'},...upgrades()];
       case 'cash':return [cash(a)];
       case 'pair':return [both(a)];
       case 'travel':return [go(a)];
@@ -148,7 +150,7 @@ function createMarket(world){
       case 'order':return [{label:`付给对方 ${a} 枚`,op:type,n:a}];
       case 'rainbow':return [{label:`免租券 +1 · 现金 +${a}`,op:type,n:a}];
       case 'ticket':return [{label:`慢行券 +${Math.min(3-g.ticket[p],a)}`,op:type,n:a}];
-      case 'both':return [{label:'两人各领慢行券（上限 3）',op:type}];
+      case 'both':return [{label:'每人领慢行券（上限 3）',op:type}];
       case 'fork':return [go(2),go(5)];
       case 'bus':return [go(3),go(8)];
       case 'key':return [cash(65),...owned(g,p).filter(t=>g.lien[t.i]).map(t=>({label:`赎回${t.name} · 省 ${redeem(t.i)}`,op:type,n:t.i}))];
@@ -157,7 +159,7 @@ function createMarket(world){
       case 'photo':return [both(90),{label:'拍照者 +160 · 我 +60',op:type}];
       case 'surge':return g.surge[p]?[cash(90)]:[surge,cash(65)];
       case 'shelter':return [shield,cash(80)];
-      case 'share':return [{label:'两人各得免租券',op:type},both(100)];
+      case 'share':return [{label:'每人得免租券',op:type},both(100)];
       case 'remodel':return [cash(60),...upgrades()];
       case 'districts':return [cash(90),cash(35*new Set(shops.map(t=>t.d)).size)];
       case 'picnic':return [{label:'野餐篮 · 各得重掷券',op:type},both(75)];
@@ -178,30 +180,30 @@ function createMarket(world){
     if(op==='chance'){
       const win=Math.random()<.5;op=win?'cash':'bill';n=win?220:70;label=win?'盲袋中奖 +220':'盲袋落空 −70';
     }
-    if(op==='photo')label=`${who(p)} +160 · ${who(1-p)} +60`;
-    const receipt={day:Math.ceil(g.step/2),i,id,p,by:g.turn,label};
+    if(op==='photo')label=`${who(g,p)} +160 · ${who(g,nextSeat(g,p))} +60`;
+    const receipt={day:Math.ceil(g.step/g.cash.length),i,id,p,by:g.turn,label};
     g.motion.event=op;
     g.album.unshift(receipt);log(g,`「${title}」${label}`,g.turn);
     g.turn=p;g.card=null;
     switch(op){
       case 'travel':return travel(g,n);
       case 'cash':post(g,title,p,n);break;
-      case 'pair':post(g,title,p,n,n);break;
-      case 'order':case 'bill':return pay(g,n,op==='order'?1-p:null,title);
+      case 'pair':post(g,title,p,n,n,null);break;
+      case 'order':case 'bill':return pay(g,n,op==='order'?nextSeat(g,p):null,title);
       case 'shield':grant(g,'shield',p);break;
       case 'ticket':grant(g,'ticket',p,n);break;
       case 'coupon':grant(g,'coupon',p,n);break;
-      case 'both':grant(g,'ticket',0);grant(g,'ticket',1);break;
+      case 'both':each(g,'ticket');break;
       case 'rainbow':grant(g,'shield',p);post(g,title,p,n);break;
       case 'reroll':grant(g,'reroll',p);break;
       case 'key':g.lien[n]=false;break;
       case 'photo':post(g,title,p,160,60);break;
       case 'surge':grant(g,'surge',p);break;
-      case 'share':grant(g,'shield',0);grant(g,'shield',1);break;
+      case 'share':each(g,'shield');break;
       case 'remodel':construct(g,n,p,0);break;
       case 'nectar':grant(g,'coupon',p,60);grant(g,'reroll',p);break;
-      case 'moonlight':grant(g,'coupon',0,50);grant(g,'coupon',1,50);break;
-      case 'picnic':grant(g,'reroll',0);grant(g,'reroll',1);break;
+      case 'moonlight':each(g,'coupon',50);break;
+      case 'picnic':each(g,'reroll');break;
       default:require(false);
     }
     end(g);
@@ -224,10 +226,10 @@ function createMarket(world){
   }
   // Preserve gross movements in execution order, even when rent cancels a
   // passing-home credit. Keep only the last action, never a second balance.
-  function post(g,label,p,amount,other=0){
+  function post(g,label,p,amount,other=0,target=nextSeat(g,p)){
     if(!amount&&!other)return;
-    const delta=p===0?[amount,other]:[other,amount];
-    g.cash[0]+=delta[0];g.cash[1]+=delta[1];
+    const delta=g.cash.map((_,i)=>i===p?amount:target===null||i===target?other:0);
+    delta.forEach((v,i)=>g.cash[i]+=v);
     g.motion.entries.push({label,delta});
   }
   function reward(g,industry){
@@ -239,20 +241,26 @@ function createMarket(world){
   const upgrade=(g,p,i)=>Math.max(0,buildPrice(g,p,i)-g.coupon[p]);
   const partners=(g,i)=>open(g,g.owner[i]).filter(t=>t.i!==i && (t.d===map[i].d || t.industry===map[i].industry));
   const locked=(g,i)=>g.level[i]>=4 && !partners(g,i).length;
-  const who=p=>p?'薄荷':'杏桃';
-  function log(g,msg,p=g.actor){g.notes.unshift(`${Math.ceil(g.step/2)} 日 · ${who(p)} ${msg}`);g.notes.length=Math.min(40,g.notes.length);}
-  function score(g){g.score=[worth(g,0),worth(g,1)];}
+  const who=(g,p)=>g.players?.[p]==='bot'?'三花':g.players?.[p]==='cat'?'杏桃':g.players?.[p]==='dog'||p?'薄荷':'杏桃';
+  function log(g,msg,p=g.actor){g.notes.unshift(`${Math.ceil(g.step/g.cash.length)} 日 · ${who(g,p)} ${msg}`);g.notes.length=Math.min(40,g.notes.length);}
+  function score(g){g.score=g.cash.map((_,p)=>worth(g,p));}
+  function leader(g,out=-1){
+    const best=Math.max(...g.score.filter((_,i)=>i!==out));
+    const winners=g.score.flatMap((v,i)=>i!==out&&v===best?[i]:[]);
+    return winners.length===1?winners[0]:'tie';
+  }
   function init(g){
-    Object.assign(g,{cash:[1200,1200],pos:[0,0],owner:map.map(()=>-1),level:map.map(()=>0),lien:map.map(()=>false),
-      days:g.mode||24,step:1,actor:g.first,phase:'roll',ticket:[2,2],shield:[0,0],coupon:[0,0],deck:[[],[]],drawn:0,album:[],surge:[false,false],reroll:[0,0],
+    const all=x=>Array(g.players?.length||2).fill(x);
+    Object.assign(g,{cash:all(1200),pos:all(0),owner:map.map(()=>-1),level:map.map(()=>0),lien:map.map(()=>false),
+      days:g.mode||24,step:1,actor:g.first,phase:'roll',ticket:all(2),shield:all(0),coupon:all(0),deck:[[],[]],drawn:0,album:[],surge:all(false),reroll:all(0),
       built:false,traded:false,rollNo:0,trip:0,travel:null,card:null,dice:[],debt:null,bid:null,trade:null});score(g);
   }
   function end(g){
-    if(g.step>=g.days*2){
-      score(g);const [a,b]=g.score;
-      g.result={winner:a===b?'tie':Number(b>a),why:`${g.days} 天打烊 · 净资产 ${a} : ${b}`};g.phase='end';return;
+    if(g.step>=g.days*g.cash.length){
+      score(g);
+      g.result={winner:leader(g),why:`${g.days} 天打烊 · 净资产 ${g.score.join(' : ')}`};g.phase='end';return;
     }
-    g.step++;g.actor=1-g.actor;g.turn=g.actor;g.phase='roll';g.traded=false;g.built=false;g.card=null;
+    g.step++;g.actor=nextSeat(g,g.actor);g.turn=g.actor;g.phase='roll';g.traded=false;g.built=false;g.card=null;
   }
   // One receipt per accepted move. Debt and passing home can change cash on
   // the same trip, so the client must not infer rent from balance changes.
@@ -265,7 +273,7 @@ function createMarket(world){
     if(g.cash[p]<amount){g.debt={amount,to,reason};g.phase='debt';log(g,`待付${reason} ${amount}`);return;}
     const i=g.pos[p];
     if(to!==null && map[i].kind==='shop')g.receipt={kind:'rent',i,p,to,amount};
-    post(g,reason,p,-amount,to===null?0:amount);
+    post(g,reason,p,-amount,to===null?0:amount,to);
     log(g,`${reason} −${amount}`);g.debt=null;end(g);
   }
   // A slow move can spend a ticket and replenish it in the same trip. Record
@@ -293,8 +301,8 @@ function createMarket(world){
       if(g.owner[i]===p || g.lien[i]){log(g,g.lien[i]?'店铺抵押中，免租':'回到自家店铺');g.phase='rest';return;}
       if(g.shield[p]){g.receipt={kind:'shield',i,p,amount:due(g,i)};g.shield[p]--;log(g,`免租券抵扣 ${due(g,i)}`);}
       else {
-        const amount=due(g,i),boosted=g.surge[1-p];g.surge[1-p]=false;
-        return pay(g,amount,1-p,`${t.name}${boosted?'巡游加成':''}租金`);
+        const amount=due(g,i),boosted=g.surge[g.owner[i]];g.surge[g.owner[i]]=false;
+        return pay(g,amount,g.owner[i],`${t.name}${boosted?'巡游加成':''}租金`);
       }
     } else if(t.kind==='card'){g.phase='draw';return;}
     else if(t.kind==='train'){reward(g,'resort');g.phase='station';return;}
@@ -325,11 +333,24 @@ function createMarket(world){
     }
   }
   function trade(g,p,v){
-    const [,give,take,extra]=v;
-    require(!g.traded && g.phase==='roll' && Number.isInteger(extra) && extra>=-g.cash[1-p] && extra<=g.cash[p]);
+    const [,give,take,extra,target=nextSeat(g,p)]=v;
+    require(Number.isInteger(target)&&target!==p&&target>=0&&target<g.cash.length);
+    require(!g.traded && g.phase==='roll' && Number.isInteger(extra) && extra>=-g.cash[target] && extra<=g.cash[p]);
     require(give!==null||take!==null);
-    for(const [i,owner] of [[give,p],[take,1-p]])if(i!==null)require(Number.isInteger(i)&&g.owner[i]===owner&&!g.lien[i]);
-    g.traded=true;g.trade={give,take,extra};g.phase='offer';g.turn=1-p;
+    for(const [i,owner] of [[give,p],[take,target]])if(i!==null)require(Number.isInteger(i)&&g.owner[i]===owner&&!g.lien[i]);
+    g.traded=true;g.trade={give,take,extra};g.phase='offer';g.turn=target;
+  }
+  // Once a bidder passes they sit out this auction. With three seats the
+  // remaining challenger must still get a turn before the leader can win.
+  function advanceBid(g,p){
+    const {leader,price,passed=[]}=g.bid,i=g.pos[g.actor];
+    for(let k=1;k<g.cash.length;k++){
+      const next=(p+k)%g.cash.length;
+      if(next!==leader&&!passed.includes(next)){g.turn=next;return;}
+    }
+    g.bid=null;
+    if(leader===null){log(g,`${map[i].name}流拍`);return end(g);}
+    purchase(g,i,leader,price);
   }
   function roll(g){
     g.rollNo++;g.dice=[1,1].map(()=>1+Math.floor(Math.random()*6));g.phase='walk';
@@ -348,7 +369,7 @@ function createMarket(world){
       if(v[0]==='trade')return trade(g,p,v);
       if(v[0]==='bid'){
         const n=v[1];require(g.phase==='auction' && Number.isInteger(n) && n>=g.bid.price+10 && n<=g.cash[p]);
-        g.bid={price:n,leader:p};g.turn=1-p;log(g,`出价 ${n} 竞拍${t.name}`,p);return;
+        g.bid.price=n;g.bid.leader=p;log(g,`出价 ${n} 竞拍${t.name}`,p);return advanceBid(g,p);
       }
       return manage(g,p,v);
     }
@@ -357,7 +378,7 @@ function createMarket(world){
         require(['yes','no'].includes(v));const {give,take,extra}=g.trade;
         if(v==='yes'){
           if(give!==null)g.owner[give]=p;if(take!==null)g.owner[take]=a;
-          post(g,'交易差价',p,extra,-extra);g.motion.trade=[give,take].filter(i=>i!==null);
+          post(g,'交易差价',p,extra,-extra,a);g.motion.trade=[give,take].filter(i=>i!==null);
           log(g,`成交：送出${map[give]?.name||'现金'}，收下${map[take]?.name||'现金'}，差价 ${-extra}`);
         }else log(g,'没有接受提议',p);
         g.trade=null;g.turn=a;g.phase='roll';return;
@@ -372,11 +393,11 @@ function createMarket(world){
       }
       case 'buy':
         if(v==='buy')return purchase(g,i,p,t.price);
-        require(v==='auction');g.phase='auction';g.bid={price:Math.floor(t.price/20)*10-10,leader:null};g.turn=1-p;return;
+        require(v==='auction');g.phase='auction';g.bid={price:Math.floor(t.price/20)*10-10,leader:null};g.turn=nextSeat(g,p);return;
       case 'auction':{
-        require(v==='pass');const {price,leader}=g.bid;g.bid=null;
-        if(leader===null){log(g,`${t.name}流拍`);return end(g);}
-        return purchase(g,i,leader,price);
+        require(v==='pass');
+        if(g.cash.length===2&&g.bid.leader===null){g.bid=null;log(g,`${t.name}流拍`);return end(g);}
+        (g.bid.passed??=[]).push(p);return advanceBid(g,p);
       }
       case 'rest': require(v==='end');return end(g);
       case 'station':
@@ -397,9 +418,9 @@ function createMarket(world){
         if(v==='pay'){require(g.cash[p]>=amount);return pay(g,amount,to,reason);}
         require(v==='bankrupt' && liquid(g,p)<amount,'还可以降级或抵押店铺来还款。');
         const balance=liquid(g,p);
-        post(g,'清算变现',p,balance-g.cash[p]);post(g,'清偿债务',p,-balance,to===null?0:balance);
+        post(g,'清算变现',p,balance-g.cash[p]);post(g,'清偿债务',p,-balance,to===null?0:balance,to);
         for(const shop of owned(g,p)){const j=shop.i;g.owner[j]=-1;g.lien[j]=false;g.level[j]=0;}
-        g.debt=null;g.phase='end';g.result={winner:1-p,why:`${who(p)}清算 ${balance}，不足支付${reason} ${amount}。`};return;
+        g.debt=null;g.phase='end';score(g);g.result={winner:leader(g,p),why:`${who(g,p)}清算 ${balance}，不足支付${reason} ${amount}。`};return;
       }
       default:require(false);
     }

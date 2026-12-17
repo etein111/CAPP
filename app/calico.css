@@ -1,0 +1,60 @@
+#chat .chat-top:has(#chat-calico:not([hidden])){grid-template-columns:40px minmax(0,1fr) repeat(3,44px);gap:1px}
+#chat .chat-top:has(#chat-calico:not([hidden])):has(#chat-alerts:not([hidden])){grid-template-columns:40px minmax(0,1fr) repeat(4,44px)}
+#chat #chat-calico{position:relative;font-size:12px;color:var(--p-accent);font-weight:600;line-height:16px}
+#chat-calico img{display:block;height:27px;margin:-4px auto 0}
+#chat .cc-ping:after{content:'';width:8px;height:8px;border-radius:50%;background:#e47558;position:absolute;right:3px;top:0}
+#chat #calico-invite{display:block;width:100%;font-size:13px;background:var(--p-peach);border-radius:15px;margin-bottom:6px}
+#calico{width:min(430px,95%);border:1px solid var(--p-line);padding:0;background:var(--p-bg);color:var(--p-ink);border-radius:26px;max-height:86dvh;overflow:hidden;font:inherit;font-size:14px}
+#calico[open]{display:flex;flex-direction:column}
+#calico::backdrop{background:#35281e60;backdrop-filter:blur(5px)}
+#calico button{border:0;background:none;color:inherit;font:inherit;min-height:44px;padding:0 8px}
+#calico .cc-head{display:flex;justify-content:space-between;align-items:center;padding:6px 9px 6px 20px;font-size:17px;border-bottom:1px solid var(--p-line)}
+#calico .cc-head button{font-size:24px;width:44px}
+#calico .cc-body{padding:13px;overflow:auto;overscroll-behavior:contain}
+#calico .cc-status:not(:empty){padding:8px;text-align:center;color:var(--p-accent)}
+#pet-couple-world .cc-hero,#pw-game .cc-lobby{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:22px;padding:9px 13px 9px 17px;text-align:left;background:radial-gradient(ellipse at 76% 120%,#eda36635 0 39%,transparent 40%),radial-gradient(#bf8c5225 1px,transparent 1px) 0 0/13px 13px,var(--p-peach);border:1px solid var(--p-line)}
+.cc-hero img{width:32%;max-width:105px;filter:drop-shadow(1px 3px 0 #a05a3622)}
+.cc-hero strong{display:block;font-size:18px;margin-bottom:6px}
+#calico .cc-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+#calico .cc-tools button{background:var(--p-paper);border:1px solid var(--p-line);padding:7px 2px;border-radius:16px;font-size:13px}
+.cc-tools img{display:block;width:80%;max-width:60px;margin:auto}
+#calico .cc-note,#calico small{color:var(--p-muted);font-size:12px}
+#calico h3{font-weight:650;margin:18px 0 7px}
+#calico .cc-list{padding:13px;background:var(--p-paper);border:1px solid var(--p-line);border-radius:17px;margin-bottom:9px;overflow-wrap:anywhere}
+#calico .cc-list strong{display:block;margin:5px 0}
+#calico .cc-list button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 0;border-top:1px dashed var(--p-line)}
+#calico .cc-list i{display:grid;place-items:center;width:21px;height:21px;flex:none;border-radius:8px;border:1px solid var(--p-line);font-style:normal}
+#calico .cc-list [aria-pressed=true] i{background:var(--p-green)}
+#calico .cc-list [aria-pressed=true] span{text-decoration:line-through;color:var(--p-muted)}
+#calico .cc-list button small{margin-left:auto;white-space:nowrap}
+#chat .cc-reply{display:flex;align-items:flex-start;gap:8px;margin:12px 0 16px}
+#chat .cc-reply>img{width:40px;flex:none;background:var(--p-peach);border-radius:15px}
+#chat .cc-reply>div{min-width:0;max-width:83%;padding:10px 13px 12px;border-radius:4px 18px 18px;background:var(--p-paper);border:1px solid var(--p-peach);overflow-wrap:anywhere}
+#chat .cc-reply strong{color:var(--p-accent);font-size:12px}
+#chat .cc-reply p{white-space:pre-wrap;font-size:15px;margin-top:4px}
+#chat .cc-reply a,#chat .cc-reply button{display:block;color:var(--p-accent);font-size:14px;line-height:1.5;text-align:left;padding:8px 0 4px;font-weight:600}
+#chat .cc-reply small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media(prefers-reduced-motion:no-preference){.cc-thinking>img,.cc-hero img{animation:cc-purr 2.5s ease-in-out infinite}}
+@keyframes cc-purr{50%{transform:translateY(-3px) rotate(3deg)}}
+#pw-game .cc-lobby{width:100%;margin:6px 0 10px;padding:3px 12px 3px 4px;gap:7px;border-radius:18px}
+#pw-game .cc-lobby img{width:61px}
+#pw-game .cc-lobby div{flex:1}
+#pw-game .cc-lobby small{display:block;font-weight:500;font-size:12px;margin-top:2px}
+#pw-game .cc-lobby b{font-size:12px;color:var(--clay);flex:none}
+#pw-game .cc-open-market{display:block;width:100%;background:var(--p-peach);margin:0 0 7px}
+#pw-game .cc-config{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;background:var(--p-paper);border:1px solid var(--p-line);border-radius:22px;padding:12px;margin-top:10px}
+#pw-game .cc-options{display:flex;gap:4px;background:var(--p-bg);padding:4px;border-radius:17px}
+#pw-game .cc-options button{flex:1;padding:5px 2px;font-size:13px;min-height:38px}
+#pw-game .cc-options button[aria-pressed=true]{background:var(--p-green);color:var(--moss);box-shadow:0 2px 3px #54332314}
+#pw-game .cc-maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#pw-game .cc-maps button{padding:4px 6px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px;border:2px solid transparent;background:var(--p-bg)}
+#pw-game .cc-maps .m-model{width:44%;max-width:65px;flex:none}
+#pw-game .cc-maps button[aria-pressed=true]{border-color:var(--p-accent);background:var(--p-peach)}
+#pw-game .cc-scores[data-count='3']{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#pw-game .cc-scores[data-count='3'] .a-side{padding:4px 2px;gap:1px;justify-content:center}
+#pw-game .cc-scores[data-count='3'] .a-pet{width:31%;height:auto}
+#pw-game .cc-scores[data-count='3'] small{font-size:11px}
+#pw-game .cc-scores .p2{background:light-dark(#e5dff7,#5e536d)}
+#pw-game .p2 .ms-sign b,#pw-game :is(.ms-owner,.ms-shopkeeper,.ms-destination)[data-owner='2']{background:#765295;color:#fffbff}
+#pw-game .m-pawn.p2:before{background:#c4acf2;box-shadow:0 .7cqw #71528b,inset 0 0 0 .6cqw #fff7ff}
+@media(max-width:355px){#pw-game .cc-maps button{font-size:12px;padding:3px 1px;gap:0}#pw-game .cc-scores[data-count='3'] .a-side{flex-direction:column;text-align:center}#pw-game .cc-scores[data-count='3'] .a-side>div{max-width:100%}}

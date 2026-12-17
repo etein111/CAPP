@@ -174,7 +174,7 @@ function marketModel(t,level){
     }
     function assets(){
       setPanel('assets');panel.replaceChildren();
-      for(const side of [me,1-me]){
+      for(const side of [me,...g.cash.map((_,i)=>i).filter(i=>i!==me)]){
         const shops=owned(g,side);
         panel.append(el('b','',`${names[side]} · ${shops.length} 家店`),line(`慢行券 ${g.ticket[side]}　免租券 ${g.shield[side]}　建设券 ${g.coupon[side]}　重掷券 ${g.reroll[side]}${g.surge[side]?' · 下次收租 +50%':''}`));
         const list=el('div','m-list');
@@ -184,20 +184,26 @@ function marketModel(t,level){
         }
         panel.append(list);
       }
-      if(playable && g.phase==='roll' && !g.traded && (open(g,0).length||open(g,1).length))panel.append(button('提出交易',offer,'a-primary'));
+      if(playable && g.phase==='roll' && !g.traded && g.cash.some((_,k)=>open(g,k).length))panel.append(button('提出交易',offer,'a-primary'));
       else if(!g.result)panel.append(line('掷骰前可提一次交易。点自家店铺管理资产。'));
     }
-    function offer(){
-      setPanel('offer');panel.replaceChildren(el('b','','和对方换店或买卖'));
+    function offer(target=(me+1)%g.cash.length){
+      if(typeof target!=='number')target=(me+1)%g.cash.length;
+      setPanel('offer');panel.replaceChildren(el('b','',`和${names[target]}换店或买卖`));
+      if(g.cash.length>2){
+        const choices=row();
+        names.forEach((name,k)=>{if(k!==me)choices.append(button(name,()=>offer(k),k===target?'a-primary':'a-choice'));});
+        panel.append(choices);
+      }
       function menu(side,title){
         const node=el('select','a-field');node.setAttribute('aria-label',title);node.append(new Option(`${title} · 不含店铺`,''));
         for(const t of open(g,side))node.append(new Option(`${title} · ${board.title(t,g.level[t.i])} ${g.level[t.i]} 级（${board.value(g,t.i)}）`,t.i));
         panel.append(node);return node;
       }
-      const give=menu(me,'送出'),take=menu(1-me,'换回');
-      const cash=el('input','a-field');cash.type='range';cash.min=-g.cash[1-me];cash.max=g.cash[me];cash.step=1;cash.value=0;cash.setAttribute('aria-label','补差价');
+      const give=menu(me,'送出'),take=menu(target,'换回');
+      const cash=el('input','a-field');cash.type='range';cash.min=-g.cash[target];cash.max=g.cash[me];cash.step=1;cash.value=0;cash.setAttribute('aria-label','补差价');
       const amount=line(''),plot=node=>node.value===''?null:Number(node.value);
-      const send=command('提交给对方',()=>['trade',plot(give),plot(take),+cash.value],'a-primary');
+      const send=command('提交给对方',()=>['trade',plot(give),plot(take),+cash.value,target],'a-primary');
       const update=()=>{amount.textContent=+cash.value===0?'不补差价':`${+cash.value>0?'我付':'对方付'} ${Math.abs(+cash.value)} 枚`;send.disabled=!(give.value||take.value);};
       cash.oninput=give.onchange=take.onchange=update;update();
       panel.append(line('滑动选择差价：左边对方付，右边我付。'),cash,amount,row(button('取消',assets,'a-plain'),send));
@@ -287,7 +293,7 @@ function marketModel(t,level){
       case 'rest':heading(`${title(shop,g.level[here])} · 本次免租`);actions.append(act('结束回合','end'));break;
       case 'buy':
         heading(`${industries[shop.industry].name} · ${title(shop,1)}　底租 ${rent(g,here,1)}`);
-        actions.append(row(act(`买下 −${shop.price}`,'buy','a-primary',g.cash[p]<shop.price),alt('交给对方起拍','auction')));break;
+        actions.append(row(act(`买下 −${shop.price}`,'buy','a-primary',g.cash[p]<shop.price),alt(g.cash.length>2?'公开竞拍':'交给对方起拍','auction')));break;
       case 'auction':{
         const min=g.bid.price+10;
         heading(`${shop.name} · ${g.bid.leader===null?'底价 '+min:names[g.bid.leader]+' 已出 '+g.bid.price}`);

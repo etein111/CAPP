@@ -86,6 +86,7 @@ function mountArcade(token,onState) {
       if(!force && !changed)return;
       if(changed && !area.hidden && (!force||prev))sound.change(prev,g,offline?null:me);
     }
+    if(view==='practice'&&oldState)return;
     if(!area.hidden)render(prev?.id===g?.id && !force ? prev : null);
   }
   async function sync() {
@@ -136,6 +137,8 @@ function mountArcade(token,onState) {
   function go(page) {
     view=page;confirmLeave=false;focusTable=true;showNotice('');render();
   }
+  const companionTable=mountCalicoMarket({token,area,sound,active:()=>view==='practice',
+    enter:()=>go('practice'),back:()=>go('lobby'),render:()=>render()});
   function openGame(kind) {
     selectedKind=kind;
     if(kind==='market'){
@@ -176,6 +179,11 @@ function mountArcade(token,onState) {
     }
     return wrap;
   }
+  function calicoLabel(){
+    const invite=pair.chat?.calico?.invite;
+    if(!invite)return '开局 ›';
+    return invite.waiting&&invite.host!==pair.me?'待加入 ›':'三人桌 ›';
+  }
   function lobby() {
     const g=s.game,count=s.cards.filter(c=>!resolved(c)).length;
     const ongoing=new Set(Arcade.matches(s).filter(game=>!game.result).map(game=>game.kind));
@@ -183,6 +191,10 @@ function mountArcade(token,onState) {
     headline.append(el('h2','','今天玩什么？'),el('small','',`${Object.keys(catalog).length} 款双人游戏 · ${offline?'同屏轮流':'双人同步'}`));
     top.append(headline,button(`约定簿${count?' · '+count:''}`,()=>{cardSection='约定';go('book');},'a-book'));
     area.append(top);
+    const buddy=button('',()=>openCalico(),'cc-lobby');
+    const cat=new Image();cat.src='light/cat-game.webp';cat.alt='';
+    const copy=el('div');copy.append(el('strong','','爪印商街 · 三花陪玩'),el('small','','1+1 单挑  ·  2+1 三人赛'));
+    buddy.append(cat,copy,el('b','cc-lobby-action',calicoLabel()));area.append(buddy);
     if(g) {
       const shortcut=button('',()=>resume(g),'a-resume');shortcut.append(art(g.kind));
       const body=el('div');body.append(el('small','',g.result?'上一局 · '+outcome(g.result.winner):turnText(g)),el('strong','',g.kind==='market'?Market.forGame(g).world.name:catalog[g.kind][0]));
@@ -305,7 +317,7 @@ function mountArcade(token,onState) {
     if(!kind){view='lobby';lobby();return;}
     const [name,cat,tag,time,rule]=catalog[kind];
     if(kind==='market'){
-      area.append(back('商街 · 世界地图'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
+      area.append(back('商街 · 世界地图'),button('三花陪玩 · 1+1 / 2+1',()=>openCalico(null,selectedWorld),'a-choice cc-open-market'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
         choose:id=>{selectedWorld=id;},
         setMode:n=>{selectedMode=n;},resume,controls,rules:rule,
         invite:()=>offer(kind,selectedMode,false),
@@ -505,15 +517,15 @@ function mountArcade(token,onState) {
   }
   function render(previous) {
     if(area.hidden)return;
-    sound.select(view==='table'||view==='intro'?selectedKind:'lobby');
+    sound.select(view==='practice'?'market':view==='table'||view==='intro'?selectedKind:'lobby');
     const old=area.querySelector('input:focus');
     const field=old && {label:old.getAttribute('aria-label'),value:old.value,key:area.dataset.match};
     area.replaceChildren();
     if(!s) {area.append(button('重新连接游乐场',sync,'a-primary'));return;}
     const match=selectedGame(s);
     area.dataset.match=`${match?.id}/${match?.tries?.length}/${match?.guesses?.length}`;
-    ({lobby,book,table,intro})[view](previous);
-    root.classList.toggle('at-table',view==='table');
+    ({lobby,book,table,intro,practice:companionTable.draw})[view](previous);
+    root.classList.toggle('at-table',view==='table'||view==='practice');
     if(field && field.key===area.dataset.match) {
       const input=[...area.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')===field.label);
       if(input){input.value=field.value;input.focus({preventScroll:true});}
@@ -523,7 +535,9 @@ function mountArcade(token,onState) {
   function setPair(next) {
     const first=!pair,rename=pair && (names[0]!==next.cat.name || names[1]!==next.dog.name);
     names=[next.cat.name,next.dog.name];pair=next;
-    MineView.syncCrew(area,pair);
+    MineView.syncCrew(area,pair);companionTable.sync(next);
+    const action=area.querySelector('.cc-lobby-action');
+    if(action&&action.textContent!==calicoLabel())action.textContent=calicoLabel();
     if(offline) {
       if(first||lastRole!==pair.me||rename) {
         receive(localView(),true);
@@ -543,8 +557,8 @@ function mountArcade(token,onState) {
     document.addEventListener('visibilitychange',sync);
   }
   return {setPair,act,sound,book(){cardSection='约定';go('book');},page(){
-    root.classList.toggle('at-table',!area.hidden&&view==='table');
-    if(!area.hidden){tab.classList.remove('has-turn');render();sync();}
+    root.classList.toggle('at-table',!area.hidden&&(view==='table'||view==='practice'));
+    if(!area.hidden){tab.classList.remove('has-turn');render();sync();if(view==='practice')companionTable.refresh();}
     else {
       const station=!document.getElementById('pw-box').hidden;
       sound.select(station?'station':null);

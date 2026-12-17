@@ -4,6 +4,7 @@ from functools import lru_cache
 import argparse, re, threading, time
 import chat
 import stickers
+import calico
 import memory
 import play
 import phone
@@ -30,7 +31,7 @@ FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
-for f in ('together.js','duet.js','station.js','station-view.js','station.css','station.webp','treasures.webp','bubble-stamps.svg',
+for f in ('calico.js','calico-games.js','calico.css','together.js','duet.js','station.js','station-view.js','station.css','station.webp','treasures.webp','bubble-stamps.svg',
           'memory.css','memory.js','memory-graph.js','memory-index.js',
           'companions.js','companion-art.js','companion-crayon.webp','companion-room.js','companion-view.js','companions.css',
           'pastry-rules.js','pastry-view.js','pastry.css','lock-view.js','lock.css',
@@ -95,7 +96,8 @@ class AppServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False):
         if code==200 and self.command in ('PUT','POST') and self.path in (
-                '/api/messages','/api/play','/api/status','/api/memory','/api/stickers/import','/api/stickers/upload'):
+                '/api/messages','/api/play','/api/status','/api/memory','/api/stickers/import','/api/stickers/upload',
+                '/api/calico','/api/calico/game'):
             changed(self.server)
         self.send_response(code);self.send_header('Content-Type',mime)
         if code!=304:self.send_header('Content-Length',str(len(body)))
@@ -137,6 +139,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get('Authorization')!='Bearer install':return self.reply(401)
             return self.reply(200,json.dumps({'me':phone.identify(self.headers,self.server.tokens)}).encode())
         if path.startswith('/api/stickers'):return stickers.request(self,False)
+        if path in ('/api/calico','/api/calico/game'):return calico.request(self,False)
         if path=='/api/memory':return memory.request(self,False)
         if path=='/api/play':return play.request(self,False)
         if path=='/api/status':return self.status(False)
@@ -170,6 +173,7 @@ class Handler(BaseHTTPRequestHandler):
             return home_widget.request(self,self.path.rsplit('/',1)[1])
         if self.path=='/api/push':return notifications.request(self,True)
         if self.path=='/api/pair':return phone.pair(self)
+        if self.path in ('/api/calico','/api/calico/game'):return calico.request(self,True)
         if self.path=='/api/memory':return memory.request(self,True)
         if self.path=='/api/play':return play.request(self,True)
         if self.path not in ('/api/messages','/api/messages/read','/api/messages/recall'):return self.reply(404)
@@ -194,10 +198,13 @@ class Handler(BaseHTTPRequestHandler):
             with sqlite3.connect(self.server.db) as db:
                 if write and url.path!='/api/messages':
                     result=chat.action(db,me,url.path.rsplit('/',1)[1],raw)
+                    if url.path.endswith('/recall'):
+                        db.execute('DELETE FROM calico WHERE id=?',(json.loads(raw)['id'],))
                     created=False
                 elif write:
                     result=chat.send(db,me,raw)
                     created=db.total_changes>0
+                    ask=created and calico.enqueue(db,result)
                 elif url.path=='/api/messages/recalled':
                     match=re.fullmatch('after=([0-9]{1,18})',url.query)
                     if not match:raise ValueError
@@ -206,6 +213,7 @@ class Handler(BaseHTTPRequestHandler):
                 elif url.path=='/api/messages':
                     db.execute('BEGIN')
                     result=chat.history(db,url.query)
+                    calico.attach(db,result['items'])
                 else:
                     match=re.fullmatch('/api/messages/([0-9]{1,18})/(image|thumb)',url.path)
                     if not match:return self.reply(404)
@@ -220,6 +228,7 @@ class Handler(BaseHTTPRequestHandler):
         if write and url.path!='/api/messages' and db.total_changes:
             changed(self.server)
         if write and created:
+            if ask:calico.wake(self.server,changed)
             notifications.notify(self.server,me)
         self.reply(200,json.dumps(result,ensure_ascii=False,separators=(',',':')).encode())
 
@@ -285,6 +294,7 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute('INSERT INTO room_positions VALUES (?,?,?,?)',(me,*data['position']))
             if not db.in_transaction:db.execute('BEGIN')
             summary=chat.status(db,me)
+            summary['calico']=calico.summary(db,me)
             summary['stickers']=db.execute('SELECT max(id) FROM stickers').fetchone()[0] or 0
             read=[v for v, in db.execute('SELECT version FROM release_reads WHERE role=?',(me,))]
             pair={p:{'name':n,'pose':s} for p,n,s in db.execute('SELECT role,name,pose FROM pets')}
@@ -322,10 +332,13 @@ def create(host,port,dbfile,*,managed=False):
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()
+    server.calico_lock=threading.Lock()
+    server.calico_running=False
     server.sticker_importer=stickers.Importer()
     with sqlite3.connect(dbfile) as db:
         stickers.init(db)
         chat.init(db)
+        calico.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS release_reads(role TEXT, version TEXT, PRIMARY KEY(role, version))')
         memory.init(db)
         play.init(db)

@@ -1,7 +1,12 @@
 // Effects consume the last confirmed action only. Reopening a table or catching
 // up across multiple moves must never play a payment against the wrong balance.
 const MarketFX=(()=>{
-  const {el,pet}=Tables;
+  const {el}=Tables;
+  function pet(g,p){
+    const role=g.players?.[p];
+    if(role!=='bot')return Tables.pet(role?Number(role==='dog'):p);
+    const img=el('img','a-pet cc-cat');img.alt='三花';img.src='light/cat-game.webp';return img;
+  }
   const signed=n=>n>0?'+'+n:'−'+Math.abs(n);
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function fresh(g,previous){
@@ -19,7 +24,7 @@ const MarketFX=(()=>{
     tag.dataset.owner=p;
     if(p===-1)tag.append(el('b','','待售 · '+Market.forGame(g).map[i].price));
     else{
-      tag.append(pet(p),el('b','',names[p]));
+      tag.append(pet(g,p),el('b','',names[p]));
       if(g.lien[i])tag.classList.add('mortgaged');
     }
     return tag;
@@ -64,7 +69,8 @@ const MarketFX=(()=>{
     if(entries.length)amounts.forEach((value,p)=>display(p,value));
     function status(text){pad.querySelector('.m-actions').dataset.busy=text;}
     function coins(p,amount,transfer){
-      const start=transfer?1-p:(amount>0?0.5:p),end=amount>0?p:0.5;
+      const x=i=>i/(g.cash.length-1);
+      const start=transfer?x(transfer.from):(amount>0?0.5:x(p)),end=amount>0?x(p):0.5;
       for(let j=0;j<6;j++){
         const coin=el('span','mx-coin','★');coin.setAttribute('aria-hidden','true');area.append(coin);
         const from=23+54*start,to=23+54*end,lift=amount>0?1:-1;
@@ -81,17 +87,18 @@ const MarketFX=(()=>{
       if(!list.length||!pad.isConnected)return;
       const sums=amounts.map((_,p)=>list.reduce((v,e)=>v+e.delta[p],0));
       const title=list.map(e=>e.label).join(' · ');
-      const transfer=sums[0]*sums[1]<0;
+      const from=sums.findIndex(n=>n<0);
+      const transfer=from>=0&&sums.some(n=>n>0)?{from}:null;
       const panel=el('div','mx-bill');panel.setAttribute('role','status');
       panel.append(el('b','',title));
       const rows=el('div');panel.append(rows);
       const chips=[];
-      for(const p of [0,1]){
+      for(const p of amounts.keys()){
         const n=sums[p];if(!n)continue;
         const cls=n>0?'income':'expense';
         const chip=el('b','mx-delta '+cls,signed(n));sides[p].append(chip);chips.push(chip);
         sides[p].classList.add(cls);
-        const row=el('span',cls);row.append(pet(p),el('b','',names[p]),el('strong','',signed(n)));rows.append(row);
+        const row=el('span',cls);row.append(pet(g,p),el('b','',names[p]),el('strong','',signed(n)));rows.append(row);
         if(!embedded && (!transfer||n>0))coins(p,n,transfer);
       }
       if(!embedded){area.append(panel);status(title);}
@@ -103,7 +110,7 @@ const MarketFX=(()=>{
           if(!pad.isConnected){done();return;}
           const t=Math.min(1,Math.max(0,(now-begin)/595));
           const ratio=1-(1-t)**3;
-          for(const p of [0,1]){
+          for(const p of amounts.keys()){
             const before=previous.score[p]+amounts[p]-previous.cash[p];
             const after=list.at(-1)===entries.at(-1)?g.score[p]:before+sums[p];
             display(p,amounts[p]+Math.round(sums[p]*ratio),before+Math.round((after-before)*ratio));
@@ -123,7 +130,7 @@ const MarketFX=(()=>{
       const text=g.debt&&action.event!=='travel'?`待付 ${g.debt.amount} 枚 · 还没扣款`:record.label;
       const stage=el('div','mx-event '+style);stage.setAttribute('role','status');
       const art=el('div','mx-art');
-      if(style==='photo'||style==='picnic')art.append(pet(0),pet(1));
+      if(style==='photo'||style==='picnic')art.append(...g.cash.map((_,p)=>pet(g,p)));
       else if(style==='gift'||style==='rail'||style==='fair')art.append(sprite('tokens',{gift:4,rail:2,fair:3}[style]));
       else art.append(sprite('postcards',record.id));
       particles(stage,style);
@@ -136,11 +143,11 @@ const MarketFX=(()=>{
       const panel=el('div','mx-transfer');panel.append(el('strong','','交易成交 · 新店主'));
       for(const i of action.trade){
         const row=el('div');
-        row.append(marketModel(Market.forGame(g).map[i],g.level[i]),el('b','',Market.forGame(g).map[i].name),pet(previous.owner[i]),el('span','','→'),owner(g,i,names));panel.append(row);
+        row.append(marketModel(Market.forGame(g).map[i],g.level[i]),el('b','',Market.forGame(g).map[i].name),pet(g,previous.owner[i]),el('span','','→'),owner(g,i,names));panel.append(row);
       }
       area.append(panel);status('店铺过户');sound.effect('lock');await wait(1280);panel.remove();
     }
     return {scene,changeOwner,home:()=>cash(entries.slice(0,action.home||0)),balance:embedded=>cash(entries.slice(action.home||0),embedded)};
   }
-  return {mount,owner,flip,fresh,animating};
+  return {mount,owner,flip,fresh,animating,pet};
 })();
