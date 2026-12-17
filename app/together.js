@@ -12,10 +12,13 @@ const Together=(()=>{
     if(act==='sleep')return [1,p?64:36,56];
     return [act==='idle'?0:actions.findIndex(list=>list.includes(act)),p?69:31,act==='idle'?81:77];
   }
-  function world([r,u,v]){
+  function world([r,u,v,facing]){
     const [x,y,w,h]=floors[r];
     if(r===1&&v===56)return [u<50?242:348,255];
-    return [x+w*u/100,y+h*(.16+.69*(v-62)/32)];
+    const a=x+w*u/100,b=y+h*(.16+.69*(v-62)/32);
+    if(facing!==undefined)return [a,b]; // furniture has a fourth field
+    // Positions are foot anchors, not the outer edges of the dressed sprite.
+    return [Math.max(96,Math.min(918,a)),Math.min(1494,b)];
   }
   function close(a,b){
     if(a[0]!==b[0])return false;

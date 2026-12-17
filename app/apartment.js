@@ -92,9 +92,14 @@ function mountApartment(root,art){
   const walks=[[],[]];
   const address=p=>Together.address(pair,p);
   const occupied=(items,r,x,y)=>items.some((pt,i)=>pt&&i!==8&&pt[0]===r&&Math.abs(x-pt[1])<18&&Math.abs(y-pt[2])<12);
+  function separated(point,other){
+    if(!other||other[0]!==point[0])return true;
+    const [x,y]=world(point),[a,b]=world(other);
+    return Math.hypot(x-a,(y-b)*.88)>=(point[0]===0?155:138);
+  }
   function nearest(r,x,y,other){
     const items=state?layout(state.life).items:[];
-    const free=(u,v)=>!occupied(items,r,u,v)&&(!other||other[0]!==r||Math.abs(u-other[1])>=25||Math.abs(v-other[2])>=21);
+    const free=(u,v)=>!occupied(items,r,u,v)&&separated([r,u,v],other);
     x=clamp(x,14,86);y=clamp(y,62,92);
     if(free(x,y))return [r,x,y];
     let best,dist=Infinity;
@@ -168,8 +173,8 @@ function mountApartment(root,art){
     for(let u=14;u<=86;u+=2)for(let v=62;v<=92;v+=2){
       const pt=[r,u,v];
       if(!Together.close(pt,other)||occupied(items,r,u,v))continue;
-      if(Math.abs(u-other[1])<25&&Math.abs(v-other[2])<21)continue;
-      const [a,b]=world(pt),score=Math.abs(Math.abs(a-x)-(r===0?152:129))+Math.abs(b-y)+(me===(a>x?1:0)?0:8);
+      if(!separated(pt,other))continue;
+      const [a,b]=world(pt),score=Math.abs(Math.abs(a-x)-(r===0?164:145))+Math.abs(b-y)+(me===(a>x?1:0)?0:8);
       if(score<best){best=score;target=pt}
     }
     if(target)move('idle',target);else note('旁边放不下两个人了，挪一挪家具吧。');
@@ -384,11 +389,11 @@ function mountApartment(root,art){
     if(pair&&pair.me!==next.me){draft=drag=null;showMap(false)}
     pair=next;me=Number(next.me==='dog');paint();
     if(!fresh||draft||garden||event.room!==current||next.duetAge>3800||document.hidden||!root.getClientRects().length)return;
-    const delay=Math.max(0,...walks.flat().map(a=>a.playState==='running'?a.effect.getComputedTiming().endTime-a.currentTime:0));
+    const arrival=Promise.all([...walks.flat(),pan].filter(a=>a?.playState==='running').map(a=>a.finished));
     const points=lastPoints.map(world),[x,y,w]=views[current],size=current===0?202:178;
-    const cx=clamp((points[0][0]+points[1][0])/2,x+size,x+w-size);
-    const cy=clamp((points[0][1]+points[1][1])/2,y+size*1.45,y+w*aspect-36);
-    duet.play({event,pair,points,cx,cy,size,delay,stopped});
+    const cx=clamp((points[0][0]+points[1][0])/2,x+size*1.23,x+w-size*1.23);
+    const cy=clamp((points[0][1]+points[1][1])/2,y+size*1.5,y+w*aspect-size*.29);
+    duet.play({event,pair,points,cx,cy,size,arrival,stopped});
     controls();
   }
   function furnish(s,send,openShop){
