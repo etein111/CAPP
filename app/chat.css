@@ -43,10 +43,15 @@ body:has(#chat[open]) {overflow:hidden}
 #chat [data-older],#chat [data-latest] {font-size:13px;color:var(--p-accent);align-self:center;display:block;margin:0 auto}
 #chat .chat-bottom {padding:9px 9px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--p-line);background:var(--p-paper)}
 #chat .chat-compose {display:grid;grid-template-columns:44px minmax(0,1fr) 44px 58px;align-items:end;gap:2px}
-#chat .chat-input {max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;min-width:0;font-family:inherit;font-size:16px;line-height:24px;padding:9px 10px;border-radius:15px;color:var(--p-ink);background:var(--p-bg);border:1px solid var(--p-line);max-height:98px;min-height:44px;box-sizing:border-box}
-#chat .chat-input:empty::before {content:attr(aria-placeholder);color:var(--p-muted);pointer-events:none}
+#chat .chat-field {position:relative;min-width:0}
+#chat .chat-input,#chat .chat-face-preview {display:block;width:100%;white-space:pre-wrap;overflow-wrap:anywhere;overflow-y:auto;min-width:0;font-family:inherit;font-size:16px;line-height:24px;padding:9px 10px;border-radius:15px;color:var(--p-ink);background:var(--p-bg);border:1px solid var(--p-line);max-height:98px;min-height:44px;box-sizing:border-box}
+#chat .chat-input {appearance:none;-webkit-user-select:text;user-select:text;resize:none;margin:0;field-sizing:content}
+#chat .chat-input::placeholder {color:var(--p-muted)}
 #chat .chat-input:focus {outline:2px solid var(--p-accent);outline-offset:-2px}
-#chat .chat-input .face {width:23px;height:23px;vertical-align:-5px}
+#chat .chat-face-preview {position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#chat .chat-face-preview .face {width:23px;height:23px;vertical-align:-5px}
+#chat .chat-retry {display:flex;align-items:center;color:var(--p-accent);font-size:13px}
+#chat .chat-retry span {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #chat .chat-compose button[type=submit] {color:var(--p-accent-ink);background:var(--p-accent);border-radius:14px;font-weight:600;font-size:14px}
 #chat button:disabled {opacity:.48;cursor:default}
 #chat [data-chat-error]:not(:empty) {font-size:13px;color:var(--p-accent);padding:5px 9px 10px}
