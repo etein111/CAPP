@@ -136,6 +136,8 @@ function launchPresence(onPair,token=''){
   const updateWidget=widgetGuide(token);
   const listen=store.listen;
   store.listen=fn=>listen(pair=>{
+    const preview=document.querySelector('#preview-bar span');
+    if(preview)preview.textContent=`测试版 · ${pair[pair.me].name}视角`;
     document.getElementById('both-now').hidden=false;
     updatePetAvatars(pair);onPair(pair,token,store);chat.setPair(pair);fn(pair);
     updateWidget(pair);

@@ -69,6 +69,26 @@ class PhoneTest(unittest.TestCase):
         self.call('/api/pair',body=expired,expect=401)
         self.call('/api/pair','install',body='x',expect=400)
 
+    def test_preview_and_live_pairing_can_coexist_on_same_hostname(self):
+        from phone_preview import PreviewHandler
+        live=self.enroll('cat')
+        self.app.RequestHandlerClass=PreviewHandler
+        self.call('/api/status','phone-cat',live,expect=401)
+        self.call('/api/status','phone-dog',expect=401)
+        preview=self.enroll('dog')
+        self.assertTrue(preview.startswith('capp_preview_device='))
+        both=live+'; '+preview
+        for role in ('cat','dog'):
+            body,_=self.call('/api/status','phone-'+role,both)
+            self.assertEqual(json.loads(body)['me'],role)
+        self.assertEqual(json.loads(self.call('/manifest.webmanifest')[0])['name'],'小窝测试版')
+        self.assertIn(b'preview-bar',self.call('/')[0])
+        self.app.RequestHandlerClass=server.Handler
+        self.call('/api/status','phone-dog',preview,expect=401)
+        self.call('/api/status','phone-dog',both,expect=401)
+        self.call('/api/status','phone-cat',both)
+        self.assertNotIn(b'preview-bar',self.call('/')[0])
+
     def ticket(self,role):
         raw,_=self.call('/api/widget/issue','phone-'+role,self.enroll(role),body='')
         return json.loads(raw)['ticket']

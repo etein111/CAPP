@@ -91,6 +91,11 @@ class AppServer(ThreadingHTTPServer):
     request_queue_size = 256
 
 class Handler(BaseHTTPRequestHandler):
+    device_cookie='capp_device'
+
+    def homepage(self, file):
+        return file.read_text(encoding='utf-8')
+
     def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False):
         if code==200 and self.command in ('PUT','POST') and self.path in (
                 '/api/messages','/api/play','/api/status','/api/memory'):
@@ -133,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
                 return  # Backgrounding Safari cancels a pending wait.
         if path=='/api/pair':
             if self.headers.get('Authorization')!='Bearer install':return self.reply(401)
-            return self.reply(200,json.dumps({'me':phone.identify(self.headers,self.server.tokens)}).encode())
+            return self.reply(200,json.dumps({'me':phone.identify(self.headers,self.server.tokens,self.device_cookie)}).encode())
         if path=='/api/memory':return memory.request(self,False)
         if path=='/api/play':return play.request(self,False)
         if path=='/api/status':return self.status(False)
@@ -143,7 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/':
             # Pin every startup file to this release, even for an already-installed PWA.
             html = re.sub(r'((?:src|href)="[\w-]+\.(?:js|css))"',
-                          rf'\1?v={deployment.VERSION}"', f.read_text(encoding='utf-8'))
+                          rf'\1?v={deployment.VERSION}"', self.homepage(f))
             body=html.encode()
             zipped=accepts_gzip(self.headers.get('Accept-Encoding',''))
             return self.reply(200, gzip.compress(body) if zipped else body, 'text/html; charset=utf-8',compressed=zipped,vary=True)
@@ -174,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
     def identity(self):
         auth=self.headers.get('Authorization','')
         if auth in ('Bearer phone-cat','Bearer phone-dog'):
-            role=phone.identify(self.headers,self.server.tokens)
+            role=phone.identify(self.headers,self.server.tokens,self.device_cookie)
             return role if auth=='Bearer phone-'+str(role) else None
         return next((p for p,k in self.server.tokens.items() if secrets.compare_digest(auth.encode(),('Bearer '+k).encode())),None)
 

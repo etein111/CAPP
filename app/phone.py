@@ -15,14 +15,14 @@ def code(key, day):
     return signature(key, f'capp-install:{day}')[:12]
 
 
-def identify(headers, tokens):
+def identify(headers, tokens, cookie_name='capp_device'):
     # The cookie by itself never authenticates a browser request. Cross-origin
     # forms cannot supply our explicit authorization header.
     try:
         cookies = SimpleCookie(headers.get('Cookie', ''))
     except CookieError:
         return None
-    value = cookies.get('capp_device')
+    value = cookies.get(cookie_name)
     if value and re.fullmatch('[A-Z2-7]{52}',value.value):
         for role, key in tokens.items():
             if hmac.compare_digest(value.value, signature(key, 'capp-device:v1')):
@@ -45,7 +45,7 @@ def pair(handler):
         if any(hmac.compare_digest(entered,code(key,d)) for d in (today,today-1)):
             # iOS 17.2+ copies first-party cookies to a new Home Screen app,
             # but does not normally copy Safari's localStorage.
-            cookie = ('capp_device=' + signature(key, 'capp-device:v1') +
+            cookie = (handler.device_cookie + '=' + signature(key, 'capp-device:v1') +
                       '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=31536000')
             return handler.reply(200,json.dumps({'me':role}).encode(),cookie=cookie)
     return handler.reply(401)

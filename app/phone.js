@@ -160,6 +160,8 @@ async function phoneSession(ready) {
   const title=dialog.querySelector('h2'), standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
   const params=new URLSearchParams(location.hash.slice(1));
   const invite=params.get('pair');
+  const preview=document.getElementById('preview-bar');
+  const homeName=preview?'小窝测试版':'我们的小窝';
   if (invite) history.replaceState(null,'','/?app=1');
   if ('serviceWorker' in navigator && location.protocol==='https:') {
     navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(()=>{});
@@ -180,7 +182,7 @@ async function phoneSession(ready) {
     }finally{clearTimeout(timer);}
   }
   function ask(message){
-    title.textContent='回到我们的小窝';
+    title.textContent='回到'+homeName;
     error.textContent=message;form.hidden=false;
     if(!dialog.open)dialog.showModal();
   }
@@ -209,7 +211,7 @@ async function phoneSession(ready) {
           if((await check())!==role)return ask('无法保存身份，请使用 Safari 打开专属链接并允许 Cookie。');
           paired=true;
         }else if(fromLink)role=await check();
-        if(!role)return ask(valid?'配对码有误或已过期，请在 Mac 上重新打开手机测试。':'配对链接不完整，请输入你的配对码。');
+        if(!role)return ask(valid?(preview?'请使用最新的测试版配对码。':'配对码有误或已过期，请在 Mac 上重新打开手机测试。'):'配对链接不完整，请输入你的配对码。');
       }
       if(!role)return ask('');
     } catch {
@@ -225,13 +227,25 @@ async function phoneSession(ready) {
     status.textContent='正在同步小窝…';
     if(!standalone){
       help.hidden=false;guide.hidden=false;
-      title.textContent='欢迎回到我们的小窝';
+      title.textContent='欢迎回到'+homeName;
       if(paired){
         const pin=document.createElement('strong');
         pin.textContent=code.match(/.{4}/g).join(' ');
         guide.querySelector('[data-code]').replaceChildren('如果从桌面打开时需要配对，请输入：',pin);
         dialog.showModal();
       }
+    }
+    if(preview){
+      // Use per-tab state so Safari and the installed app can play opposite sides.
+      const key='capp.preview.side',button=preview.querySelector('button');
+      if(paired)sessionStorage.removeItem(key);
+      const side=sessionStorage.getItem(key);
+      if(side==='cat'||side==='dog')role=side;
+      preview.hidden=false;
+      button.onclick=()=>{
+        sessionStorage.setItem(key,role==='cat'?'dog':'cat');
+        location.reload();
+      };
     }
     ready('phone-'+role);
   }
