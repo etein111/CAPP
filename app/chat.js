@@ -402,6 +402,7 @@ function mountChat(token) {
   }
   function setQuote(item){
     quote=item;clientId=null;reply.hidden=!item;
+    updatePhotoHint();
     const preview=reply.querySelector('div');preview.replaceChildren();
     if(item)writeMessage(preview,excerpt(item));
   }
@@ -419,6 +420,7 @@ function mountChat(token) {
     if(node)node.replaceWith(tombstone({sender:node.classList.contains('mine')?me:other}));
     for(const b of log.querySelectorAll(`[data-quote="${id}"]`)){
       b.disabled=true;b.textContent='原消息已撤回';
+      if(b.dataset.vision)log.querySelector(`[data-calico="${b.dataset.vision}"]`)?.remove();
     }
     if(Number(view.dataset.id)===id)view.close();
     for(const [url,key] of urls)if(key===id){URL.revokeObjectURL(url);urls.delete(url);}
@@ -481,6 +483,7 @@ function mountChat(token) {
     bubble.className = 'bubble';
     if(item.quote&&!inMemory){
       const b=document.createElement('button');b.className='quote';b.dataset.quote=item.quote.id;
+      if(item.quote.hasImage&&!item.hasImage)b.dataset.vision=item.id;
       writeMessage(b,excerpt(item.quote));b.disabled=!!item.quote.recalled||removed.has(item.quote.id);
       b.onclick=()=>jump(item.quote.id);bubble.append(b);
     }
@@ -518,7 +521,8 @@ function mountChat(token) {
     for (const message of items) {
       if (!prev || message.sentAt-prev.sentAt > 300000) fragment.append(timestamp(message));
       fragment.append(row(message));
-      if(message.calico&&!removed.has(message.id))fragment.append(calico.reply(message.calico));
+      const lostPhoto=!message.hasImage&&message.quote?.hasImage&&removed.has(message.quote.id);
+      if(message.calico&&!lostPhoto&&!removed.has(message.id))fragment.append(calico.reply(message.calico));
       prev=message;
     }
     if (prepend) {
@@ -601,6 +605,11 @@ function mountChat(token) {
     }
   }
   const mention=q('#calico-mention'),web=q('#calico-web');
+  function updatePhotoHint(){
+    const photo=draftImage||quote?.hasImage;
+    input.setAttribute('aria-placeholder',token&&photo?'@三花 问问这张图…':'说点什么…');
+    web.querySelector('strong').textContent=photo?'识图 · 联网搜索':'联网搜索';
+  }
   function setWeb(enabled){
     web.setAttribute('aria-checked',String(enabled));
     web.querySelector('small').textContent=enabled?'已开启':'已关闭';
@@ -674,7 +683,7 @@ function mountChat(token) {
     const img = attachment.querySelector('img');
     if (draftImage) URL.revokeObjectURL(img.src);
     img.removeAttribute('src'); attachment.hidden=true;
-    draftImage = null; clientId = null; updateSend();
+    draftImage = null; clientId = null; updatePhotoHint();updateSend();
   }
   function clearDraft() {
     setQuote(null);input.replaceChildren();caret=null;draftText='';clearAttachment();toggleFaces(false);error('');
@@ -744,7 +753,7 @@ function mountChat(token) {
       if (role!==me) return;
       clearAttachment();draftImage=blob;
       attachment.querySelector('img').src=URL.createObjectURL(blob);
-      attachment.hidden=false;error('');bottom();
+      attachment.hidden=false;updatePhotoHint();error('');bottom();
     } catch {error('这张照片无法打开，请换一张 32 MB 以内的图片。');}
     finally {preparing=false;updateSend();}
   }

@@ -1,4 +1,6 @@
 """Exercise the companion over authenticated HTTP with temporary chat storage."""
+import base64
+import io
 import threading
 import time
 import unittest
@@ -7,6 +9,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import calico
 import test_chat
+from PIL import Image
+
+
+def photo(color):
+    buf=io.BytesIO()
+    Image.new('RGB',(120,120),color).save(buf,'JPEG')
+    return base64.b64encode(buf.getvalue()).decode()
 
 
 class CalicoTest(unittest.TestCase):
@@ -112,6 +121,36 @@ class CalicoTest(unittest.TestCase):
         self.call('cat',data=dict(self.draft(5,'@三花 你好'),webSearch='false'),expect=400)
         self.assertEqual(complete.call_count,1)
         search.assert_not_called()
+
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.complete',return_value={'text':'图片描述','query':'不应搜索'})
+    @patch('calico.search')
+    def test_vision_requires_mention_and_recall_clears_derived_answers(self,search,complete,key):
+        red,blue=photo('red'),photo('blue')
+        self.call('cat',data=self.draft(1,'私人照片',red))
+        self.call('dog',data=dict(self.draft(2,'@三花 看图'),replyTo=1))
+        self.assertEqual(self.response(2)['kind'],'vision')
+        self.assertEqual(complete.call_count,1)
+        self.assertEqual(complete.call_args.kwargs['image'],base64.b64decode(red))
+        self.assertNotIn('私人照片',str(complete.call_args.args[1]))
+        self.call('dog',data=dict(self.draft(3,'＠三花',blue),replyTo=1))
+        self.assertEqual(self.response(3)['text'],'图片描述')
+        self.assertEqual(complete.call_args.kwargs['image'],base64.b64decode(blue))
+        self.call('cat','/api/messages/recall',{'id':1})
+        items=self.call('dog')['items']
+        self.assertNotIn('calico',items[1])
+        self.assertEqual(items[2]['calico']['kind'],'vision')
+        search.assert_not_called()
+
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.complete',side_effect=[{'text':'熊猫','query':'大熊猫 食物'},{'text':'竹子 [1]'}])
+    @patch('calico.search',return_value=[dict(title='科普',url='https://example.org',snippet='竹子')])
+    def test_vision_search_only_sends_keywords(self,search,complete,key):
+        self.call('cat',data=dict(self.draft(1,'@三花 这是什么？吃什么？',photo('white')),webSearch=True))
+        self.assertEqual(self.response(1)['text'],'竹子 [1]')
+        search.assert_called_once_with('大熊猫 食物')
+        self.assertIn('image',complete.call_args_list[0].kwargs)
+        self.assertNotIn('image',complete.call_args.kwargs)
 
     def test_solo_separation_three_seats_join_and_turns(self):
         route='/api/calico/game'
