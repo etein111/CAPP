@@ -49,7 +49,11 @@ function mountArcade(token,onState) {
         const body=await res.json().catch(()=>({}));
         throw Error(body.error||'小窝暂时没连上，请稍后重试。');
       }
-      return res.json();
+      const state=await res.json();
+      // Correct substantial phone clock drift for shared, time-based room activity.
+      const offset=Date.parse(res.headers.get('Date'))+500-Date.now();
+      if(Number.isFinite(offset)&&Math.abs(offset)>1500)state.clockOffset=offset;
+      return state;
     } catch(e) {
       if(e.name==='AbortError'||e.name==='TypeError')throw Error('连接暂时中断，正在重新同步…');
       throw e;
