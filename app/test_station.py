@@ -107,3 +107,36 @@ class StationTest(unittest.TestCase):
         self.assertTrue(all(i<6 for i in state['collection']))
         for suit in range(9,15):
             self.act('dress',0,suit,suit,suit,op='life')
+
+    def test_bubbles_shared_draws_independent_choices_and_old_wallet(self):
+        self.act('box',0)
+        self.act('box',3,expect=400)  # only three coins left
+        with sqlite3.connect(self.path) as db:
+            state=json.loads(db.execute('SELECT state FROM arcade').fetchone()[0])
+            wallet=state['station']
+            suit=wallet['album'][0]
+            wallet.pop('bubbles',None)
+            wallet['tickets']=wallet['tickets'][:22]
+            wallet['coins']=42
+            db.execute('UPDATE arcade SET state=?',(json.dumps(state),))
+        self.act('bubble',suit,expect=400)
+        self.act('bubble',22,expect=400)
+        self.act('craft',22,expect=400)
+        first=self.act('box',3)['station']
+        self.assertEqual(first['bubbles'],[None,None])
+        self.assertEqual((first['coins'],first['log'][0]['coins']),(36,-6))
+        a=first['log'][0]['item']
+        self.act('bubble',a)
+        self.act('bubble',a,0,user='dog',expect=400)
+        self.assertEqual(self.act('bubble',a,user='dog')['station']['bubbles'],[a,a])
+        for _ in range(5):
+            w=self.act('box',3,user='dog')['station']
+        self.assertEqual(sorted(w['album']),[suit,*range(22,28)])
+        b=w['log'][0]['item']
+        self.act('bubble',b,user='dog')
+        self.act('box',3,expect=400)
+        self.tearDown();self.start_server()
+        for role in ('cat','dog'):
+            w=self.call(role,'/api/play')['station']
+            self.assertEqual((w['coins'],w['spins'],w['bubbles']),(6,0,[a,b]))
+        self.assertEqual(self.act('bubble',None)['station']['bubbles'],[None,b])

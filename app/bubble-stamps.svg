@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="40" viewBox="0 0 288 40" fill="#fff9e8" stroke="#754639" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <g id="face" stroke="none">
+      <path d="M-12 2a3 2 0 1 0 6 0a3 2 0 1 0-6 0m18 0a3 2 0 1 0 6 0a3 2 0 1 0-6 0" fill="#ff9994"/>
+      <g fill="#56332b"><ellipse cx="-6" cy="-1" rx="1.8" ry="2.4"/><ellipse cx="6" cy="-1" rx="1.8" ry="2.4"/></g>
+      <path d="M-5.8-2h.1m12 0h.1" stroke="white" stroke-width="1.3"/>
+    </g>
+    <path id="shine" d="M0-5Q1-1 4 0Q1 1 0 5Q-1 1-4 0Q-1-1 0-5Z" fill="#ffdb62" stroke="#b86d38" stroke-width="1.4"/>
+  </defs>
+  <!-- Buttered toast, with two ears peeking out of the crust. -->
+  <g transform="translate(23 21) rotate(-8)">
+    <path fill="#eead59" d="M-15-3C-24-14-8-19 0-15C12-19 23-12 15-3L15 10Q15 15 9 15H-10Q-15 15-15 10Z"/>
+    <path d="M-12-3Q-12-15-5-9Q-4-14 0-11Q4-14 5-9Q12-15 12-3Q17 0 13 4Q16 9 9 10Q0 14-9 10Q-16 9-13 4Q-17 0-12-3Z" fill="#ffc581" stroke-width="1.7"/>
+    <path d="M-10-4L-9-9L-6-6M10-4L9-9L6-6" fill="#ae704d" stroke="none"/>
+    <path d="M-11 3Q-8 0-4 3Q0-1 4 3Q8 0 11 3Q16 10 0 11Q-16 10-11 3Z" stroke="none"/>
+    <path d="M-7-3l2 1M7-3L5-2" stroke="#fff6df"/>
+    <use href="#face" y="2"/><ellipse cy="3" rx="2" ry="1.3" fill="#553427" stroke="none"/>
+    <path d="M-1 6Q1 12 3 5" fill="#ff8a86" stroke-width="1.2"/><path d="M-3 5Q-1 7 0 4Q1 7 3 5" fill="none" stroke-width="1.3"/>
+    <use href="#shine" x="18" y="-9"/>
+  </g>
+  <!-- Piglet in a peach hood. -->
+  <g transform="translate(72 22) rotate(6)">
+    <path d="M0-9Q-6-21-15-18Q-14-9 0-9M-1-10Q2-21 11-20Q10-12-1-10" fill="#9ed675" stroke="#577852"/>
+    <path d="M-1 15C-30 9-18-18 0-11C19-18 27 10-1 15Z" fill="#ff99a2"/>
+    <path d="M-12-1Q-17-14-6-6Q0-8 6-6Q17-14 12-1C18 15-18 15-12-1Z" fill="#ffe6d9" stroke-width="1.7"/>
+    <use href="#face" y="2"/><ellipse rx="4.6" ry="3.1" cy="5" fill="#f9979e" stroke-width="1.5"/>
+    <path d="M-1.4 4.6v.8m3-.8v.8" stroke-width="1.3"/>
+    <path d="M-17-9q-6-7-7 0q1 3 7 5q7-6 3-8q-2-1-3 3Z" transform="translate(1 -1) scale(.9)" fill="#ff787e" stroke-width="1.5"/>
+  </g>
+  <!-- Strawberry shortcake. -->
+  <g transform="translate(120 22) rotate(-7)">
+    <rect x="-15" y="-2" width="30" height="16" rx="4" fill="#ffdb8f"/>
+    <path d="M-14 6H14" stroke="#f97779" stroke-width="4"/>
+    <path d="M-15 4C-22 0-13-9-7-8Q0-16 8-8C17-8 21 4 14 5Q9 6 7 3Q1 9-5 4Q-11 8-15 4Z"/>
+    <path d="M-6-8Q0-25 6-9Q7-3 0-3Q-7-3-6-8Z" fill="#ff666f"/>
+    <path d="M-5-16L0-14 5-16" stroke="#719d53" stroke-width="3"/><path d="M-2-10h.2M2-8h.2" stroke="#fff8bc"/>
+    <use href="#face" y="5"/><path d="M-2 8q2 3 4 0" fill="none" stroke-width="1.6"/>
+    <use href="#shine" x="16" y="-9"/>
+  </g>
+  <!-- A clover sealed in a love letter. -->
+  <g transform="translate(168 24) rotate(8)" stroke="#486f55">
+    <path d="M-17-3L-3-14Q0-16 3-14L17-3V10H-17Z" fill="#bfe7a3"/>
+    <g transform="translate(0 -8) rotate(-15)" fill="#92d782" stroke-width="1.6">
+      <path id="leaf" d="M0 0C-11-7-4-13 0-9C5-13 10-6 0 0Z"/>
+      <use href="#leaf" transform="rotate(90)"/><use href="#leaf" transform="rotate(180)"/><use href="#leaf" transform="rotate(270)"/>
+      <circle r="2.5" fill="#ffda77"/>
+    </g>
+    <path d="M-17-4L0 3L17-4V9Q17 12 13 12H-13Q-17 12-17 9Z"/>
+    <path d="M-16 10L-5 2M16 10L5 2" stroke="#baab86" stroke-width="1.5"/>
+    <path d="M0 0C-4-6-10 1 0 7C10 1 4-6 0 0Z" stroke="#b65757" fill="#ff8b8a" stroke-width="1.6"/>
+    <use href="#shine" x="16" y="-11"/>
+  </g>
+  <!-- A tiny sleeping moon. -->
+  <g transform="translate(215 19)" stroke="#675182">
+    <path d="M0-16A16 16 0 1 0 16 5Q-5 7 0-16Z" fill="#ffda70"/>
+    <path d="M-12 0q2 3 4 0" fill="none"/><path d="M-11 5h2" stroke="#f39177" stroke-width="3"/>
+    <path d="M-3 16C-12 13-6 4-1 7Q5-3 12 5Q21 5 19 12Q18 19-3 16Z" fill="#fdf8ff"/>
+    <path d="M1 10q1 2 3 0m4 0q2 2 3 0" fill="none" stroke-width="1.6"/>
+    <use href="#shine" x="9" y="-9"/><use href="#shine" x="-18" y="-8"/>
+  </g>
+  <!-- Spouting pocket whale. -->
+  <g transform="translate(262 23) rotate(-6)" stroke="#3e617c">
+    <path d="M-5-9Q-18-15-11-19Q-5-21-5-9Q0-22 5-16Q6-12-5-9Z" fill="#93e0ed" stroke-width="1.6"/>
+    <path d="M-17 5C-21-10-4-16 5-7Q9-3 11 1Q15 2 14-4Q10-8 13-11Q18-12 19-7Q27-8 23-3Q21 0 18 0C17 16-13 17-17 5Z" fill="#80c9ed"/>
+    <path d="M-14 6Q-3 3 6 9Q-7 15-14 6Z" stroke="none"/>
+    <use href="#face" x="-4"/><path d="M-6 2Q-4 5-2 2M4 6q8 4 7-1" fill="none" stroke-width="1.6"/>
+    <circle cx="9" cy="-12" r="2.2" stroke-width="1.5" fill="#a6edff"/>
+  </g>
+</svg>
