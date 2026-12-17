@@ -12,19 +12,61 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
   const {el,button}=Tables,dialog=document.getElementById('calico'),body=dialog.querySelector('.cc-body');
   const status=dialog.querySelector('.cc-status'),opener=document.getElementById('chat-calico');
   let pair,stamp,timer,version=0,saving=false;
-  function source(node,title,url){
-    let dest;try{dest=new URL(url);}catch{return;}
-    if(!['http:','https:'].includes(dest.protocol))return;
-    const a=el('a','',title);a.href=dest.href;a.target='_blank';a.rel='noopener noreferrer';node.append(a);
+  const md=window.markdownit?.({html:false,linkify:true});
+  function link(url){
+    let dest;try{dest=new URL(url);}catch{return el('span');}
+    if(!['http:','https:'].includes(dest.protocol)||dest.username||dest.password)return el('span');
+    const a=el('a');a.href=dest.href;a.target='_blank';a.rel='noopener noreferrer';return a;
+  }
+  function copyButton(label,value,success='已复制'){
+    const copy=button(label,async()=>{
+      try{await navigator.clipboard.writeText(value);copy.textContent=success;}
+      catch{copy.textContent='请长按复制';}
+      setTimeout(()=>copy.textContent=label,2400);
+    });
+    return copy;
+  }
+  // Build a small set of DOM elements from tokens. Never load remote images
+  // or interpret model text, code samples or arbitrary attributes as HTML.
+  const tags=new Set('p h1 h2 h3 h4 h5 h6 strong em s ol ul li blockquote table thead tbody tr th td a'.split(' '));
+  function renderTokens(parent,tokens){
+    let node=parent;
+    for(const t of tokens){
+      if(t.hidden)continue;
+      if(t.type==='inline')renderTokens(node,t.children);
+      else if(t.type==='text')writeMessage(node,t.content);
+      else if(t.type==='softbreak'||t.type==='hardbreak')node.append(el('br'));
+      else if(t.type==='hr')node.append(el('hr'));
+      else if(t.type==='code_inline')node.append(el('code','',t.content));
+      else if(t.type==='image'){
+        const a=link(t.attrGet('src'));a.textContent=t.content||'查看图片';node.append(a);
+      }else if(t.type==='fence'||t.type==='code_block'){
+        const block=el('div','cc-code'),bar=el('div'),pre=el('pre');
+        bar.append(el('span','',t.info.trim().split(/\s+/)[0]||'代码'),copyButton('复制代码',t.content));
+        pre.append(el('code','',t.content));block.append(bar,pre);node.append(block);
+      }else if(tags.has(t.tag)&&t.nesting===1){
+        const child=t.tag==='a'?link(t.attrGet('href')):el(t.tag);
+        if(t.tag==='ol'&&t.attrGet('start'))child.start=Number(t.attrGet('start'));
+        if(t.tag==='th'||t.tag==='td'){
+          const align=t.attrGet('style')?.match(/^text-align:(left|right|center)$/);
+          if(align)child.style.textAlign=align[1];
+        }
+        if(t.tag==='table'){
+          const scroll=el('div','cc-table');scroll.append(child);node.append(scroll);
+        }else node.append(child);
+        node=child;
+      }else if(tags.has(t.tag)&&t.nesting===-1){
+        node=t.tag==='table'?node.parentElement.parentElement:node.parentElement;
+      }
+    }
   }
   function article(card,r){
-    const text=el('p','cc-article'),actions=el('div','cc-actions');
-    for(const line of r.text.split('\n')){
-      if(text.hasChildNodes())text.append('\n');
-      const heading=line.match(/^#{1,4} (.+)/);
-      if(heading)text.append(el('b','',heading[1]));
-      else text.append(line);
-    }
+    const text=el('div','cc-article'),actions=el('div','cc-actions');
+    try{if(md)renderTokens(text,md.parse(r.text,{}));}
+    catch{text.replaceChildren();}
+    if(!text.hasChildNodes())text.append(el('p','',r.text));
+    card.append(text);
+    if(r.text.length<=120&&!r.links?.length&&r.text.split('\n').length<=9)return;
     if(r.text.length>320||r.text.split('\n').length>9){
       const toggle=button('阅读全文',()=>{
         const folded=text.classList.toggle('cc-folded');
@@ -35,15 +77,9 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
       });
       text.classList.add('cc-folded');toggle.setAttribute('aria-expanded','false');actions.append(toggle);
     }
-    const copy=button('复制全文',async()=>{
-      const refs=(r.links||[]).map((s,i)=>`[${i+1}] ${s.title} ${s.url}`);
-      try{
-        await navigator.clipboard.writeText([r.text,...refs].join('\n\n'));
-        copy.textContent=refs.length?'已复制含来源':'已复制';
-      }catch{copy.textContent='请长按正文复制';}
-      setTimeout(()=>copy.textContent='复制全文',2400);
-    });
-    actions.append(copy);card.append(text,actions);
+    const refs=(r.links||[]).map((s,i)=>`[${i+1}] ${s.title} ${s.url}`);
+    actions.append(copyButton('复制全文',[r.text,...refs].join('\n\n'),refs.length?'已复制含来源':'已复制'));
+    card.append(actions);
   }
   function reply(r){
     const wrap=el('div','cc-reply'),card=el('div');wrap.dataset.calico=r.id;wrap.dataset.stamp=r.stamp;
@@ -56,7 +92,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
       wrap.classList.add('cc-thinking');card.append(el('p','',vision?'三花正在看图…':r.kind==='search'?'三花正在查资料…':'三花正在想…'));
       schedule();return wrap;
     }
-    if(!r.steps&&!r.failed&&(r.text.length>120||r.links?.length||r.text.split('\n').length>9))article(card,r);
+    if(!r.steps&&!r.failed)article(card,r);
     else{const text=el('p');writeMessage(text,r.text);card.append(text);}
     if(r.steps){
       wrap.classList.add('cc-task');
@@ -66,7 +102,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
       const sources=el('details','cc-sources');
       sources.append(el('summary','',`查看来源 · ${r.links.length} 篇`));
       r.links.forEach((item,i)=>{
-        source(sources,`[${i+1}] ${item.title}`,item.url);
+        const a=link(item.url);a.textContent=`[${i+1}] ${item.title}`;sources.append(a);
         if(item.publisher)sources.append(el('small','',[item.publisher,item.published].filter(Boolean).join(' · ')));
         if(item.snippet)sources.append(el('small','',item.snippet));
       });

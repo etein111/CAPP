@@ -40,13 +40,36 @@
 #chat .cc-reply{display:flex;align-items:flex-start;gap:8px;margin:12px 0 16px}
 #chat .cc-reply>img{width:40px;flex:none;background:var(--p-peach);border-radius:15px}
 #chat .cc-reply>div{min-width:0;max-width:83%;padding:10px 13px 12px;border-radius:4px 18px 18px;background:var(--p-paper);border:1px solid var(--p-peach);overflow-wrap:anywhere}
-#chat .cc-reply strong{color:var(--p-accent);font-size:12px}
-#chat .cc-reply p{white-space:pre-wrap;font-size:15px;margin-top:4px}
-#chat .cc-article{line-height:1.75;-webkit-user-select:text;user-select:text}
-#chat .cc-folded{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
+#chat .cc-reply>div>strong{color:var(--p-accent);font-size:12px}
+#chat .cc-reply>div>p{white-space:pre-wrap;font-size:15px;margin-top:4px}
+#chat .cc-article{margin-top:5px;font-size:15px;line-height:1.72;-webkit-user-select:text;user-select:text}
+#chat .cc-article p{font:inherit;white-space:pre-wrap}
+#chat .cc-article :is(p,h1,h2,h3,h4,h5,h6,ol,ul,blockquote,hr,.cc-code,.cc-table){margin:0}
+#chat .cc-article :is(p,h1,h2,h3,h4,h5,h6,ol,ul,blockquote,hr,.cc-code,.cc-table):not(:first-child){margin-top:.7em}
+#chat .cc-article :is(h1,h2,h3,h4,h5,h6){font-size:1.04em;font-weight:700;line-height:1.45}
+#chat .cc-article h1{font-size:1.27em}
+#chat .cc-article h2{font-size:1.15em;color:var(--p-accent)}
+#chat .cc-article :is(ol,ul){padding-inline-start:1.55em}
+#chat .cc-article li+li{margin-top:.28em}
+#chat .cc-article li::marker{color:var(--p-accent);font-weight:600}
+#chat .cc-article blockquote{border-left:3px solid var(--p-accent);background:var(--p-bg);border-radius:3px 10px 10px 3px;padding:7px 10px}
+#chat .cc-article hr{border:0;border-top:1px solid var(--p-line)}
+#chat .cc-article code{background:var(--p-bg);font: .9em/1.6 ui-monospace,monospace;border-radius:5px;padding:2px 4px}
+#chat .cc-code,#chat .cc-table{border:1px solid var(--p-line);border-radius:11px;overflow:hidden}
+#chat .cc-code>div{display:flex;align-items:center;justify-content:space-between;background:var(--p-peach);font-size:12px;padding:0 10px;gap:6px}
+#chat .cc-code pre,#chat .cc-table{overflow-x:auto;overscroll-behavior-x:contain}
+#chat .cc-code pre{margin:0;background:var(--p-bg);padding:10px;white-space:pre;tab-size:4}
+#chat .cc-code pre code{padding:0;font-size:13px}
+#chat .cc-table table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+#chat .cc-table :is(th,td){min-width:5.2em;padding:6px 9px;vertical-align:top}
+#chat .cc-table th{background:var(--p-peach)}
+#chat .cc-table tbody tr:nth-child(even){background:var(--p-bg)}
+#chat .cc-folded{max-height:12em;overflow:hidden;-webkit-mask-image:linear-gradient(black 82%,transparent);mask-image:linear-gradient(black 82%,transparent)}
 #chat .cc-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-top:1px solid var(--p-line);margin-top:8px}
 #chat .cc-actions button{min-height:40px}
-#chat .cc-reply a,#chat .cc-reply button{display:block;color:var(--p-accent);font-size:14px;line-height:1.5;text-align:left;padding:8px 0 4px;font-weight:600}
+#chat .cc-sources a,#chat .cc-reply button{display:block;color:var(--p-accent);font-size:14px;line-height:1.5;text-align:left;padding:8px 0 4px;font-weight:600}
+#chat .cc-article a{color:var(--p-accent);text-decoration:underline;text-underline-offset:3px}
+#chat .cc-code button{font-size:12px;min-height:36px;padding:0;flex:none}
 #chat .cc-reply small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.cc-thinking>img,.cc-hero img{animation:cc-purr 2.5s ease-in-out infinite}}
 @keyframes cc-purr{50%{transform:translateY(-3px) rotate(3deg)}}

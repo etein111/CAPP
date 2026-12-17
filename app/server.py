@@ -31,6 +31,7 @@ FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
+FILES['/markdown-it.js']=APP/'markdown-it.js'
 for f in ('calico.js','calico-games.js','calico.css','together.js','duet.js','station.js','station-view.js','station.css','station.webp','treasures.webp','bubble-stamps.svg',
           'memory.css','memory.js','memory-graph.js','memory-index.js',
           'companions.js','companion-art.js','companion-crayon.webp','companion-room.js','companion-view.js','companions.css',
