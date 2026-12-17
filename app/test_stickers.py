@@ -93,6 +93,12 @@ class StickerTest(unittest.TestCase):
         self.assertEqual(self.image('dog',pack['items'][0]).n_frames,2)
         self.assertEqual(self.call('dog','/api/status')['chat']['stickers'],max(pack['items']))
 
+    def test_wechat_redirect_keeps_transient_query_only_for_network_request(self):
+        dest = ARTICLE+'?nwr_flag=1'
+        redirected = stickers.ArticleRedirect().redirect_request(stickers.Request(ARTICLE),None,302,'',{},dest)
+        self.assertEqual(redirected.full_url,dest)
+        self.assertEqual(stickers.canonical(dest),ARTICLE)
+
     def test_reject_non_articles_and_cross_host_redirects(self):
         with patch('stickers.fetch') as fetch:
             for url in ('file:///etc/passwd','https://mp.weixin.qq.com@example.org/s/hello',CDN+'image',
