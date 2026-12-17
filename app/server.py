@@ -29,7 +29,7 @@ FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
-for f in ('station.js','station-view.js','station.css','station.webp','treasures.webp',
+for f in ('together.js','duet.js','station.js','station-view.js','station.css','station.webp','treasures.webp',
           'memory.css','memory.js','memory-graph.js','memory-index.js',
           'pastry-rules.js','pastry-view.js','pastry.css','lock-view.js','lock.css',
           'cafe-rules.js','cafe-scene.js','cafe-scene.css','cafe-view.js','cafe.css',
@@ -69,6 +69,21 @@ def accepts_gzip(header):
             except ValueError:
                 return False
     return False
+
+DUET_RULES=(APP/'together.js').read_text(encoding='utf-8')+'''
+function encounter(snapshot, previous, who, choice, now) {
+    return JSON.stringify(Together.next(JSON.parse(snapshot), JSON.parse(previous),
+                                         who, JSON.parse(choice), now));
+}
+'''
+
+
+def encounter(pair,previous,who,choice):
+    ctx=play.quickjs.Context()
+    ctx.set_time_limit(.2)
+    ctx.eval(DUET_RULES)
+    return ctx.get('encounter')(json.dumps(pair),previous,who,json.dumps(choice),float(time.time_ns()//1_000_000))
+
 
 class AppServer(ThreadingHTTPServer):
     # Tailscale Serve multiplexes browser HTTP/2 requests into many concurrent
@@ -226,25 +241,34 @@ class Handler(BaseHTTPRequestHandler):
     def status(self,write):
         me=self.identity()
         if not me:return self.reply(401)
+        choice=None
+        new_action=False
         if write:
             try:
                 length=int(self.headers.get('Content-Length','0'))
                 if not 1<=length<=1024:raise ValueError
                 data=json.loads(self.rfile.read(length))
-                if not isinstance(data,dict) or not {'name','pose'} <= set(data) <= {'name','pose','position'} or not isinstance(data['name'],str) or data['pose'] not in POSES[me]:raise ValueError
+                if isinstance(data,dict) and set(data)=={'duet','room','after'}:
+                    if not (all(type(v) is int for v in data.values()) and 0<=data['duet']<3
+                            and 0<=data['room']<5 and 0<=data['after']<2**53):raise ValueError
+                    if not play.quickjs:return self.reply(503)
+                    choice=data
+                elif not isinstance(data,dict) or not {'name','pose'} <= set(data) <= {'name','pose','position'} or not isinstance(data['name'],str) or data['pose'] not in POSES[me]:raise ValueError
                 if 'position' in data:
                     point=data['position']
                     if (not data['pose'].endswith('-idle') or not isinstance(point,list)
                             or len(point)!=3 or any(type(v) is not int for v in point)
                             or not (0<=point[0]<5 and 14<=point[1]<=86 and 62<=point[2]<=92)):
                         raise ValueError
-                name=data['name'].strip();name.encode('utf-8')
-                if not 1<=len(name)<=8 or not name.isprintable():raise ValueError
+                if not choice:
+                    name=data['name'].strip();name.encode('utf-8')
+                    if not 1<=len(name)<=8 or not name.isprintable():raise ValueError
             except (ValueError,TypeError,UnicodeError):return self.reply(400)
         with sqlite3.connect(self.server.db) as db:
             if write:
                 # Serialize comparison and update, including simultaneous saves from two phones.
                 db.execute('BEGIN IMMEDIATE')
+            if write and not choice:
                 previous=db.execute('SELECT pose FROM pets WHERE role=?',(me,)).fetchone()[0]
                 db.execute('UPDATE pets SET name=?,pose=? WHERE role=?',(name,data['pose'],me))
                 action=data['pose'].split('-')[1]
@@ -261,6 +285,16 @@ class Handler(BaseHTTPRequestHandler):
             pair={p:{'name':n,'pose':s} for p,n,s in db.execute('SELECT role,name,pose FROM pets')}
             for role,room,x,y in db.execute('SELECT role,room,x,y FROM room_positions'):
                 pair[role]['position']=[room,x,y]
+            raw=db.execute('SELECT event FROM home_duet WHERE id=1').fetchone()[0]
+            if write and play.quickjs:
+                updated=encounter(pair,raw,me,choice)
+                if choice and updated=='null':return self.reply(409)
+                if updated!=raw:
+                    db.execute('UPDATE home_duet SET event=? WHERE id=1',(updated,))
+                    raw=updated
+            if raw!='null':
+                pair['duet']=json.loads(raw)
+                pair['duetAge']=max(0,time.time_ns()//1_000_000-pair['duet']['at'])
             play_rev=db.execute('SELECT revision FROM arcade WHERE id=1').fetchone()[0]
             incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=? AND recalled=0',('dog' if me=='cat' else 'cat',)).fetchone()[0]
         if write and new_action and 'position' not in data:
@@ -291,6 +325,8 @@ def create(host,port,dbfile,*,managed=False):
         notifications.init(db)
         home_widget.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS room_positions(role TEXT PRIMARY KEY, room INTEGER, x INTEGER, y INTEGER)')
+        db.execute('CREATE TABLE IF NOT EXISTS home_duet(id INTEGER PRIMARY KEY CHECK(id=1),event TEXT NOT NULL)')
+        db.execute("INSERT OR IGNORE INTO home_duet VALUES (1,'null')")
         db.execute('CREATE TABLE IF NOT EXISTS pets (role TEXT PRIMARY KEY, name TEXT, pose TEXT, token TEXT)')
         for p,n,pose in [('cat','土松','tusong-idle'),('dog','猪猪','pig-idle')]:
             new=db.execute('INSERT OR IGNORE INTO pets VALUES (?,?,?,?)',(p,n,pose,secrets.token_urlsafe(32)))
