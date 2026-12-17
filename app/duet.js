@@ -1,74 +1,93 @@
-// Two live wardrobe sprites between a scenery and a prop plane. Coordinates are
-// relative to the middle of their feet, independent of the camera and device.
+// One visible canvas: the room never sees an empty prop plane or a half-dressed pair.
+// Coordinates are relative to the middle of the two pets' feet in world space.
 function mountDuet(stage,actors,finished){
-  let active,layer,frame,timeout;
+  let current;
   function cancel(){
-    clearTimeout(timeout);cancelAnimationFrame(frame);layer?.remove();layer=null;active=null;
-    for(const node of actors)node.style.removeProperty('opacity');
+    if(!current)return;
+    const {canvas,frame,timeout,sprites}=current;
+    current=null;
+    clearTimeout(timeout);cancelAnimationFrame(frame);
+    for(const node of actors)node.style.removeProperty('visibility');
+    canvas.remove();canvas.width=canvas.height=0;
+    for(const sprite of sprites||[])sprite.canvas.width=sprite.canvas.height=0;
   }
-  function play({event,pair,points,cx,cy,size,delay,stopped}){
-    cancel();active=event;
+  function play({event,pair,points,cx,cy,size,arrival,stopped}){
+    cancel();
+    const canvas=document.createElement('canvas'),run=current={event,canvas};
+    canvas.className='duet-stage';canvas.setAttribute('aria-hidden','true');
     const scale=size/190,order=points[0][0]<=points[1][0]?[0,1]:[1,0];
-    const box=layer=document.createElement('div');box.className='duet-stage';
-    Object.assign(box.style,{left:(cx-280*scale)/1024*100+'%',top:(cy-330*scale)/1536*100+'%',
-      width:560*scale/1024*100+'%',height:400*scale/1536*100+'%',opacity:0});
-    function plane(){
-      const cvs=document.createElement('canvas');cvs.width=1120;cvs.height=800;box.append(cvs);
-      const c=cvs.getContext('2d');c.setTransform(2,0,0,2,560,660);c.lineJoin=c.lineCap='round';return c;
-    }
-    const back=plane();
     const cast=order.map((p,i)=>{
-      const role=p?'dog':'cat',pet=pair[role].pose.split('-')[0],id=pet+'-idle';
-      const node=document.createElement('div'),sprite=new Image();
-      node.className='house-actor '+(p?'pup':'kitty');node.dataset.pose=id;
-      sprite.className='pet-sprite';sprite.alt='';node.append(sprite);box.append(node);
-      const light=`light/${id}.webp`;
-      showPet(sprite,stopped?light:`motion/${id}.webp`,light);
-      return {node,sprite,pet,role,side:i?1:-1,x:(points[p][0]-cx)/scale,y:(points[p][1]-cy)/scale};
+      const role=p?'dog':'cat',pet=pair[role].pose.split('-')[0];
+      return {p,pet,role,side:i?1:-1,x:(points[p][0]-cx)/scale,y:(points[p][1]-cy)/scale};
     });
-    const front=plane();stage.append(box);Wardrobe.refresh();
+    // Include the actual starting and returning poses too. A vertical approach
+    // can put the lower pet's feet below the normal 70-unit prop margin.
+    const left=Math.floor(Math.min(-280,...cast.map(a=>a.x-110)));
+    const top=Math.floor(Math.min(-330,...cast.map(a=>a.y-180)));
+    const width=Math.ceil(Math.max(280,...cast.map(a=>a.x+110)))-left;
+    const height=Math.ceil(Math.max(70,...cast.map(a=>a.y+56)))-top;
+    Object.assign(canvas.style,{left:(cx+left*scale)/1024*100+'%',top:(cy+top*scale)/1536*100+'%',
+      width:width*scale/1024*100+'%',height:height*scale/1536*100+'%'});
     const scene=event.room*3+event.index,lead=cast[0].role===event.by?-1:1;
-    // A still should tell the story too: palms meet, juice splashes, the duck flies.
     const highlight=[.49,.36,.43, .42,.52,.56, .46,.36,.48, .48,.45,.52, .48,.35,.57][scene];
-    const draw=duetPainter(back,front,cast,scene,lead);
-    function end(){cancel();finished()}
-    // Preload during the walk; never hide the residents if an asset is missing.
-    const ready=Promise.all(cast.map(a=>a.sprite.decode().catch(()=>{})));
-    const deadline=performance.now()+delay+1600;
+    function end(){if(current===run){cancel();finished()}}
+    async function prepare(){
+      run.key=Wardrobe.outfitKey;
+      const request=run.pending=Promise.all(cast.map(a=>Wardrobe.duet(a.pet,a.p,stopped)));
+      try{
+        const sprites=await request;
+        if(current===run&&request===run.pending)run.sprites=sprites;
+      }catch(error){if(request===run.pending)throw error}
+    }
     async function begin(){
-      await ready;
-      if(layer!==box)return;
-      if(cast.some(a=>!a.sprite.naturalWidth)){
-        if(performance.now()>deadline)return end();
-        timeout=setTimeout(begin,70);return;
-      }
-      const start=performance.now();let last=-100;
+      await Promise.all([arrival,prepare()]);
+      if(current!==run)return;
+      // Loading the shared closet can finish while the characters walk in.
+      while(run.key!==Wardrobe.outfitKey){await prepare();if(current!==run)return}
+      clearTimeout(run.timeout);
+      canvas.width=2*width;canvas.height=2*height;
+      const c=canvas.getContext('2d');
+      if(!c)return end();
+      canvas.addEventListener('contextlost',end,{once:true});
+      c.setTransform(2,0,0,2,-2*left,-2*top);c.lineJoin=c.lineCap='round';
+      const draw=duetPainter(c,cast,scene,lead);
+      let start,next=0;
       function tick(now){
-        if(document.hidden||!box.getClientRects().length)return end();
+        if(current!==run)return;
+        if(document.hidden||!stage.getClientRects().length)return end();
+        start??=now;
         const t=stopped?highlight:(now-start)/4300;
         if(t>=1)return end();
-        if(now-last>=30){
-          last=now;
-          const fade=draw(t);
-          box.style.opacity=fade;
-          for(const node of actors)node.style.opacity=1-fade;
+        if(now>=next){
+          next=now+30;
+          if(run.key!==Wardrobe.outfitKey)prepare().catch(end);
+          try{
+            c.clearRect(left,top,width,height);
+            draw(t,run.sprites,now);
+          }catch(error){end();console.error(error);return}
+          if(!canvas.isConnected){
+            stage.append(canvas);
+            for(const node of actors)node.style.visibility='hidden';
+          }
         }
-        if(stopped)timeout=setTimeout(end,2400);
-        else frame=requestAnimationFrame(tick);
+        if(stopped)run.timeout=setTimeout(end,2400);
+        else run.frame=requestAnimationFrame(tick);
       }
-      tick(start);
+      run.frame=requestAnimationFrame(tick);
     }
-    timeout=setTimeout(begin,delay);
+    run.timeout=setTimeout(end,5500);
+    begin().catch(end);
   }
-  return {play,cancel,get active(){return active}};
+  return {play,cancel,get active(){return current?.event}};
 }
 
-function duetPainter(back,front,cast,scene,lead){
+function duetPainter(c,cast,scene,lead){
   const ink='#774739',milk='#fff9e7',pink='#ff8593',gold='#ffd263',mint='#8fdfc6',blue='#8bd4ef',lilac='#b8a2ea';
   const {sin,cos,PI,abs}=Math,tau=PI*2;
   const clamp=x=>Math.min(1,Math.max(0,x)),smooth=x=>(x=clamp(x),x*x*(3-2*x));
-  const paths=new Map();let c;
+  const paths=new Map();
   function group(x,y,rot,scale,draw){
+    if(scale<.001)return;
     c.save();c.translate(x,y);c.rotate(rot);c.scale(scale,scale);draw();c.restore();
   }
   function paint(p,fill,width=3,line=ink){
@@ -165,15 +184,14 @@ function duetPainter(back,front,cast,scene,lead){
   }
   // Direct each participant separately. Offset and squash are in the sprite's
   // own space, so the idle animation, costume and shadow travel as a unit.
-  return t=>{
+  return (t,sprites,now)=>{
     const phase=(a,b)=>clamp((t-a)/(b-a)),ease=(a,b)=>smooth(phase(a,b));
     const arc=(a,b)=>sin(PI*phase(a,b)),hold=(a,b,d,e)=>ease(a,b)*(1-ease(d,e));
     const fade=hold(0,.07,.93,1),mix=hold(.01,.19,.81,.99),props=hold(.1,.26,.76,.91);
     const wave=sin(t*tau*3),beat=abs(wave),squeeze=hold(.23,.39,.64,.8);
     const clap=arc(.23,.47)+arc(.5,.74),pass=ease(.28,.64),flip=phase(.29,.72);
     const travel=scene===13?phase(.19,.81):0;
-    for(const plane of [back,front])plane.clearRect(-280,-330,560,400);
-    c=back;
+    c.save();c.globalAlpha=fade;
     const glow=c.createRadialGradient(0,-86,10,0,-86,205);
     glow.addColorStop(0,'#fff4baca');glow.addColorStop(1,'#fff4ba00');
     oval(0,-86,230,210,glow);
@@ -195,7 +213,8 @@ function duetPainter(back,front,cast,scene,lead){
       const a=PI*(.04+i*.116),r=props*(.7+.4*sin(i+tau*t*2));
       twinkle(185*cos(a),-40-185*sin(a)+wave*5,r);
     }
-    const bodies=cast.map(({node,side,x,y,pet})=>{
+    c.restore();
+    const bodies=cast.map(({side,x,y,pet})=>{
       const first=side===lead;
       let gap=79,lift=0,lean=0,shift=0,stretch=0;
       switch(scene){
@@ -218,11 +237,16 @@ function duetPainter(back,front,cast,scene,lead){
       const u=x*(1-mix)+(side*gap+shift)*mix,v=y*(1-mix)-lift*mix;
       const facing=(pet==='cat'?1:-1)*side;
       const squash=mix*(stretch+.022*wave);
-      node.style.transform=`translate(${u/1.9-50}%,${v/1.9-82}%) rotate(${-side*lean*mix}rad) scale(${facing*(1-squash*.6)},${1+squash})`;
       oval(u,y*(1-mix)+2,53-lift*.36,10,'#8a44312f');
-      return {u,v,side};
+      return {u,v,side,angle:-side*lean*mix,sx:facing*(1-squash*.6),sy:1+squash};
     });
-    c=front;c.save();c.globalAlpha=props;
+    bodies.forEach(({u,v,angle,sx,sy},i)=>{
+      const sprite=sprites[i];
+      sprite.draw?.(now);
+      c.save();c.translate(u,v);c.rotate(angle);c.scale(sx,sy);
+      c.drawImage(sprite.canvas,-95,-152,190,190);c.restore();
+    });
+    c.save();c.globalAlpha=props;
     const two=fn=>{for(const body of bodies)fn(body)};
     const sparks=()=>{
       for(let i=0;i<5;i++){
@@ -250,7 +274,7 @@ function duetPainter(back,front,cast,scene,lead){
       case 3:
         two(({u,side})=>{
           const swing=Math.max(0,side*wave);
-          pillow(u-side*(19+35*swing),-30-42*swing,side*(.27-.83*swing),side>0?lilac:pink);
+          pillow(u-side*(19+35*swing),-27-27*swing,side*(.27-.83*swing),side>0?lilac:pink);
         });
         for(let i=0;i<9;i++){
           const q=(t*1.7+i/9)%1;
@@ -272,7 +296,7 @@ function duetPainter(back,front,cast,scene,lead){
         const q=ease(.19,.55),x=148*(1-q),y=-56-(1-q)*180-32*arc(.28,.55);
         for(let i=1;i<7;i++)twinkle(x+10*i,y-i*8,(1-i/7)*(1-q));
         star(x,y,1.4+.16*wave,(1-q)*6.2);burst(0,-53,(t-.53)*4,76);
-        two(({side})=>paw(side,side*26,-26-12*arc(.43,.66),side*.38));break;
+        two(({side})=>paw(side,side*30,-22-8*arc(.43,.66),side*.38));break;
       }
       case 6:{
         const q=hold(.21,.48,.57,.78);
@@ -354,6 +378,6 @@ function duetPainter(back,front,cast,scene,lead){
         if(t>.55)for(let i=-1;i<=1;i++)twinkle(-lead*87+i*46,-166-20*cos(i),arc(.55,.9)*1.45);
         break;
     }
-    c.restore();return fade;
+    c.restore();
   };
 }

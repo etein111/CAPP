@@ -61,7 +61,4 @@
 #pw-room .room-duets button:disabled{opacity:.73}
 #pw-room .room-duets button[aria-pressed=true]{opacity:1;color:#fff9ec;background:#b95850}
 #pw-room .go-together:before,#pw-room .room-duets button[aria-pressed=true]:before{content:'♥';margin-right:4px}
-#pw-room .duet-stage{pointer-events:none;position:absolute;z-index:3400;isolation:isolate}
-#pw-room .duet-stage>canvas{position:absolute;width:100%;height:100%;inset:0;pointer-events:none;filter:var(--scene-tone,none)}
-#pw-room .duet-stage .house-actor{left:50%;top:82.5%;width:33.92857%;transform-origin:50% 82%}
-#pw-room .duet-stage .house-actor:before{display:none}
+#pw-room .duet-stage{pointer-events:none;position:absolute;z-index:3400;filter:var(--scene-tone,none)}

@@ -199,29 +199,21 @@ const Wardrobe=(()=>{
     }
     if(!active.size){clearInterval(timer);timer=null}
   }
-  async function dress(img,id,look,still){
-    const key=[id,...look,still].join(':');
-    if(keys.get(img)===key)return;
-    keys.set(img,key);active.delete(img);
-    if(img.nextElementSibling?.classList.contains('dressed'))img.nextElementSibling.remove();
-    img.classList.remove('undercoat');
-    if(!rig[id]||!look.some(Boolean))return;
+  // Build the complete sprite off screen. The caller decides when to swap it in.
+  async function compose(id,look,still,together=false){
     const art=new Image();art.src=`light/${id}.webp`;
     // Only the hood needs the rig header for paused action previews. Idle
     // thumbnails use their source eye line and never wait on animation data.
     const track=look[0]===7&&!id.endsWith('-idle');
     const pending=(still&&!track)||location.protocol==='file:'?null:motion(id);
-    try{await art.decode()}catch{if(keys.get(img)===key)keys.delete(img);return}
+    await art.decode();
     const landmarks=track?await pending:null;
-    if(!img.isConnected||keys.get(img)!==key)return;
     const canvas=document.createElement('canvas');canvas.width=canvas.height=288;
     canvas.className='dressed';canvas.setAttribute('aria-hidden','true');
     const c=canvas.getContext('2d',{willReadFrequently:true});
     ThemeSkins.base(c,art,id,look[1]);costume(c,id,look,0,false,landmarks);
-    img.after(canvas);img.classList.add('undercoat');
     // In a duet the inner edge of each sprite crosses the partner's face.
     // Keep the costume's floating accents on the outer edge only, before mirroring.
-    const together=img.closest('.duet-stage');
     function accents(t){
       if(together){
         c.save();c.beginPath();c.rect(id==='cat-idle'?144:0,0,144,288);c.clip();
@@ -229,31 +221,63 @@ const Wardrobe=(()=>{
       costume(c,id,look,t,true);
       if(together)c.restore();
     }
-    const pixels=()=>new Uint32Array(c.getImageData(0,0,288,288).data.buffer);
-    if(still||location.protocol==='file:'){accents(0);return}
-    const src=pixels();
-    const data=await pending;
-    if(!img.isConnected||keys.get(img)!==key)return;
-    if(!data){accents(0);return}
+    const sprite={canvas};
+    if(still||!pending){accents(0);return sprite}
+    const src=c.getImageData(0,0,288,288);
+    accents(0);
+    // The optional rig can arrive late. Keep the dressed still until that frame.
+    let data,draw;
+    pending.then(grid=>{data=grid});
+    sprite.draw=now=>{
+      if(!data)return;
+      draw??=animate(c,id,look,data,src,accents);
+      draw(now);
+    };
+    return sprite;
+  }
+  function animate(c,id,look,data,base,accents){
+    const src=new Uint32Array(base.data.buffer);
     const grid=look[0]===7?hoodMotion(id,look[1],data):new Int8Array(data.buffer);
     const result=c.createImageData(288,288),out=new Uint32Array(result.data.buffer);
     let blink=src;
     if(data[2]&&!id.endsWith('-drowsy')){
+      c.putImageData(base,0,0);
       for(const i of [2,4]){
         const [x,y]=ThemeSkins.eye(id,look[1],data[i],data[i+1]);
         const radius=id.startsWith('pig-')?7:9;
         c.save();c.beginPath();c.ellipse(x,y,radius,10,0,0,7);c.clip();
-        c.drawImage(canvas,x+radius,y-10,1,20,x-radius,y-10,radius*2,20);c.restore();
+        c.drawImage(c.canvas,x+radius,y-10,1,20,x-radius,y-10,radius*2,20);c.restore();
         c.beginPath();c.moveTo(x-6,y-1);c.quadraticCurveTo(x,y+4,x+6,y-1);c.strokeStyle=ink;c.lineWidth=3;c.stroke();
       }
-      blink=pixels();
+      blink=new Uint32Array(c.getImageData(0,0,288,288).data.buffer);
     }
-    const draw=now=>{
+    let last=-1;
+    return now=>{
       const i=Math.floor(now/83)%data[1];
+      if(i===last)return;
+      last=i;
       warp(i===data[1]-9||i===data[1]-8?blink:src,out,grid,i);
       c.putImageData(result,0,0);accents(i*2*Math.PI/data[1]);
     };
-    draw(performance.now());active.set(img,draw);timer??=setInterval(tick,83);
+  }
+  async function dress(img,id,look,still){
+    const key=[id,...look,still].join(':');
+    if(keys.get(img)===key)return;
+    keys.set(img,key);
+    let sprite;
+    if(rig[id]&&look.some(Boolean)){
+      try{sprite=await compose(id,look,still)}
+      catch{if(keys.get(img)===key)keys.delete(img);return}
+      if(!img.isConnected||keys.get(img)!==key)return;
+    }
+    active.delete(img);
+    if(img.nextElementSibling?.classList.contains('dressed'))img.nextElementSibling.remove();
+    img.classList.toggle('undercoat',!!sprite);
+    if(!sprite)return;
+    img.after(sprite.canvas);
+    if(sprite.draw){
+      active.set(img,sprite.draw);timer??=setInterval(tick,83);
+    }
   }
   let looks=[[0,0,0],[0,0,0]],paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function refresh(){
@@ -272,5 +296,7 @@ const Wardrobe=(()=>{
     art.src=`light/${id}.webp`;return canvas;
   }
   return {costume,sample,refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
+    duet(pet,p,still){return compose(pet+'-idle',looks[p],still,true)},
+    get outfitKey(){return looks.join(':')},
     preview(img,id,look){if(paused)img.src=`light/${id}.webp`;dress(img,id,look,paused)}};
 })();
