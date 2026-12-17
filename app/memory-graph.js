@@ -13,24 +13,30 @@ function memoryGraph(model,focus,choose,avatar) {
     const el=document.createElement('button'),dot=document.createElement('i'),label=document.createElement('span');
     const radius=pet?23:event?15:Math.min(18,8+Math.log2(node.count+1)*2.3);
     const text=node.label.trim();
-    el.className=`mem-node ${node.kind} color-${i%5}`;
+    const owners=new Set(model.sources.get(node.id).map(r=>r.sender));
+    const lane=owners.size===2?0:owners.has('cat')?-1:1;
+    el.className=`mem-node ${node.kind} color-${lane+1}`;
+    if(node.recurring)el.classList.add('recurring');
+    if(node.shared)el.classList.add('shared');
     el.dataset.key=node.id;el.setAttribute('aria-pressed',String(node.id===focus));
     el.setAttribute('aria-label',`${text}，${node.count} 条消息`);
     dot.style.setProperty('--radius',radius+'px');
     if(pet){const img=avatar(node.id);img.draggable=false;dot.append(img);}
-    else if(event)dot.textContent='✦';
-    label.textContent=text.length>6?Array.from(text).slice(0,5).join('')+'…':text;
+    else if(event)dot.textContent=node.kept?'★':'✦';
+    else if(node.count>1)dot.textContent=node.count>99?'99+':String(node.count);
+    const short=Array.from(node.short||text);
+    label.textContent=short.length>6?short.slice(0,5).join('')+'…':short.join('');
     el.append(dot,label);world.append(el);
     const angle=i*2.4-.85,r=Math.sqrt((i+.5)/model.nodes.length)*155*size;
     const x=W/2+Math.cos(angle)*r,y=H/2+Math.sin(angle)*r;
-    return {...node,el,x,y,rx:Math.max(radius+5,Math.min(42,label.textContent.length*6+6)),ry:radius+14};
+    return {...node,el,x,y,lane,pet,rx:Math.max(radius+5,Math.min(42,label.textContent.length*6+6)),ry:radius+14};
   });
   const byId=new Map(nodes.map(n=>[n.id,n]));
-  const edges=model.links.map(({a,b,weight})=>{
+  const edges=model.links.map(({a,b,weight,kind})=>{
     const path=document.createElementNS(svg.namespaceURI,'path');
     path.setAttribute('stroke-width',Math.min(3,.7+Math.log2(weight)*.55));
     if(a===focus||b===focus)path.classList.add('selected');
-    if(a==='cat'&&b==='dog')path.classList.add('heartline');
+    path.classList.add(kind);
     svg.append(path);return {a:byId.get(a),b:byId.get(b),path,weight};
   });
   const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
@@ -44,7 +50,8 @@ function memoryGraph(model,focus,choose,avatar) {
       }
       for(const a of nodes){
         const gravity=a.id===focus ? .2 : (a.kind==='cat'||a.kind==='dog' ? .045 : .009);
-        a.x+=(W/2-a.x)*gravity*cool;a.y+=(H/2-a.y)*gravity*cool;
+        const anchor=focus?W/2:W*(.5+a.lane*(a.pet ? .21 : .29));
+        a.x+=(anchor-a.x)*(focus?gravity:a.pet ? .16 : .042)*cool;a.y+=(H/2-a.y)*gravity*cool;
         for(const b of nodes){
           if(a===b)continue;
           const dx=a.x-b.x||.01,dy=a.y-b.y||.01,d=Math.hypot(dx,dy);

@@ -151,3 +151,28 @@ class MemoryTest(unittest.TestCase):
                 finish.set()
             self.assertEqual(first.result()['notes'],{})
             self.assertEqual(self.memories()['pending'],1)
+
+    @patch.object(memory,'api_key',return_value='test-only-key')
+    def test_noise_does_not_use_the_model_or_block_older_batches(self,_):
+        self.call('cat',data=self.draft(1,'我喜欢海边的日落'))
+        for i in range(2,50):
+            self.call('cat',data=self.draft(i,'嗯嗯，好的呀～'))
+        with patch.object(memory,'complete',return_value={'notes':[]}) as model:
+            self.assertEqual(self.memories({'op':'organize'})['pending'],1)
+            model.assert_not_called()
+            self.call('dog',data=self.draft(1,'嘿嘿嘿'))
+            self.assertEqual(self.memories({'op':'organize'})['pending'],0)
+            self.assertEqual([m['id'] for m in model.call_args.args[1]],[1])
+
+    def test_reply_edges_only_reference_visible_parents(self):
+        original=self.call('cat',data=self.draft(1,'去海边'))
+        self.call('dog',data=dict(self.draft(1,'带上相机'),replyTo=original['id']))
+        def reply():return self.call('dog','/api/memory?after=1')['items'][0]
+        self.assertEqual(reply()['replyTo'],original['id'])
+        self.assertNotIn('去海边',str(reply()))
+        self.memories({'op':'hide','id':original['id']})
+        self.assertNotIn('replyTo',reply())
+        self.memories({'op':'reset','id':original['id']})
+        self.assertEqual(reply()['replyTo'],original['id'])
+        self.call('cat','/api/messages/recall',{'id':original['id']})
+        self.assertNotIn('replyTo',reply())
