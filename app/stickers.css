@@ -1,0 +1,36 @@
+/* The sticker drawer uses the same keyboard area as the built-in WeChat emoji. */
+#chat #face-tray.st-tray{display:block;max-height:none;overflow:visible;margin:5px 0 0;padding:0}
+#chat .st-tray [hidden],#chat .st-import [hidden],#chat #face-tray[hidden]{display:none!important}
+#chat .st-bar,#chat .st-selector,#chat .st-numbers,#chat .st-head,#chat .st-footer,#chat .st-form{display:flex;align-items:center;gap:6px}
+#chat .st-bar{border-top:1px solid var(--p-line);padding:4px 0}
+#chat .st-bar button,#chat .st-numbers button,#chat .st-more,#chat .st-all,#chat .st-head button{padding:0 12px;border-radius:16px;white-space:nowrap;font-size:14px;color:var(--p-muted);font-weight:600}
+#chat .st-bar button[aria-pressed=true],#chat .st-numbers button[aria-pressed=true]{color:var(--p-accent);background:var(--p-peach)}
+#chat .st-bar .st-add{margin-left:auto;color:var(--p-accent);font-weight:650}
+#chat .st-faces,#chat .st-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px 0;max-height:min(31dvh,240px);overflow:auto;overscroll-behavior:contain}
+#chat .st-selector{justify-content:space-between;padding:0 5px}
+#chat .st-selector select{background:var(--p-bg);border:1px solid var(--p-line);border-radius:12px;color:var(--p-ink);font:600 14px system-ui;min-width:0;max-width:100%;flex:1;padding:0 8px;height:39px;text-overflow:ellipsis}
+#chat .st-selector small{white-space:nowrap}
+#chat .st-numbers{overflow-x:auto;padding:3px 4px;scrollbar-width:none;position:relative}
+#chat .st-numbers button{min-height:36px;flex-shrink:0;font-size:13px;max-width:190px;text-overflow:ellipsis;overflow:hidden}
+#chat .st-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:3px 4px 8px;max-height:min(26dvh,210px)}
+#chat .st-send{border-radius:15px;aspect-ratio:1;overflow:hidden;background:#fff;box-shadow:0 1px 3px #85472414}
+#chat .st-send:active{transform:scale(.92)}
+#chat img.st-image{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:contain;border-radius:inherit;font-size:12px}
+#chat .chat-row .bubble.st-message{background:none;padding:0;box-shadow:none;border:0}
+#chat .bubble.st-message:before,#chat .bubble.st-message:after{display:none}
+#chat .bubble.st-message .st-image{width:clamp(94px,30vw,136px);border-radius:17px}
+#chat .st-import{margin:auto;width:min(93vw,414px);max-height:85dvh;box-sizing:border-box;border:0;border-radius:24px;background:var(--p-paper);color:var(--p-ink);padding:12px 16px 15px;box-shadow:0 20px 50px #44251538;font-size:14px;overflow:auto}
+#chat .st-import::backdrop{background:#371b1559;backdrop-filter:blur(4px)}
+#chat .st-head,#chat .st-footer{justify-content:space-between}
+#chat .st-head strong{font-size:18px}#chat .st-head button,#chat .st-more,#chat .st-all{color:var(--p-accent)}
+#chat .st-info,#chat .st-note{color:var(--p-muted);margin:4px 0 12px;line-height:1.5;font-size:13px}
+#chat .st-note:not(:empty){color:var(--p-ink);background:var(--p-peach);padding:8px 12px;border-radius:13px;margin:10px 0 4px}
+#chat .st-form input{border:1px solid var(--p-line);font:16px system-ui;color:inherit;border-radius:14px;background:var(--p-bg);padding:0 10px;min-width:0;flex:1;height:45px;box-sizing:border-box}
+#chat .st-primary{background:var(--p-accent);color:var(--p-accent-ink);padding:0 16px;border-radius:15px;font-weight:600}
+#chat .st-issues{max-height:36dvh;overflow:auto;overscroll-behavior:contain}
+#chat .st-issue{display:flex;gap:10px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--p-line);cursor:pointer}
+#chat .st-issue div{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+#chat .st-issue input{width:20px;height:20px;flex:none;accent-color:var(--p-accent)}
+#chat .st-footer{margin-top:10px}#chat .st-import progress{width:100%;accent-color:var(--p-accent)}
+@media(max-width:369px){#chat .st-faces{grid-template-columns:repeat(7,minmax(0,1fr))}#chat .st-bar button{padding:0 9px}}
+@media(max-height:520px){#chat .st-grid{max-height:18dvh}#chat .st-bar button,#chat .st-numbers button{min-height:30px}}

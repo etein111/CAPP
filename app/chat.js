@@ -334,7 +334,7 @@ function mountChat(token) {
       me = next.me; other = me==='cat'?'dog':'cat';
       clearWarm();summary=null;clearDraft();
     }
-    if(token)applySummary(next.chat);else localSummary();
+    if(token){stickers.sync(next.chat?.stickers);applySummary(next.chat)}else localSummary();
     q('#chat-title').textContent = pair[other].name;
     q('[data-chat-info]').textContent = token ? '我们的小窝' : `本机体验 · 我是${pair[me].name}`;
     open.disabled=quick.disabled=false;
@@ -397,7 +397,7 @@ function mountChat(token) {
   function excerpt(item){
     if(item.recalled||removed.has(item.id))return '原消息已撤回';
     const who=item.sender===me?'我':pair[other].name;
-    return `${who}：${item.hasImage?'[图片] ':''}${Array.from(item.text).slice(0,80).join('')}`;
+    return `${who}：${item.sticker?'[表情包] ':item.hasImage?'[图片] ':''}${Array.from(item.text).slice(0,80).join('')}`;
   }
   function setQuote(item){
     quote=item;clientId=null;reply.hidden=!item;
@@ -481,6 +481,10 @@ function mountChat(token) {
       const b=document.createElement('button');b.className='quote';b.dataset.quote=item.quote.id;
       writeMessage(b,excerpt(item.quote));b.disabled=!!item.quote.recalled||removed.has(item.quote.id);
       b.onclick=()=>jump(item.quote.id);bubble.append(b);
+    }
+    if(item.sticker&&stickers){
+      bubble.classList.add('st-message');
+      bubble.append(stickers.picture(item.sticker,'[表情包]'));
     }
     if (item.hasImage) {bubble.classList.add('picture');bubble.append(photoButton(item.id,inMemory));}
     if (item.text) {
@@ -569,7 +573,7 @@ function mountChat(token) {
   function toggleFaces(show) {
     const end = nearEnd();
     tray.hidden = !show; faces.setAttribute('aria-expanded',String(show));
-    if (show) input.blur();
+    if (show){input.blur();stickers?.open()}
     if (end) bottom();
   }
   // The native editor keeps IME composition intact. Only inserted faces are atomic;
@@ -652,6 +656,22 @@ function mountChat(token) {
     b.onclick=()=>insertFace(i);
     tray.append(b);
   });
+  let retrySticker;
+  async function sendSticker(id){
+    if(saving||preparing)return;
+    saving=true;updateSend();error('');
+    const sender=me,replyTo=quote?.id;
+    if(!retrySticker||retrySticker.id!==id||retrySticker.replyTo!==replyTo||retrySticker.sender!==sender){
+      retrySticker={id,sender,replyTo,nonce:Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')};
+    }
+    try{
+      await store.send(sender,{clientId:retrySticker.nonce,text:'',image:null,sticker:id,replyTo});
+      retrySticker=null;
+      if(me===sender){warm=null;if(replyTo===quote?.id)setQuote(null);bottom();void refresh(true)}
+    }catch{if(me===sender)error('表情没发出去，点同一张可以重试。')}
+    finally{saving=false;updateSend()}
+  }
+  const stickers=token?mountStickers({token,tray,chat,bottom,send:sendSticker}):null;
   attachment.querySelector('button').onclick=clearAttachment;
   q('[data-photo]').onclick=()=>{toggleFaces(false);picker.click();};
   async function attach(file) {
@@ -694,7 +714,7 @@ function mountChat(token) {
   };
   q('[data-close]').onclick=()=>chat.close();
   chat.onclose=()=>{
-    memory.close();
+    stickers?.close();memory.close();
     session++;first=last=undefined;reading=rerun=false;
     log.replaceChildren();older.hidden=latest.hidden=q('.chat-empty').hidden=true;
     toggleFaces(false);urls.forEach((id,url)=>URL.revokeObjectURL(url));urls.clear();

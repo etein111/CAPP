@@ -3,6 +3,7 @@ import gzip
 from functools import lru_cache
 import argparse, re, threading, time
 import chat
+import stickers
 import memory
 import play
 import phone
@@ -25,7 +26,7 @@ POSES = {
     'cat': tuple('cat-' + s for s in ('work', 'game', *DAILY)) + SHARED_POSES,
     'dog': tuple('samoyed-' + s for s in ('calligraphy', 'school', *DAILY)) + SHARED_POSES,
 }
-FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','stickers.js','stickers.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
@@ -94,7 +95,7 @@ class AppServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False):
         if code==200 and self.command in ('PUT','POST') and self.path in (
-                '/api/messages','/api/play','/api/status','/api/memory'):
+                '/api/messages','/api/play','/api/status','/api/memory','/api/stickers/import'):
             changed(self.server)
         self.send_response(code);self.send_header('Content-Type',mime)
         if code!=304:self.send_header('Content-Length',str(len(body)))
@@ -135,6 +136,7 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/pair':
             if self.headers.get('Authorization')!='Bearer install':return self.reply(401)
             return self.reply(200,json.dumps({'me':phone.identify(self.headers,self.server.tokens)}).encode())
+        if path.startswith('/api/stickers'):return stickers.request(self,False)
         if path=='/api/memory':return memory.request(self,False)
         if path=='/api/play':return play.request(self,False)
         if path=='/api/status':return self.status(False)
@@ -162,6 +164,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)
     def do_POST(self):
+        if self.path.startswith('/api/stickers/'):return stickers.request(self,True)
         if self.path=='/api/releases/read':return self.read_releases()
         if self.path in ('/api/widget/issue','/api/widget/pair','/api/widget/revoke'):
             return home_widget.request(self,self.path.rsplit('/',1)[1])
@@ -282,6 +285,7 @@ class Handler(BaseHTTPRequestHandler):
                     db.execute('INSERT INTO room_positions VALUES (?,?,?,?)',(me,*data['position']))
             if not db.in_transaction:db.execute('BEGIN')
             summary=chat.status(db,me)
+            summary['stickers']=db.execute('SELECT max(id) FROM stickers').fetchone()[0] or 0
             read=[v for v, in db.execute('SELECT version FROM release_reads WHERE role=?',(me,))]
             pair={p:{'name':n,'pose':s} for p,n,s in db.execute('SELECT role,name,pose FROM pets')}
             for role,room,x,y in db.execute('SELECT role,room,x,y FROM room_positions'):
@@ -318,7 +322,9 @@ def create(host,port,dbfile,*,managed=False):
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()
+    server.sticker_importer=stickers.Importer()
     with sqlite3.connect(dbfile) as db:
+        stickers.init(db)
         chat.init(db)
         db.execute('CREATE TABLE IF NOT EXISTS release_reads(role TEXT, version TEXT, PRIMARY KEY(role, version))')
         memory.init(db)
