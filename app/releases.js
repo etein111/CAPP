@@ -1,5 +1,12 @@
 const releaseNotes = [
   {
+    "version": "1.12.1", "date": "2026-12-17", "icon": "heart",
+    "title": "聊到兴头上，接着说",
+    "changes": [
+      "打字时点「发送」，键盘会保持打开。消息发送成功就能接着打下一句，不用等聊天记录刷新。"
+    ]
+  },
+  {
     "version": "1.12.0", "date": "2026-12-17", "icon": "heart",
     "title": "小窝里多了四双小爪子",
     "changes": [
