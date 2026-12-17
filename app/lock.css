@@ -1,0 +1,71 @@
+#pw-game .a-pad[data-kind=code]{padding:9px;gap:8px}
+#pw-game .lk-wrap{display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums;--lk-ruby:#a04036;--lk-rim:#80503a;--lk-mint:#315e54}
+#pw-game .lk-wrap button{padding:0 3px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#pw-game .lk-wrap button:focus-visible{outline:3px solid #2a9f91;outline-offset:2px}
+/* Small enamel lock and the brass dial housing. */
+#pw-game .lk-stage{position:relative;isolation:isolate;overflow:hidden;padding:64px 8px 10px;border-radius:16px;background:radial-gradient(#fff9e659 1px,transparent 1.5px) 0 1px/14px 14px,linear-gradient(#f1c3aa,#ffecd7);color:#694337;box-shadow:inset 0 2px 5px #98543726}
+#pw-game .lk-illustration{position:absolute;left:50%;top:1px;transform:translateX(-50%);height:159px;width:330px;max-width:none;overflow:visible;pointer-events:none}
+#pw-game .lk-heart{transform-origin:160px 48px;animation:lkBeat 3s 3 ease-in-out}
+#pw-game .lk-limit,#pw-game .lk-size{position:absolute;top:10px;border-radius:14px;padding:3px 8px;background:#fff6dfde;font-size:12px;font-weight:700}
+#pw-game .lk-limit{left:9px}#pw-game .lk-size{right:9px}
+#pw-game .lk-case{position:relative;display:flex;justify-content:center;border-radius:20px;border:3px solid var(--lk-rim);background:linear-gradient(115deg,#ffdb84,#f6ae5e 78%);box-shadow:inset 0 3px #fff1b9,inset 0 -4px #d78248,0 4px #8b462327;margin:auto;width:fit-content;max-width:100%;padding:9px 11px 12px}
+#pw-game .lk-wheels{display:flex;gap:3px;padding:3px;min-width:0;border-radius:12px;background:#75472f;box-shadow:0 2px 0 #fff4b8}
+#pw-game .lk-case:before,#pw-game .lk-case:after{content:'';width:4px;height:5px;position:absolute;top:50%;border:1px solid #9f5f39;background:#ffedaf;border-radius:50%}
+#pw-game .lk-case:before{left:2px}#pw-game .lk-case:after{right:2px}
+#pw-game button.lk-wheel{position:relative;flex:1 1 49px;width:min(13vw,49px);padding:0;overflow:hidden;min-height:59px;border-radius:7px;color:#654130;touch-action:none;background:linear-gradient(#c89262,#fcf2d6 16%,#ffffee 19%,#ffeab8 85%,#c88853);font:800 29px/1 ui-rounded,'Arial Rounded MT Bold',system-ui,sans-serif;box-shadow:inset 0 -2px #ffffff77}
+#pw-game .lk-wheel[aria-pressed=true]{color:#963627;background:linear-gradient(#ca6658,#ffbca4 14%,#ffffeb 28%,#ffdbc0 69%,#ff9986);box-shadow:inset 0 0 0 3px #e57558}
+#pw-game .lk-num{display:block;pointer-events:none}
+#pw-game .lk-roll{animation:lkRoll .23s cubic-bezier(.2,.9,.3,1.35)}
+#pw-game .lk-parity{position:absolute;right:0;bottom:0;border-radius:6px 0 0;padding:2px 4px;background:var(--lk-mint);color:#fffdf2;font:600 10px/1 system-ui,sans-serif}
+#pw-game .lk-meter{display:flex;justify-content:center;gap:3px;margin:10px auto 0;max-width:225px}
+#pw-game .lk-meter i{flex:1 1 0;max-width:15px;height:6px;border-radius:4px;background:var(--lk-mint)}
+#pw-game .lk-meter .lk-spent{background:#ba775f61}
+#pw-game .lk-scan .lk-case:after,#pw-game .lk-pulse .lk-case:after{position:absolute;left:4%;border:none;width:92%;height:3px;box-shadow:0 1px 8px #23e5c5;background:#83fff3;animation:lkSweep 1.55s ease-in-out 3 both;pointer-events:none}
+#pw-game .lk-pulse .lk-case:after{animation-duration:.65s;animation-iteration-count:1}
+#pw-game .lk-reject .lk-case{animation:lkRattle .42s ease-out}
+#pw-game .lk-open{background:radial-gradient(#fffbd4aa 1px,transparent 1.5px) 0 1px/14px 14px,linear-gradient(#acd8bc,#ffedb9)}
+#pw-game .lk-open .lk-bow{transform-origin:115px 72px;transform:scaleY(.7) rotate(-34deg);animation:lkUnlock .8s cubic-bezier(.22,.9,.25,1.1) both}
+#pw-game .lk-open .lk-heart{animation:lkBloom .86s .32s both;transform-origin:160px 45px}
+#pw-game .lk-confetti{position:absolute;top:40%;width:7px;height:12px;border-radius:3px;background:#db7563;pointer-events:none;animation:lkPop 1.45s ease-out calc(.38s + var(--i)*65ms) both}
+#pw-game .lk-confetti:nth-child(3n){background:#fcce69}#pw-game .lk-confetti:nth-child(3n+1){background:#5caf91}
+/* Keep input, scan, and evidence in the same reachable area on a phone. */
+#pw-game .lk-message,#pw-game .lk-row{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;min-height:28px}
+#pw-game .lk-player{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+#pw-game .lk-sample{letter-spacing:2px;font-size:16px}
+#pw-game .lk-hit,#pw-game .lk-near{font-size:13px;border-radius:9px;min-width:35px;padding:3px 6px;color:var(--lk-mint);background:#d9f0da;white-space:nowrap}
+#pw-game .lk-near{color:var(--lk-ruby);background:#ffe3d1}
+#pw-game .lk-show>*{animation:lkStamp .37s .16s both}
+#pw-game .lk-show .lk-hit{animation-delay:.36s}#pw-game .lk-show .lk-near{animation-delay:.55s}
+#pw-game .lk-modes,#pw-game .lk-actions{display:flex;gap:6px}
+#pw-game .lk-modes{padding:3px;background:var(--tan);border-radius:16px}
+#pw-game .lk-mode{flex:1;font-size:13px;border-radius:13px}
+#pw-game .lk-mode[aria-pressed=true]{background:var(--p-paper);color:var(--moss);box-shadow:0 2px 4px #7c50271a}
+#pw-game .lk-mode:disabled,#pw-game .lk-controls button:disabled{opacity:.47}
+#pw-game .lk-keys{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px 6px}
+#pw-game button.lk-key{position:relative;border-radius:13px;background:var(--p-bg);border:1px solid var(--p-line);box-shadow:0 3px 0 var(--p-line);font-size:19px;line-height:1.1}
+#pw-game .lk-key.lk-used{background:var(--tan);color:var(--clay)}
+#pw-game .lk-keys .lk-key[aria-pressed=true]{background:var(--p-green);border-color:var(--moss);color:var(--moss)}
+#pw-game .lk-scan~.lk-controls .lk-key{font-size:14px}
+#pw-game .lk-key:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px var(--p-line)}
+#pw-game .lk-yes,#pw-game .lk-no{position:absolute;top:0;right:3px;font-size:12px;color:var(--moss)}
+#pw-game .lk-no{color:var(--clay)}
+#pw-game .lk-tip,#pw-game .lk-legend,#pw-game .lk-hint,#pw-game .lk-ledger{color:light-dark(#746455,#d5c5b6);font-size:12px;line-height:1.5}
+#pw-game .lk-tip{margin:11px 0 7px;min-height:18px}
+#pw-game .lk-actions button{flex:1;background:var(--tan);font-size:13px}
+#pw-game .lk-actions .lk-submit{flex:2.3;color:light-dark(#fffdf5,#24341e);background:var(--moss);font-size:15px}
+#pw-game .lk-report{background:var(--p-bg);padding:7px;display:flex;flex-wrap:wrap;justify-content:center;gap:5px;border-radius:14px}
+#pw-game .lk-ledger{width:100%}
+#pw-game .lk-reading{font-size:12px;padding:4px 8px;background:var(--p-green);color:var(--moss);border-radius:13px;overflow-wrap:anywhere}
+#pw-game .lk-row{border-top:1px dashed var(--p-line);margin-top:5px;padding-top:5px}
+#pw-game .lk-index{color:var(--p-muted);font-size:12px}
+#pw-game .lk-row .lk-player{flex:1;text-align:left}
+#pw-game button.lk-retry{color:var(--clay);font-size:13px;min-width:44px}
+@keyframes lkRoll{from{opacity:.1;transform:translateY(-85%) rotateX(55deg)}}
+@keyframes lkBeat{0%,20%,100%{transform:scale(1)}10%{transform:scale(1.16)}}
+@keyframes lkSweep{0%,100%{top:14%;opacity:0}45%,55%{top:84%;opacity:1}}
+@keyframes lkRattle{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(4px) rotate(1deg)}40%,80%{transform:translateX(-4px) rotate(-1deg)}}
+@keyframes lkUnlock{0%{transform:translateY(0)}35%{transform:translateY(-5px)}}
+@keyframes lkBloom{0%{transform:scale(.82)}60%{transform:scale(1.36)}100%{transform:scale(1)}}
+@keyframes lkPop{0%{opacity:0;transform:translateY(22px)}25%{opacity:1;transform:translate(calc(var(--drift)*9px),-55px) rotate(85deg)}100%{opacity:0;transform:translate(calc(var(--drift)*28px),139px) rotate(330deg)}}
+@keyframes lkStamp{from{opacity:0;transform:translateY(4px) scale(1.22)}}
+@media(prefers-reduced-motion:reduce){#pw-game .lk-wrap *,#pw-game .lk-wrap *:after{animation:none!important}#pw-game .lk-stage .lk-confetti,#pw-game .lk-scan .lk-case:after,#pw-game .lk-pulse .lk-case:after{display:none}}

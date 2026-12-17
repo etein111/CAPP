@@ -1,0 +1,34 @@
+.cs-town{position:relative;isolation:isolate;overflow:hidden;border:2px solid #855947;border-radius:18px;box-shadow:0 3px #9d634429;background:#fbe7c4}
+.cs-town>svg,.cs-town .cs-hit svg{display:block;width:100%;height:auto;pointer-events:none}
+.cs-town text{font:bold 23px -apple-system,system-ui,sans-serif}
+#pw-game .cs-town button.cs-hit{position:absolute;display:grid;place-items:center;padding:0;min-height:0;touch-action:manipulation}
+#pw-game .cs-town button.cs-hit:focus-visible{outline:3px solid #37606d;outline-offset:-3px}
+#pw-game .cs-town button.cs-hit:active{background:#fff3}
+.cs-town .cs-hit svg{height:100%}
+.cs-town .cs-visit{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .cs-town .cs-steam{animation:cs-smoke 2.6s infinite ease-out}
+  .cs-town .cs-rain{animation:cs-shower .85s linear infinite}
+  .cs-town .cs-chef{animation:cs-knead 2.3s ease-in-out infinite}
+  .cs-town .cs-hit .cs-bob{animation:cs-nod 1.9s infinite ease-in-out;animation-delay:inherit}
+  .cs-town .cs-visit{animation:cs-shop 1.3s ease-in-out var(--wait) both}
+  .cs-town .cs-money{animation:cs-pay .6s ease-out calc(var(--wait) + .68s) both}
+}
+@keyframes cs-nod{50%{transform:translateY(-3px)}}
+@keyframes cs-smoke{0%{opacity:0}25%{opacity:.9}100%{opacity:0;transform:translate(20px,-31px)}}
+@keyframes cs-shower{from{opacity:0}40%{opacity:.85}to{transform:translate(-28px,75px);opacity:0}}
+@keyframes cs-knead{0%,70%,100%{transform:translateY(0)}85%{transform:translateY(8px)}}
+@keyframes cs-shop{0%{opacity:0;transform:translate(var(--from),292px)}10%{opacity:1}56%,82%{opacity:1;transform:translate(var(--x),271px)}100%{opacity:0;transform:translate(var(--x),288px)}}
+@keyframes cs-pay{from{opacity:0}30%{opacity:1}to{opacity:0;transform:translateY(-35px)}}
+.cs-town.cs-inside>:not(.cs-room){display:none!important}
+.cs-room{position:relative;animation:cs-enter .28s ease-out}
+.cs-room>svg{width:100%;display:block}
+#pw-game .cs-town .cs-back,.cs-tag{position:absolute;top:5px;border-radius:15px;padding:5px 9px;background:#fff5e1;color:#644337;font-size:12px;box-shadow:0 2px 0 #70453636;line-height:1.6}
+#pw-game .cs-town .cs-back{left:6px;min-height:36px}
+.cs-tag{right:6px;max-width:28%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(prefers-reduced-motion:no-preference){
+  .cs-bake{animation:cs-bread 2s infinite ease-in-out}
+  .cs-room .cs-bob{animation:cs-nod 1.6s infinite ease-in-out}
+  @keyframes cs-bread{50%{transform:translateY(-3px);filter:brightness(1.25)}}
+  @keyframes cs-enter{from{transform:scale(.84);opacity:.25}}
+}

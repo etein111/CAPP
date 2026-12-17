@@ -108,36 +108,6 @@ const ArcadePlus=(()=>{
         else if(!g.bloom.length)next(g);
       }
     };
-    plus.memory={
-      init(g){
-        games.memory.init(g);
-        g.target=pick(g.tiles);g.combo=0;g.tea=[1,1];g.bonus=0;
-      },
-      move(g,p,i){
-        if(i==='taste'){
-          check(!g.open.length&&g.tea[p]);g.tea[p]--;
-          const hidden=range(g.tiles.length).filter(j=>g.board[j]===-1);
-          g.peek=shuffle(hidden).slice(0,Math.min(3,hidden.length));return;
-        }
-        if(g.peek){check(i==='close');delete g.peek;return;}
-        if(i==='cover'){g.combo=0;g.bonus=0;}
-        const before=g.score[p];
-        games.memory.move(g,p,i);
-        if(g.score[p]>before){
-          const order=g.tiles[i]===g.target;
-          g.bonus=Math.min(2,g.combo++)+(order?2:0);
-          g.bestCombo=Math.max(g.bestCombo||0,g.combo);
-          g.score[p]+=g.bonus;
-          if(order)g.target=pick(g.tiles.filter((_,j)=>g.board[j]===-1))??null;
-          if(g.result)compare(g,'甜度');
-        }
-      },
-      hide(g,p){
-        const show=g.turn===p&&g.peek||[];
-        g.tiles=g.tiles.map((n,i)=>show.includes(i)||g.open.includes(i)||g.board[i]!==-1?n:null);
-        if(g.turn!==p)delete g.peek;
-      }
-    };
     plus.snacks={
       init(g){games.snacks.init(g);g.traps=[1,1];g.cap=4;g.trays=[1,1];},
       move(g,p,v){

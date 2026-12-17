@@ -211,6 +211,12 @@ function mountArcadeAudio(area) {
       case 'snack':for(let i=0;i<count;i++){rustle(i*.079,2100,.1,.32);tap(i*.079,520+i*105,.14);}break;
       case 'paper':rustle(0,1300,.21,.34);rustle(.04,2400,.14,.17);break;
       case 'draw':rustle(0,1700,.23,.4);bells([659,988,1319]);break;
+      case 'tick':tap(0,697,.11);break;
+      case 'dial':tap(0,280,.18);rustle(.022,2250,.052,.16);tap(.04,610,.12);break;
+      case 'magic':bells([784,988,1175,1568],.055);break;
+      case 'miss':tone(0,390,.15,.13,285);tone(.13,294,.16,.11,196);break;
+      case 'scan':tone(0,440,.27,.09,1175);tone(.27,1175,.16,.08,880);break;
+      case 'cook':rustle(0,1300,.22,.16);tap(.15,444,.14);bells([659,988],.19);break;
       case 'lock':tap(0,342,.18);tap(.052,656,.22);break;
       case 'pair':bells([659,784,1047]);break;
       case 'reveal':bells([494,740]);break;
@@ -263,14 +269,25 @@ function mountArcadeAudio(area) {
           if(g.last.points)effect(g.last.points>=250?'pair':'coin',delay);
         }else effect(g.phase!==prev.phase?'start':g.turn===prev.turn?'coin':'lock');
         break;
-      case 'memory':effect('paper');if(scored)effect('pair',.1);break;
+      case 'memory':
+        effect('paper');
+        if(g.board.some((v,i)=>v>=0&&prev.board[i]===-1))effect('pair',.15);
+        else if(g.open.length===2&&prev.open.length!==2)effect('miss',.12);
+        break;
       case 'snacks':effect('snack',0,g.took);break;
       case 'puzzle':effect('slide');break;
-      case 'code':effect('lock');break;
+      case 'code':
+        if(g.clues?.length>prev.clues?.length)effect('scan');
+        else {effect('lock');if(!g.result)effect(g.tries.at(-1).a?'reveal':'tick',.23);}
+        break;
       case 'sketch':effect(scored?'pair':g.phase==='guess'&&prev.phase==='guess'?'lock':'paper');break;
       case 'auction':case 'cafe':case 'rps':case 'quiz':
         if(g.reveals.length===prev.reveals.length)effect('lock');
-        else if(g.kind==='auction'||g.kind==='cafe')effect('coin');
+        else if(g.kind==='cafe'){
+          effect('cook');
+          if(g.reveals[0].lotWinner>=0)effect('coin',.42);
+        }
+        else if(g.kind==='auction')effect('coin');
         else effect(g.kind==='quiz'&&scored?'pair':'reveal');
         break;
     }

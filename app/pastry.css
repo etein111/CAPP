@@ -1,0 +1,57 @@
+/* A padded bakery tray with biscuit backs, iced fronts and two ribbon colours. */
+#pw-game .a-pad[data-kind=memory]{padding:8px;background:var(--p-paper);border-radius:23px}
+.ps-tray{display:grid;grid-template-columns:minmax(0,1fr);width:100%;max-width:465px;margin:auto;gap:7px;container-type:inline-size}
+.ps-tray svg{display:block;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.ps-top,.ps-order,.ps-actions,.ps-info{display:flex;align-items:center;gap:5px}
+.ps-top{justify-content:space-between;padding:0 4px;font-size:13px;min-height:29px}
+.ps-count{font-variant-numeric:tabular-nums}
+.ps-order{background:var(--tan);color:var(--clay);font-weight:650;border-radius:20px;padding:2px 9px;gap:3px}
+.ps-order svg{width:25px;height:25px}
+.ps-combo{color:var(--moss);font-weight:600}
+.ps-track{height:5px;border-radius:10px;background:var(--tan);margin:-2px 5px 1px}
+.ps-track div{height:100%;border-radius:inherit;background:linear-gradient(90deg,#83b095,#b4c280)}
+.ps-grid{display:grid;grid-template-columns:repeat(var(--ps-w),minmax(0,1fr));position:relative;gap:clamp(4px,1.45cqw,8px);padding:clamp(6px,2.4cqw,12px);padding-bottom:clamp(8px,3cqw,15px);border-radius:17px;background-color:#f6e7ca;background-image:repeating-linear-gradient(#edba8b35 0 8px,transparent 8px 16px),repeating-linear-gradient(90deg,#edba8b35 0 8px,transparent 8px 16px);box-shadow:inset 0 1px 5px #89552754,0 1px 0 #cd9969;isolation:isolate}
+.ps-grid:is([data-cols="8"],[data-cols="6"]){gap:clamp(3px,1.12cqw,6px);padding:5px 5px 7px}
+#pw-game button.ps-card{aspect-ratio:1;min-height:0;position:relative;display:grid;place-items:stretch;padding:0;border-radius:21%;touch-action:manipulation;isolation:isolate;perspective:230px;opacity:1;color:#603829}
+.ps-face{position:relative;display:grid;place-items:center;min-width:0;border-radius:inherit;border:1px solid #b56745;background:linear-gradient(150deg,#ec9e70,#d57558);box-shadow:inset 0 2px 1px #ffdda07a,0 2px 0 #a55e40;transform-style:preserve-3d}
+.ps-face svg{position:absolute;inset:9%;width:82%;height:82%;filter:drop-shadow(0 1px 0 #a55e4045)}
+.ps-card:not(.ps-up) .ps-face:after{content:'';position:absolute;inset:7%;border:1px dashed #ffe2afaa;border-radius:18%}
+.ps-up .ps-face{background:#fffdf1;border-color:#ac704e}
+.ps-owned .ps-face{box-shadow:inset 0 2px 4px #74402222,0 1px 0 #fff8ea}
+.ps-owned .ps-face svg{inset:15%;width:70%;height:70%}
+.ps-owned.ps-p0 .ps-face{background:#ffddd5;border-color:#cf7d66}
+.ps-owned.ps-p1 .ps-face{background:#d8efd3;border-color:#669e88}
+.ps-owned .ps-face:after{content:'♥';position:absolute;right:1px;bottom:-1px;color:#b75041;font-size:clamp(9px,calc(16cqw/var(--ps-w)),16px);line-height:1.3}
+.ps-owned.ps-p1 .ps-face:after{content:'✿';color:#407b68}
+.ps-hint .ps-face,.ps-peek .ps-face{background:#669e87;box-shadow:0 0 0 2px #fff893,0 0 8px #fff354;outline:1px solid #5f926e;border-color:#41694f}
+.ps-peek .ps-face{background:#fffaac}
+#pw-game .ps-dim{opacity:.63}
+.ps-miss .ps-face{background:#ffe2e4;border-color:#c9555e;box-shadow:0 0 0 2px #dd485b,0 0 7px #ed7778}
+.ps-miss:after{content:'×';position:absolute;right:-3px;top:-4px;background:#cb4653;color:white;border-radius:50%;width:14px;height:14px;line-height:13px;z-index:1}
+.ps-tip{font-size:13px;font-weight:550;line-height:1.5;min-height:22px;color:var(--moss);padding-top:2px}
+.ps-oops{color:var(--clay)}
+.ps-shelf{display:flex;gap:4px}
+#pw-game button.ps-tool{background:var(--p-bg);border:1px solid var(--p-line);padding:4px 0;display:flex;align-items:center;justify-content:center;flex:1;gap:3px;font-size:12px;border-radius:12px;color:var(--p-muted)}
+#pw-game button.ps-ready{background:var(--tan);border-color:#cb9769;color:var(--p-ink);box-shadow:0 2px 0 #c9976877}
+#pw-game button.ps-tool[aria-pressed=true]{outline:2px solid var(--clay);outline-offset:-2px}
+.ps-tool svg{width:clamp(17px,6.5cqw,28px);height:auto}
+.ps-tool b{font-size:11px;font-weight:500}
+.ps-info{font-size:13px;text-align:left;padding:8px 10px;border-radius:12px;background:var(--p-bg)}
+.ps-info>div{flex:1}
+#pw-game button:is(.ps-use,.ps-go,.ps-again){background:var(--moss);color:var(--p-paper);padding:6px 8px;border-radius:14px;font-size:13px}
+#pw-game button.ps-again{background:var(--tan);color:var(--clay)}
+.ps-actions button{flex:1}
+@container (max-width:310px){.ps-top,.ps-tip{font-size:12px}.ps-tool svg{display:none}.ps-info{flex-wrap:wrap}.ps-info>div{flex-basis:120px}}
+.ps-win{z-index:3;animation:ps-bloom .85s ease-out both}
+.ps-win .ps-face{outline:2px solid #ffb831;background:#fff7a0;box-shadow:0 0 12px 4px #ffcc4d}
+.ps-stars{position:absolute;z-index:2;top:-18%;width:130%;left:-15%;font-size:clamp(10px,calc(15cqw/var(--ps-w)),21px);color:#fff29c;text-shadow:0 0 3px #bc5310,1px 1px #b25c15;white-space:nowrap;pointer-events:none;animation:ps-burst .9s ease-out both}
+.ps-turn{animation:ps-flip .25s ease both}
+.ps-shut{animation:ps-flip .18s ease both}
+.ps-shake{animation:ps-no .47s .12s ease-in-out}
+.ps-yum{animation:ps-score .5s ease-out}
+@keyframes ps-flip{from{transform:rotateY(-92deg) scale(.96)}to{transform:none}}
+@keyframes ps-bloom{0%,100%{transform:none}35%{transform:translateY(-5%) scale(1.12)}62%{transform:scale(.96)}80%{transform:scale(1.05)}}
+@keyframes ps-burst{0%{opacity:0;transform:scale(.4) translateY(80%)}30%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:translateY(-90%) scale(1.2)}}
+@keyframes ps-no{15%,55%{transform:translateX(-7%) rotate(-4deg)}35%,75%{transform:translateX(7%) rotate(4deg)}90%{transform:translateX(-3%)}}
+@keyframes ps-score{0%{opacity:.5;transform:scale(.94)}45%{opacity:1;transform:scale(1.05)}}
+@media(prefers-reduced-motion:reduce){.ps-tray *{animation:none!important}.ps-stars{display:none}}

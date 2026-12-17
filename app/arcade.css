@@ -108,11 +108,6 @@
 #pw-game .a-reversi {background:#89ae83;gap:1px;border:5px solid #6e926a}
 #pw-game .a-reversi .a-cell {border:1px solid #3b684c55}
 #pw-game .a-reversi .legal:before {background:#edffbb;box-shadow:0 0 0 4px #4b754960}
-#pw-game .a-memory {gap:5px}
-#pw-game .a-memory .a-cell {border-radius:13px;font-size:clamp(20px,8vw,32px);background:var(--tan);border:2px solid var(--p-line)}
-#pw-game .a-memory .back {color:#fffbe9;background:repeating-linear-gradient(45deg,#bc7765 0 6px,#c88272 6px 12px);border:4px double #fff0da}
-#pw-game .a-memory .up.p0 {background:var(--p-peach);border-color:#e8ac7f}
-#pw-game .a-memory .up.p1 {background:var(--p-green);border-color:#84a884}
 #pw-game .a-reference {width:100%;border-radius:15px}
 #pw-game .a-puzzle {gap:2px;background:var(--tan)}
 #pw-game .a-puzzle .a-cell:not(.hole) {background-color:#fff8ed;background-image:url(apartment.webp);background-size:calc(100% * var(--cols)) calc(100% * var(--cols));border-radius:9px}
@@ -158,10 +153,9 @@
 #pw-game [data-kind=cafe] .a-row {gap:4px;font-size:12px}
 #pw-game [data-kind=cafe] .a-choice {padding:2px}
 #pw-game .a-bid {flex:1 0 17%}
-#pw-game .a-memory .a-cell {font-size:min(30px,calc(29vw / var(--cols)))}
 #pw-game .a-dots {grid-template:none}
 @media(prefers-reduced-motion:no-preference){
-  #pw-game .a-memory .up.last,#pw-game .turned .a-stone {animation:flip-tile .45s ease-out}
+  #pw-game .turned .a-stone {animation:flip-tile .45s ease-out}
   #pw-game .a-four .last .a-stone {animation:drop-four .52s ease-in}
   #pw-game .a-four .tea-tumble .a-stone {--drop:-118%!important;animation:drop-four .35s ease-in}
   #pw-game .tea-bloom img {animation:play-pop .47s ease-out}

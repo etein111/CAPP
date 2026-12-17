@@ -9,7 +9,13 @@ function mountArcade(token,onState) {
   let pending=false,reading=false,refreshQueued=false,focusTable=false,cardSection='约定',lastRole;
   const drafts={};
   let plus=false,selectedWorld='island';
-  const drawGame=ctx=>ctx.g.plus?Advanced.draw(ctx):draw[ctx.g.kind](ctx);
+  const newTables={memory:PastryView,code:LockView,cafe:CafeView};
+  function drawGame(ctx){
+    const table=newTables[ctx.g.kind];
+    if(table)return table.render(ctx);
+    if(ctx.g.plus)return Advanced.draw(ctx);
+    draw[ctx.g.kind](ctx);
+  }
   const selectedGame=state=>state && Arcade.matches(state).find(g=>g.kind===selectedKind&&(g.kind!=='market'||(g.world??'island')===selectedWorld));
   const hasTurn=()=>Arcade.matches(s).some(g=>!g.result && (g.turn===me || g.turn===null && !g.ready[me]));
   function restore() {
@@ -202,9 +208,9 @@ function mountArcade(token,onState) {
   function modeHint(kind,n) {
     if(kind==='mine')return n>100?'共用一片矿脉，挖完全部层数比总分。心晶让自己下一钩翻倍。':'每层合计达标才能继续。心晶把下一钩的双倍分送给搭档。';
     if(kind==='market')return `${n} 天 · 每人 ${n} 回合，可随时回到大厅，稍后续玩。`;
-    if(kind==='cafe' && n===8)return '推广在散客到来前生效：4 枚投广告，今天多 2 人；6 枚办试吃，从明天起每天多 1 位熟客，最多 3 位。';
+    if(kind==='cafe')return `经营 ${n} 天 · 每店 60 枚起步 · 每晚自动结账`;
     if(kind==='snacks' && n===3)return '每次只能从一个盘里拿，吃光全部盘子的人输。';
-    if(kind==='memory')return `共 ${n===5?15:n*n/2} 对点心`;
+    if(kind==='memory')return `共 ${PastryRules.dimensions(n).reduce((x,y)=>x*y)/2} 对点心`;
     if(kind==='code')return `本局最多 ${n*4} 次`;
     if(kind==='puzzle')return `共 ${{3:40,4:100,5:180}[n]} 步`;
     return '';
@@ -212,6 +218,9 @@ function mountArcade(token,onState) {
   const inviteDialog=document.getElementById('game-invite'),inviteNote=document.getElementById('invite-note');
   const chatInvite=document.getElementById('chat-invite');
   let inviteKey='',dismissed='',wantInvite=location.hash==='#invite';
+  function modeLabel(kind,n){
+    return kind==='memory'?PastryRules.dimensions(n).join('×'):`${n} ${modeUnit(kind)}`;
+  }
   function modeUnit(kind){
     return {market:'天',sketch:'幅',gomoku:'路',reversi:'路',memory:'列',boxes:'列',puzzle:'阶',code:'位',cafe:'天',snacks:'盘',four:'列'}[kind]||'轮';
   }
@@ -232,7 +241,7 @@ function mountArcade(token,onState) {
     const title=el('h3','',titles[status]);title.id='invite-title';
     const band=el('div','invite-band');band.append(pet(card.from),el('span','','♥'),pet(1-card.from));
     const detail=el('div','invite-game');
-    detail.append(el('strong','',name),line(`${card.match&&status!=='accepted'?'继续本局 · ':''}${plus?'进阶':'经典'} · ${mode} ${modeUnit(kind)} · 约 ${catalog[kind][3]} 分钟`));
+    detail.append(el('strong','',name),line(`${card.match&&status!=='accepted'?'继续本局 · ':''}${plus?'进阶':'经典'} · ${modeLabel(kind,mode)} · 约 ${catalog[kind][3]} 分钟`));
     inviteDialog.replaceChildren(band,title,detail);
     const hint=el('p','invite-hint');hint.setAttribute('role','status');inviteDialog.append(hint);
     const action=(title,op,value,primary=false)=>button(title,async()=>{
@@ -308,14 +317,16 @@ function mountArcade(token,onState) {
       pane.append(line('这局已经开始啦。'),button('继续玩',()=>resume(match),'a-primary'));
       area.append(back('玩法'),pane);return;
     }
-    const unit=modeUnit(kind);
     const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
     if(kind==='mine'){
       const race=selectedMode>100;
       pane.append(controls(['合作闯关','淘金竞赛'],race?'淘金竞赛':'合作闯关',v=>{selectedMode=selectedMode%100+(v==='合作闯关'?0:100);render();}),
         controls(modes.filter(n=>n<100).map(n=>n+' 层'),selectedMode%100+' 层',v=>{selectedMode=parseInt(v)+(race?100:0);render();}));
-    }else pane.append(controls(modes.map(n=>`${n} ${unit}`),`${selectedMode} ${unit}`,label=>{selectedMode=parseInt(label);render();}));
-    const hint=plus?Advanced.info[kind][0]:modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
+    }else {
+      const labels=modes.map(n=>modeLabel(kind,n));
+      pane.append(controls(labels,modeLabel(kind,selectedMode),label=>{selectedMode=modes[labels.indexOf(label)];render();}));
+    }
+    const hint=plus&&!['memory','cafe','code'].includes(kind)?Advanced.info[kind][0]:modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
     pane.append(button('邀请一起玩',()=>offer(kind,selectedMode,plus),'a-primary'));
     pane.append(button(offline?'同屏开一局':'直接开局',()=>act('start',[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-plain'));
     if(match)pane.append(button('查看上一局',()=>resume(match),'a-plain'));
@@ -342,6 +353,7 @@ function mountArcade(token,onState) {
       const side=el('div',`a-side p${p}`),copy=el('div');
       let detail=`${g.score[p]} 分`;
       if(['gomoku','reversi'].includes(g.kind))detail=(g.first===p?'黑子':'白子')+(g.kind==='reversi'?` · ${g.score[p]} 枚`:'');
+      if(g.kind==='cafe')detail=`净赚 ${g.score[p]} 枚`;
       if(g.kind==='four')detail=p?'薄荷棋':'杏桃棋';
       if(g.kind==='snacks')detail=g.boost[p]?'可拿 4 块':'已用加量';
       if(g.kind==='market')detail=`现金 ${g.cash[p]}\n净值 ${g.score[p]}${g.surge?.[p]?' · 租+50%':''}`;
@@ -374,6 +386,9 @@ function mountArcade(token,onState) {
       area.append(alert);return;
     }
     const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.mode)].join(' ')));
+    if(g.kind==='cafe'&&!g.bakery)rule.querySelector('p').textContent=g.plus?
+      '旧版对局：每天选一种菜单、产量、售价与投资，熟客与热卖客优先。升级后次日起每份多赚 1 枚。':
+      '旧版对局：每份成本 2 枚，每天报价 3～5 枚。散客先买低价，同价轮流。当天剩货清空，累计净利润高者胜。';
     if(g.plus)rule.append(challenge(g.kind));
     if(g.kind==='market')rule.querySelector('summary').after(el('p','',Market.forGame(g).world.feature));
     const casting=g.kind==='mine' && MineView.animating(g,previous);
@@ -398,7 +413,7 @@ function mountArcade(token,onState) {
     const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
     const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
-    const context={g,previous,pad,scorePanel:score,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound};
+    const context={g,previous,pad,scorePanel:score,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound,offline};
     if(casting||touring)context.onLand=()=>{
       if(g.result){render();return;}
       score.replaceWith(meeting(g));status.textContent=turnText(g);

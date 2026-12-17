@@ -96,20 +96,6 @@ const Arcade = (() => {
       else if (!won.length) next(g);
     }
   };
-  games.memory={
-    init(g) {const pairs=range(g.mode===5?15:g.mode**2/2);
-      g.tiles=shuffle([...pairs,...pairs]);g.board=empty(g.tiles.length);g.open=[];},
-    move(g,p,i) {
-      if (g.open.length===2) {check(i==='cover');g.open=[];next(g);return;}
-      check(index(i,g.board.length) && g.board[i]===-1 && !g.open.includes(i));
-      g.open.push(i);g.last=i;
-      if (g.open.length===2 && g.tiles[g.open[0]]===g.tiles[i]) {
-        g.score[p]++;g.open.forEach(j=>{g.board[j]=p;});g.open=[];
-        if (!g.board.includes(-1)) compare(g,'配对');
-      }
-    },
-    hide(g) {g.tiles=g.tiles.map((n,i)=>g.open.includes(i)||g.board[i]!==-1?n:null);}
-  };
   games.snacks={
     init(g) {g.piles=g.mode===1?[18+random(6)]:[4+random(3),6+random(3),8+random(3)];
       g.left=g.piles.reduce((a,b)=>a+b);g.boost=[true,true];},
@@ -277,9 +263,12 @@ const Arcade = (() => {
   games.mine=Mine.game(check);
   const advanced=ArcadePlus.build({games,range,shuffle,pick,check,index,next,finish,compare,ray,
     directions,flips,legal,sealed,questions,hands,borders,neighbors,slide,solved});
+  const gameTools={games,plus:advanced,check,range,shuffle,empty,next,finish,compare,index,pick,random,sealed,clone};
+  PastryRules.install(gameTools);
+  CafeRules.install(gameTools);
   function engine(g){return g.kind==='market'?Market.forGame(g).game:g.plus?advanced[g.kind]:games[g.kind];}
-  const modes={mine:[3,5,8,103,105,108],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6],boxes:[3,4,5],
-    puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8],snacks:[1,3],auction:[6,9],four:[7,9]};
+  const modes={mine:[3,5,8,103,105,108],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6,7,8],boxes:[3,4,5],
+    puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8,12],snacks:[1,3],auction:[6,9],four:[7,9]};
   const pools={
     prize:['今晚一起看的电影由你挑。','点播一首对方哼的歌。','下次见面的第一份甜点由你选。','收一条只夸你的语音。','给下一次视频约会选个主题。','获得一张睡前故事点播券。'],
     dare:['用自家宠物的口吻说晚安。','模仿对方宠物，发一张表情照。','给两只编一个 20 秒的故事。','用三个小细节夸夸对方。','画一幅 30 秒小肖像送给对方。','给对方录一段清晨叫醒铃声。'],

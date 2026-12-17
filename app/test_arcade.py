@@ -777,6 +777,13 @@ class ArcadeTest(unittest.TestCase):
 
     def test_cafe(self):
         self.start('cafe')
+        # Continue a pre-upgrade five-day shop from its stored numeric forecasts.
+        with sqlite3.connect(self.path) as db:
+            saved = json.loads(db.execute('SELECT state FROM arcade').fetchone()[0])
+            game = saved['game']
+            del game['bakery'], game['level']
+            game['deck'] = [4, 6, 6, 8, 10]
+            db.execute('UPDATE arcade SET state=?', (json.dumps(saved),))
         for _ in range(5):
             self.sealed([4, 3], [6, 5])
         self.finished(0)
@@ -837,7 +844,8 @@ class ArcadeTest(unittest.TestCase):
     def test_extended_sealed_games(self):
         self.start(['cafe', 8])
         for i in range(8):
-            self.sealed([10, 4, 2 if i < 3 else 0], [10, 4, 1])
+            self.sealed([[[0, 3, 4], [1, 2, 5]], 2 if i < 3 else 0, 1], [[[0, 2, 4]], 0, 0])
+            self.assertEqual(self.g['reveals'][0]['lotWinner'], 0)
             self.assertEqual(self.g['fans'], [min(3, i+1), 0])
         self.finished()
         self.start(['quiz', 11])

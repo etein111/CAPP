@@ -1,0 +1,100 @@
+/* Counter, pastry case and receipt book. The shop scene has its own stylesheet. */
+#pw-game .a-pad[data-kind=cafe]{padding:9px}
+#pw-game .cf{
+  --cf-red:light-dark(#a14d44,#ffbeaa);--cf-cream:light-dark(#f8e8ce,#624b39);
+  --cf-sage:light-dark(#367262,#a9d9bf);--cf-milk:light-dark(#fffcf3,#463d37);
+  --cf-muted:light-dark(#765f50,#e2ccbb);display:grid;gap:8px;grid-template-columns:minmax(0,1fr);
+  text-align:left;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums;scroll-margin-top:66px;
+}
+#pw-game .cf small{color:var(--cf-muted);font-size:12px;line-height:1.45}
+#pw-game .cf :is(strong,span,small){min-width:0;overflow-wrap:anywhere}
+#pw-game .cf button:focus-visible{outline:3px solid var(--cf-sage);outline-offset:1px}
+#pw-game .cf button:disabled{opacity:.47}
+#pw-game .cf-line,#pw-game .cf-head,#pw-game .cf-lot,#pw-game .cf-guest,#pw-game .cf-pop,#pw-game .cf-item,#pw-game .cf-split{display:flex;align-items:center;gap:7px;min-width:0}
+#pw-game .cf-line{justify-content:space-between}
+#pw-game .cf-line>strong{font-size:14px}
+#pw-game .cf-grow,#pw-game .cf-split>*{flex:1;min-width:0}
+#pw-game .cf-line .cf-weather{margin-right:auto;background:var(--cf-cream);border-radius:16px;padding:3px 9px;color:var(--cf-red);font-size:12px;font-weight:650}
+#pw-game .cf>.cf-line{padding:0 4px;min-height:36px}
+#pw-game .cf button.cf-link{min-height:36px;padding:2px 3px;color:var(--cf-red);font-size:12px;flex:none}
+#pw-game .cf .cf-hint{font-size:11px;text-align:center;margin-top:-3px}
+#pw-game .cf-stage:has(.cs-inside)+.cf-hint{display:none}
+#pw-game .cf-pop:empty{display:none}
+#pw-game .cf-pop{padding:5px 9px;border-radius:14px;background:var(--p-bg);animation:cf-in .22s ease-out}
+#pw-game .cf-pop .cf-guest{flex:1}
+#pw-game .cf :is(.cf-grow,.cf-page,.cf-wait,.cf-grid,.cf-slip,.cf-note,.cf-edit){display:grid;gap:6px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#pw-game .cf .cf-grow{gap:1px}
+#pw-game .cf-head{padding:3px 6px}
+#pw-game .cf-head>svg{width:46px;height:42px;flex:none}
+#pw-game .cf-head .cf-grow strong{font-size:15px}
+#pw-game .cf-wallet{text-align:right;padding-left:9px;border-left:1px dashed var(--p-wood)}
+#pw-game .cf-wallet strong{color:var(--cf-sage);font-size:16px}
+#pw-game .cf-tabs{display:flex;gap:3px;border-radius:14px;background:var(--p-bg);padding:3px}
+#pw-game .cf button.cf-tab{flex:1;padding:0;min-height:39px;border-radius:12px;color:var(--cf-muted)}
+#pw-game .cf button.cf-tab[aria-pressed=true]{color:var(--cf-red);background:var(--p-paper);box-shadow:0 2px 6px var(--shade)}
+#pw-game .cf-page{padding:2px 1px;gap:8px}
+#pw-game .cf-page>.cf-line{padding:0 4px}
+#pw-game .cf-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#pw-game .cf button.cf-cake{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 1px 6px;background:var(--cf-milk);border:1.5px solid var(--p-line);overflow:hidden}
+#pw-game .cf button.cf-cake.cf-stocked{background:var(--p-green);border-color:var(--p-green)}
+#pw-game .cf button.cf-cake[aria-pressed=true]{border-color:var(--cf-red);box-shadow:0 2px 0 var(--cf-red);background:var(--cf-cream)}
+#pw-game .cf-cake svg{width:52px;height:44px;filter:drop-shadow(0 2px 1px #68412122)}
+#pw-game .cf-cake[aria-pressed=true] svg{animation:cf-pop .3s ease-out}
+#pw-game .cf-cake small{font-size:11px;font-weight:500}
+#pw-game .cf-flag{position:absolute;right:3px;top:3px;font-size:11px;line-height:19px;width:19px;border-radius:50%;background:#ad5547;color:#fff9e7}
+#pw-game .cf .cf-edit,#pw-game .cf .cf-note,#pw-game .cf .cf-slip,#pw-game .cf .cf-wait{padding:10px;border-radius:15px;background:var(--p-bg)}
+#pw-game .cf .cf-edit{gap:5px;padding-bottom:3px}
+#pw-game .cf-control{color:var(--cf-muted);font-size:12px}
+#pw-game .cf-step{margin-top:3px;background:var(--p-paper);border:1px solid var(--p-line);border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:2px;min-width:0}
+#pw-game .cf-step strong{font-size:16px;text-align:center;min-width:23px;color:var(--p-ink)}
+#pw-game .cf button.cf-key{flex:1;min-width:36px;font-size:18px;padding:0;color:var(--cf-red)}
+#pw-game .cf button.cf-light{padding:3px;border:1px solid var(--p-line);background:var(--p-paper);font-size:12px;border-radius:12px}
+#pw-game .cf button.cf-light[aria-pressed=true],#pw-game .cf button.cf-plan[aria-pressed=true]{background:var(--p-green);color:var(--cf-sage);border-color:var(--cf-sage)}
+#pw-game .cf-lot{padding:12px;background:radial-gradient(ellipse at 16% 50%,#fff6 1%,transparent 38%),var(--cf-cream);border-radius:16px}
+#pw-game .cf-lot strong{font-size:18px;color:var(--cf-red)}
+#pw-game .cf-lot svg{flex:none;width:76px;height:72px;animation:cf-bob 3s ease-in-out infinite}
+#pw-game .cf button.cf-plan{display:flex;gap:8px;align-items:center;border:1px solid var(--p-line);background:var(--p-bg);text-align:left;padding:8px}
+#pw-game .cf .cf-plan svg,#pw-game .cf .cf-guest>svg{width:43px;height:41px;flex:none}
+#pw-game .cf-guest{padding:4px 2px}
+#pw-game .cf-grid .cf-guest{border-bottom:1px dashed var(--p-line)}
+#pw-game .cf-wishes,#pw-game .cf-caption{font-size:12px;color:var(--cf-red)}
+#pw-game .cf details.cf-note{display:block}
+#pw-game .cf summary{font-weight:650;cursor:pointer;line-height:2;color:var(--cf-red)}
+#pw-game .cf-footer{display:grid;gap:7px;background:var(--cf-cream);border-radius:15px;padding:10px;font-size:12px}
+#pw-game .cf-footer>.cf-line:first-child{border-bottom:1px dashed var(--p-wood);padding-bottom:7px}
+#pw-game .cf-summary strong{font-size:16px;color:var(--cf-sage)}
+#pw-game .cf .cf-summary small{font-size:11px}
+#pw-game .cf button.cf-commit{flex:none;padding:8px 14px;color:#fff9ec;background:#964a41;box-shadow:0 3px #6f392f;font-size:14px;margin-bottom:3px}
+#pw-game .cf .cf-slip svg,#pw-game .cf .cf-item svg{width:34px;height:34px}
+#pw-game .cf-slip .cf-line:last-child{border-top:1px dashed var(--p-wood);padding-top:7px;color:var(--cf-muted)}
+#pw-game .cf-wait{text-align:center;animation:cf-in .3s ease-out}
+#pw-game .cf-ticket{position:relative;text-align:center;padding:12px 8px 18px;border-radius:16px 16px 0 0;background:var(--cf-cream);animation:cf-in .35s ease-out}
+#pw-game .cf-ticket:after{content:'';position:absolute;bottom:-1px;left:0;right:0;background:radial-gradient(circle at bottom,var(--p-paper) 5px,transparent 5.5px) 0 0/15px 10px;height:10px}
+#pw-game .cf-ticket>.cf-split{margin-top:12px}
+#pw-game .cf-column{display:grid;gap:2px;border-radius:13px;padding:8px 3px;background:var(--cf-milk)}
+#pw-game .cf-profit{font-size:22px;color:var(--cf-sage);animation:cf-pop .4s .25s ease-out both}
+#pw-game .cf-loss .cf-profit{color:var(--cf-red)}
+#pw-game .cf-ledger{padding:3px 8px}
+#pw-game .cf-amount{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:3px 0}
+#pw-game .cf-amount strong{text-align:right}
+#pw-game .cf-amount:first-child{border-bottom:1px dashed var(--p-wood);padding-bottom:7px;margin-bottom:4px}
+#pw-game .cf-amount:nth-last-child(2){border-top:1px dashed var(--p-wood);padding-top:7px;margin-top:4px}
+#pw-game .cf-amount:last-child{color:var(--cf-sage)}
+#pw-game .cf-item>span:first-of-type{flex:1}
+#pw-game .cf-chart{position:relative;display:flex;gap:2px;height:86px;margin:12px 0 22px;background:linear-gradient(var(--p-wood),var(--p-wood)) no-repeat left var(--cf-zero)/100% 1px}
+#pw-game .cf button.cf-bars{position:relative;flex:1;padding:0;min-width:0;height:100%}
+#pw-game .cf-bars i{position:absolute;left:12%;width:36%;border-radius:3px 3px 0 0;transform-origin:bottom;animation:cf-grow .45s ease-out}
+#pw-game .cf-bar0{background:#d47763}
+#pw-game .cf-bars .cf-bar1{background:#72ac91;left:52%}
+#pw-game .cf-bars span{display:block;position:absolute;top:100%;width:100%;text-align:center;font-size:11px}
+@keyframes cf-in{from{opacity:.3;transform:translateY(-7px)}}
+@keyframes cf-pop{0%{transform:scale(.85)}65%{transform:scale(1.09)}}
+@keyframes cf-bob{50%{transform:translateY(-3px) rotate(-3deg)}}
+@keyframes cf-grow{from{transform:scaleY(0)}}
+@media(max-width:355px){
+  #pw-game .cf-split{gap:4px}
+  #pw-game .cf button.cf-key{min-width:32px}
+  #pw-game .cf .cf-edit{padding-inline:7px}
+  #pw-game .cf button.cf-commit{padding-inline:10px}
+}
+@media(prefers-reduced-motion:reduce){#pw-game .cf *{animation:none!important;transition:none!important}}

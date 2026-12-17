@@ -53,7 +53,7 @@ class Challenge(unittest.TestCase):
             ('rps', 9, lambda i: ([0, min(i, 3) if i<4 else 0, 2], [2, 0, 1])),
             ('auction', 9, lambda i: ([3, int(i<2)], [2, 0])),
             ('quiz', 11, lambda i: ([1, 3], [3, 1])),
-            ('cafe', 8, lambda i: ([10, 5, 3 if i<2 else 1, 0], [6, 4, 2, i%3]))):
+            ('cafe', 8, lambda i: ([[[0, 2, 4]], 3 if i<2 else 0, 0], [[[0, 2, 4]], 2 if i<2 else 0, 0]))):
             self.start(kind, n)
             for i in range(n):
                 a, b = choices(i)

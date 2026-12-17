@@ -5,13 +5,13 @@ const Tables = (() => {
     market:['爪印商街','经营','逛海岛、海底、太空和秘境，开店抽奇遇。','15–50','两人各带 1200 枚出发，每天各走一次。投两颗骰子，按总点数走，或用慢行券只走一颗。经过小窝领 200 和一张券。停在金色问号或蓝色星月格才可抽卡，路过不抽。两种牌各 16 张，抽完重新洗牌。部分事件由对方选择，移动卡会继续结算终点。重掷券可在选路线前重投两颗骰子。买下空铺或让对方起拍，竞价每次至少加 10，弃权即成交。每回合可在掷骰前、买地时或自家店停留时升级一家店；抵押、降级不限次。两家同区营业店租金加 25%，三家加 60%。六类店各有五级外观，三级解锁行业收益，五级翻倍。升五级需另一家同区或同行业店铺营业。缺钱可按六折降级，再抵押一级店换半价现金，赎回另付一成，抵押期免租。清算仍不够付账才会破产。到期比现金加原价及建设成本，减赎回款。'],
     sketch:['你画我猜','合作','画一笔，猜猜我的心思','3–5','两人轮流当画手，每幅可以换一次题。画好后交给对方，只提示类别与字数，每幅最多猜三次。猜中至少一半就一起过关！'],
     gomoku:['五子棋','棋盘','执子落盘，五颗成线','5–10','先手执黑，轮流点棋盘交叉处落子。横、竖、斜方向先连成五子或更多就赢，无禁手。下一局换人先手。'],
-    cafe:['甜品小铺','经营','比比谁是甜品掌柜','3–5','每天开店前，双方秘密定产量和售价。每份成本 2，客人优先买低价，同价轮流分配；一家售罄后去另一家。当天剩货不留到明天，累计净利润高者获胜。'],
+    cafe:['甜品小铺','经营','双店开张，竞拍人气好物','5–20','从三款甜品中选至多两款，每款定产量与售价，再选经营计划和暗标。两人都锁定后，出价高的一方付款拿到今日拍品，平标流拍。优先客先买，散客按预算、口味和价格选店，余货清空。最终比累计净利润。'],
     quiz:['心有灵犀','合作','交换答案，看默契','2–4','分别选出最想要的答案，两人都选好才揭晓。超过一半的问题心意相通就过关。答案没有对错。'],
     four:['四子落落','棋盘','从上面投入彩色棋子','2–5','点任意一列，棋子会落到最低的空位。横、竖或斜线先连四子获胜，填满未连成则平局。'],
     auction:['暗拍市集','经营','秘密投标，舍小争大','3–4','各有 1 点至总轮数的出价牌，每张只能用一次。出价高者拿走本轮藏品分数。同价则分数滚入下一轮，末轮同价流拍。最后比总分。'],
-    memory:['点心翻翻乐','益智','找到两份一样的点心','3–6','每次翻两张，相同就收下并继续翻。不同则记住位置，点「盖回去」后换人。找到全部配对后比谁配得多。'],
+    memory:['点心翻翻乐','益智','试吃寻香，翻出一对','3–12','每次翻两张，配对得 1 分并继续；不同则盖回换人。第一翻前可试吃，翻一张后可寻香，失配时可续杯重选第二张。每对限用一件道具，全部收齐后比得分。'],
     reversi:['黑白棋','棋盘','夹住棋子，翻转局势','4–8','在小圆点处落子，夹在新子和己方棋子之间的对方棋子会翻面，八个方向均有效。无处可下时自动让行，双方都不能走时棋多者赢。'],
-    code:['密码小锁','益智','看线索，破解数字密码','3–6','轮流猜一组不重复的数字，可用 0 开头。A 代表数字和位置都对，B 代表数字对而位置错。参考双方线索，先猜中者赢，位数每增加一位多四次机会。'],
+    code:['密码小锁','益智','拨动锁芯，找出密码','3–6','滑动拨轮或点数字输入不重复的密码，首位可以为 0。A 表示数字与位置都对，B 表示数字对但位置错。回看双方的猜测，先猜中者获胜。'],
     puzzle:['小窝拼图','合作','一人一步，拼好合照','3–6','点空位上下左右相邻的拼片将它移入空位，轮流移动。在限定步数内还原小窝全景即可，最后一块会自动补上。可对照原图和角标。'],
     boxes:['围个小院','棋盘','画一条边，多圈一格','3–5','点相邻两点间的虚线添一条边。谁补上第四条边，谁就占下小院并再走一步。所有院子围好后比总数。'],
     snacks:['最后一块','益智','留一块饼干给对方','1–2','轮流拿 1～3 块饼干，每人另有一次拿 4 块的机会。拿到最后一块就输，记得把洗盘子的活儿留给对方。'],
@@ -32,7 +32,6 @@ const Tables = (() => {
   const row=(...children)=>{const r=el('div','a-row');r.append(...children);return r;};
   const label=(n,t)=>{n.setAttribute('aria-label',t);return n;};
   const hands=['✊','✋','✌️'];
-  const tiles=['🍓','🍮','🍰','🍪','🍋','🍩','🍙','🍑','🍒','🥞','🧁','🍭','🥨','🍊','🍇','🥐','🍫','🍉'];
   function boards({g,move,pad,playable,names}) {
     const game=g.kind, width=g.mode;
     const grid=el('div',`a-grid a-${game}`);grid.style.setProperty('--cols',width);
@@ -72,12 +71,6 @@ const Tables = (() => {
         }
         b.disabled ||= !Arcade.neighbors(g.board.indexOf(g.board.length-1),width).includes(i);
         label(b,v===g.board.length-1?'空位':`移动第 ${v+1} 块`);
-      } else if(game==='memory') {
-        const shown=g.tiles[i]!==null;
-        b.textContent=shown?tiles[g.tiles[i]]:'✿';
-        b.classList.add(shown?'up':'back',`p${v}`);
-        b.disabled ||= shown||g.open.length===2;
-        label(b,shown?`${pos} ${b.textContent}`:`翻开第 ${i+1} 张`);
       } else {
         b.disabled ||= game==='four'?g.board[i%width]!==-1:v!==-1;
         if(game==='four') {b.onclick=()=>move(i%width);b.tabIndex=-1;}
@@ -97,7 +90,6 @@ const Tables = (() => {
     });
     pad.append(grid);
     if(game==='reversi' && g.pass && !g.result)pad.append(line('对方无处可落，继续下。'));
-    if(game==='memory' && g.open.length===2)pad.append(button('盖回去，换对方翻',()=>move('cover'),'a-primary',!playable));
   }
   function boxes({g,move,pad,playable,names}) {
     const w=g.mode,n=2*w+1,grid=el('div','a-dots');
@@ -125,18 +117,12 @@ const Tables = (() => {
     });
     pad.append(line(`${g.took?`上一次拿了 ${g.took} 块。`:''}吃到最后一块就输！`));
   }
-  function guessForm(move,code) {
+  function guessForm(move) {
     const f=el('form','a-row'),input=el('input','a-field');
-    input.placeholder=code?`输入 ${code} 位数字`:'写下你的答案';input.maxLength=code||20;input.autocomplete='off';input.required=true;
-    if(code) {input.inputMode='numeric';input.pattern=`[0-9]{${code}}`;}
-    label(input,code?`${code} 位密码`:'猜画答案');
+    input.placeholder='写下你的答案';input.maxLength=20;input.autocomplete='off';input.required=true;
+    label(input,'猜画答案');
     const send=button('猜一猜',null,'a-primary');send.type='submit';f.append(input,send);
     f.onsubmit=e=>{e.preventDefault();move(input.value);};return f;
-  }
-  function code({g,move,pad,names,playable}) {
-    pad.append(el('h3','',`🔒  ${g.tries.length} / ${g.limit} 次`),line(`${g.mode} 位不重复数字 · A 数字位置全对，B 数字对位置错。`));
-    if(playable)pad.append(guessForm(move,g.mode));
-    for(const t of [...g.tries].reverse())pad.append(row(el('small','',names[t.p]),el('b','a-digits',t.value),el('strong','',`${t.a} A　${t.b} B`)));
   }
   function scene(g){
     const stage=el('div',`a-scene scene-${g.kind}`),art=el('i','a-icon');
@@ -268,13 +254,13 @@ const Tables = (() => {
       pad.append(palette,row(pen,button('撤销',()=>{if(strokes.length)redo.push(strokes.pop());update();},'a-plain'),button('重做',()=>{if(redo.length)strokes.push(redo.pop());update();},'a-plain'),counter),submit);update();
     } else if(g.phase==='guess') {
       pad.append(line(`已经猜了 ${g.guesses.length} / 3 次　${g.guesses.join('、')}`));
-      if(playable)pad.append(guessForm(move,false));else pad.append(line('等对方猜一猜…'));
+      if(playable)pad.append(guessForm(move));else pad.append(line('等对方猜一猜…'));
     } else {
       pad.append(line(`答案是「${g.word}」· ${g.rounds.at(-1).hit?'猜中啦！':'差一点点'}`));
       if(playable)pad.append(button('交换角色，换我画',()=>move('next'),'a-primary'));
     }
   }
-  const draw={gomoku:boards,four:boards,reversi:boards,puzzle:boards,memory:boards,
-    sketch,boxes,code,snacks,rps:sealed,quiz:sealed,auction:sealed,cafe:sealed};
-  return {catalog,draw,el,button,row,line,pet,tiles};
+  const draw={gomoku:boards,four:boards,reversi:boards,puzzle:boards,
+    sketch,boxes,snacks,rps:sealed,quiz:sealed,auction:sealed,cafe:sealed};
+  return {catalog,draw,el,button,row,line,pet};
 })();

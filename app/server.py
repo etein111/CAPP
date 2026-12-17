@@ -31,6 +31,8 @@ FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
 for f in ('station.js','station-view.js','station.css','station.webp','treasures.webp',
           'memory.css','memory.js','memory-graph.js','memory-index.js',
+          'pastry-rules.js','pastry-view.js','pastry.css','lock-view.js','lock.css',
+          'cafe-rules.js','cafe-scene.js','cafe-scene.css','cafe-view.js','cafe.css',
           'extensions.js','advanced.js','arcade-teatime.webp',
           'home-world.png','rooms.png','room-items.png','rooms.css','living.js','theme-skins.js','wardrobe.js','life.js','life.css','keepsakes.svg',
           'phone.js','phone.css','manifest.webmanifest','sw.js','offline.html',
