@@ -3,6 +3,9 @@ function mountMemory({token,store,avatar,pair,row}) {
   const main=q('.mem-main'),scroll=q('.mem-scroll'),notice=q('[data-alert]');
   const {entry,build,topicId,moods}=MemoryIndex;
   const localKey='capp.chat.memory.local.v1';
+  const hiddenKey='capp.memory.mutedTopics.v1';
+  let muted=new Set(),scope='all',layers;
+  try{muted=new Set(JSON.parse(localStorage.getItem(hiddenKey)||'[]'));}catch{}
   const labels=['图谱','词云','心情','时光轴','手记'];
   const tint=['rose','sage','gold','blue','lilac'];
   const plain=()=>({marks:{},likes:{},diaries:{},notes:{},pending:0,processed:0});
@@ -37,9 +40,10 @@ function mountMemory({token,store,avatar,pair,row}) {
       [3,'dog','书法比赛有点紧张'],[3,'cat','给你看看小猫，放松一下[拥抱]'],
       [2,'cat','车票买好了！周末去见你'],[2,'dog','期待周末和你吃火锅！'],
       [1,'cat','约好去海边看日落啦'],[1,'dog','小狗也想去海边散步'],
-      [0,'dog','今天练字很开心，想给你写封信'],[0,'cat','好想你，期待下次见面[爱心]']
+      [0,'dog','今天练字很开心，想给你写封信'],[0,'cat','好想你，期待下次见面[爱心]'],
+      [0,'dog','我喜欢海边的日落'],[0,'cat','到时候一起拍照！'],[0,'dog','嗯嗯好哒～']
     ];
-    return lines.map(([days,sender,text],i)=>({id:i+1,sender,text,sentAt:Date.now()-days*86400000-(lines.length-i)*60000}));
+    return lines.map(([days,sender,text],i)=>({id:i+1,sender,text,replyTo:i===19?19:null,sentAt:Date.now()-days*86400000-(lines.length-i)*60000}));
   }
   async function api(cmd,after) {
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),['organize','ask','diary'].includes(cmd?.op)?65000:15000);
@@ -56,18 +60,35 @@ function mountMemory({token,store,avatar,pair,row}) {
   function index(){
     indexed=list().filter(m=>sample||data.marks[m.id]!=='hide').map(m=>{
       const note=sample?null:data.notes[m.id],mark=sample?null:data.marks[m.id];
-      const signature=JSON.stringify([note,mark]),prev=cache.get(m);
+      const like=sample?undefined:data.likes[m.id];
+      const signature=JSON.stringify([note,mark,like]),prev=cache.get(m);
       if(prev?.signature===signature)return prev.row;
-      const row=entry(m,note,mark);cache.set(m,{signature,row});return row;
+      const row=entry(m,note,mark,like);cache.set(m,{signature,row});return row;
     }).reverse();
+    const skip=new Set([pair().cat.name,pair().dog.name,...(sample?[]:muted)]);
+    layers=MemoryIndex.layers(indexed.map(r=>r.topics.some(t=>skip.has(t))?{...r,topics:r.topics.filter(t=>!skip.has(t))}:r));
   }
-  function reset(){tab=days=offset=0;search=focus=page=backTo=question=selectedDay='';filter='全部';current=answer=null;expanded=false;}
+  function toggleTopic(t){
+    if(sample)return;
+    const next=new Set(muted);
+    if(next.has(t))next.delete(t);else next.add(t);
+    try{localStorage.setItem(hiddenKey,JSON.stringify([...next]));}
+    catch{notice.textContent='这台设备暂时无法保存设置。';return;}
+    muted=next;focus='';index();render();
+    notice.textContent=muted.has(t)?'已在这台设备隐藏话题，可在「整理」里恢复。':'已恢复话题。';
+  }
+  function reset(){scope='all';tab=days=offset=0;search=focus=page=backTo=question=selectedDay='';filter='全部';current=answer=null;expanded=false;}
   async function load(id){
     const owner=++epoch;
     notice.textContent='';main.replaceChildren(el('p','mem-note','正在拾起聊天里的小片段…'));
     busy=true;
     try{
-      if(token){const next=await api();if(epoch!==owner)return;data=next;}
+      if(token){
+        const next=await api();if(epoch!==owner)return;
+        // A reply loaded while its parent was hidden has no parent ID. Fetch it again on restore.
+        if(Object.keys(data.marks).some(id=>data.marks[id]==='hide'&&next.marks[id]!=='hide'))messages=[];
+        data=next;
+      }
       else {
         data=plain();try{data.marks=JSON.parse(localStorage.getItem(localKey))||{};data.likes=JSON.parse(localStorage.getItem(localKey+'.likes'))||{};}catch{}
       }
@@ -81,7 +102,7 @@ function mountMemory({token,store,avatar,pair,row}) {
         if(more)cursorId=part.items.at(-1).id;
       }
       index();busy=false;
-      if(id)context(id);else render();
+      if(id&&page!=='source')context(id);else render();
     }catch(e){if(owner===epoch){busy=false;main.replaceChildren(el('p','mem-note',e.message),button('重新加载',()=>load(id),'mem-action'));}}
   }
   async function update(op,id){
@@ -101,6 +122,7 @@ function mountMemory({token,store,avatar,pair,row}) {
         localStorage.setItem(localKey,JSON.stringify(marks));next={...data,marks};
       }
       if(epoch!==owner)return;
+      if(token&&op==='reset'&&data.marks[id]==='hide'){messages=[];answer=null;return load(id);}
       data=next;index();busy=false;answer=null;
       if(op==='hide'){page='';focus='';current=null;}
       if(op==='organize'||op==='clear')focus='';
@@ -167,7 +189,14 @@ function mountMemory({token,store,avatar,pair,row}) {
     const manage=el('section','mem-card');
     manage.append(el('strong','',`已移出记忆 · ${hidden.length}`),el('p','mem-quiet','移出的消息仍在聊天里，不再参与整理。点原句可以恢复。'));
     if(hidden.length)results(manage,hidden);
-    main.append(manage,button('刷新记忆',()=>{reset();load();},'mem-action'));
+    main.append(manage);
+    if(muted.size){
+      const block=el('section','mem-card');
+      block.append(el('strong','','本机隐藏的话题'),el('p','mem-quiet','只影响本机图谱和词云，点词恢复。'));
+      for(const t of muted)block.append(button(t+' ＋',()=>toggleTopic(t),'mem-chip'));
+      main.append(block);
+    }
+    main.append(button('刷新记忆',()=>{reset();load();},'mem-action'));
   }
   function results(parent,items,eventMode=false){
     let count=0;
@@ -178,7 +207,7 @@ function mountMemory({token,store,avatar,pair,row}) {
         const b=button('',()=>context(r.id),'mem-result');
         const body=el('div');
         const marker=r.star?'★ ':r.ai?'✦ ':'';
-        body.append(el('small','',`${marker}${name(r)} · ${date(r.sentAt)} ${time(r.sentAt)}${r.mood?' · '+r.mood:''}`));
+        body.append(el('small','',`${marker}${name(r)} · ${date(r.sentAt)} ${time(r.sentAt)}${r.confirmed?' · 已确认喜好':''}${r.mood?' · '+r.mood:''}`));
         if(eventMode&&r.event)body.append(el('strong','',r.event));
         if(!eventMode||r.event!==r.text){
           const text=el('span');writeMessage(text,(r.hasImage?'▧ 照片  ':'')+r.text.slice(0,102));body.append(text);
@@ -195,24 +224,68 @@ function mountMemory({token,store,avatar,pair,row}) {
       const b=button(v,()=>fn(k));b.setAttribute('aria-pressed',String(value===k));bar.append(b);
     });parent.append(bar);
   }
-  function showGraph(parent,model){
-    const chart=memoryGraph(model,focus,id=>{focus=focus===id?'':id;expanded=false;render(true);},avatar);
+  function showGraph(parent,model,rows){
+    if(!model.nodes.length){
+      parent.append(el('p','mem-note','这些消息里暂时没有明确的话题。语气词和简单应答仍在原聊天里。'));
+      if(search.trim())results(parent,rows);
+      return;
+    }
+    const pick=id=>{focus=focus===id?'':id;expanded=false;render(true);};
+    const chart=memoryGraph(model,focus,pick,avatar);
     const tools=el('div','mem-tools');
-    const legend=el('span','mem-quiet','● 话题　✦ 事件');
-    tools.append(legend);
+    tools.append(el('span','mem-quiet','◎ 常聊　✦ 事件　★ 留存'));
     if(expanded||model.more)tools.append(button(expanded?'精简':'展开更多',()=>{expanded=!expanded;render(true);},'mem-expand'));
     for(const [label,title,fn] of [['−','缩小',()=>chart.zoom(.8)],['＋','放大',()=>chart.zoom(1.25)],['复位','复位',chart.reset]]){
       const b=button(label,fn);b.setAttribute('aria-label',title);tools.append(b);
     }
     parent.append(chart.stage,tools);
     if(focus&&model.sources.has(focus)){
-      const items=model.sources.get(focus),title=focus.startsWith('t:')?focus.slice(2):focus.startsWith('e:')?items[0].event:pair()[focus].name;
-      const section=el('section','mem-card');
-      section.append(button('返回全图',()=>{focus='';render(true);},'mem-clear'),el('strong','',title),el('p','mem-quiet',`${items.length} 条相关消息 · 点开看原话`));
-      results(section,items);parent.append(section);
-    }else {
-      parent.append(el('p','mem-quiet mem-hint','点节点看关联对话 · 可拖动、双指缩放'));
-      const highlights=model.events.slice(0,2);
+      const items=model.sources.get(focus),node=model.nodes.find(n=>n.id===focus),p=model.stats.get(focus);
+      const section=el('section','mem-card mem-insight');
+      const summary=[items.length+' 条原话'];
+      if(p){
+        if(p.days>1)summary.push(`${date(p.first)} 至 ${date(p.last)} · 共 ${p.days} 天`);
+        if(p.shared)summary.push('两人都提过');
+        if(p.recurring)summary.push('跨周常聊');
+        if(items.some(r=>r.confirmed))summary.push('已确认喜好');
+        if(items.some(r=>r.star))summary.push('有收藏');
+        if(items.some(r=>r.milestone))summary.push('有特别的事');
+      }
+      section.append(button('返回全图',()=>pick(''),'mem-clear'),el('strong','',node.label),el('p','mem-quiet',summary.join(' · ')));
+      const evidence=el('div'),chips=el('div','mem-relations');
+      function filterBy(b,rows){
+        for(const child of chips.children)child.setAttribute('aria-pressed',String(child===b));
+        evidence.replaceChildren();results(evidence,rows);
+      }
+      function relation(label,rows){
+        const b=button(label,()=>filterBy(b,rows),'mem-chip');chips.append(b);return b;
+      }
+      const all=relation('全部原话',items);
+      const label=id=>model.nodes.find(n=>n.id===id).label;
+      for(const {a,b,type,items:rows} of model.relations){
+        const role=a==='cat'||a==='dog';
+        const verb=MemoryIndex.relationNames[type];
+        const caption=role?`${focus===a?'':label(a)}${verb}${focus===a?' · '+label(b):''}`:
+          `${verb} · ${label(focus===a?b:a)}`;
+        relation(`${caption} (${rows.length})`,rows);
+      }
+      filterBy(all,items);section.append(chips);
+      if(p&&!sample)section.append(button('隐藏这个话题',()=>toggleTopic(node.label),'mem-mute'));
+      section.append(evidence);parent.append(section);
+    }else{
+      parent.append(el('p','mem-quiet mem-hint','点节点查看关系和原话 · 拖动或双指缩放'));
+      const top=[...model.stats].sort((a,b)=>b[1].score-a[1].score).slice(0,4);
+      if(top.length){
+        const card=el('section','mem-card mem-traces');
+        card.append(el('strong','',scope==='recent'?'这周聊起的事':scope==='lasting'?'留在记忆里的事':'聊天里的线索'));
+        for(const [id,p] of top){
+          const b=button('',()=>{pick(id);scroll.scrollTop=0;},'mem-trace');
+          const items=model.sources.get(id),detail=p.shared?'两人都提过':name(items[0])+'提过';
+          b.append(el('b','',id.slice(2)),el('small','',`${detail} · ${p.days} 天 · ${items.length} 条 ›`));card.append(b);
+        }
+        parent.append(card);
+      }
+      const highlights=model.events.slice(0,3);
       if(highlights.length){const block=el('section','mem-card');block.append(el('strong','','特别的事'));results(block,highlights,true);parent.append(block);}
     }
   }
@@ -365,17 +438,30 @@ function mountMemory({token,store,avatar,pair,row}) {
     if(sample)main.append(button('示例对话 · 退出示例',()=>{sample=false;reset();index();render();},'mem-sample'));
     tabs(main,labels.map((s,i)=>[i,s]),tab,i=>{tab=i;focus='';render();},'mem-tabs');
     if(tab===4)return notebook();
+    if(tab<2){
+      tabs(main,[['all','全部记忆'],['recent','短期 · 7 天'],['lasting','长期记忆']],scope,k=>{
+        scope=k;focus='';days=0;expanded=false;render();
+      },'mem-pills mem-horizons');
+      if(scope!=='all')main.append(el('p','mem-quiet mem-rule',scope==='recent'?
+        '近 7 天的对话，最近提到的话题优先。':'收藏、已确认的喜好、重要事件，以及跨 7 天、至少 3 天提到的话题。'));
+    }
     const toolbar=el('div','mem-filters'),input=el('input');input.type='search';input.placeholder='搜索话题或原话';input.value=search;input.setAttribute('aria-label','搜索记忆');
     const period=el('select');period.setAttribute('aria-label','时间范围');
     for(const [v,t] of [[0,'全部时间'],[7,'近 7 天'],[30,'近 30 天'],[90,'近 90 天']])period.add(new Option(t,String(v)));
-    period.value=days;toolbar.append(input,period);main.append(toolbar);
+    period.value=days;toolbar.append(input,period);period.hidden=tab<2&&scope==='recent';main.append(toolbar);
     const content=el('div');main.append(content);
     function refresh(){
       const key=search.trim().toLowerCase(),cutoff=Date.now()-days*86400000;
-      const rows=indexed.filter(r=>(!days||r.sentAt>=cutoff)&&(!key||[r.text,r.event,r.mood,name(r),...r.topics].join(' ').toLowerCase().includes(key)));
+      const pool=tab<2?layers[scope]:indexed;
+      const rows=pool.filter(r=>(period.hidden||!days||r.sentAt>=cutoff)&&(!key||[r.text,r.event,r.mood,name(r),...r.topics].join(' ').toLowerCase().includes(key)));
       content.replaceChildren();
+      if(!pool.length&&tab<2){
+        content.append(el('p','mem-note',scope==='recent'?'最近 7 天还没有新对话。':'还没有长期记忆。点聊天气泡旁的「···」收藏原话，就能留在这里。'),
+          button('查看全部记忆',()=>{scope='all';days=0;search='';render();},'mem-action'));return;
+      }
       if(!rows.length&&tab!==3){content.append(el('p','mem-note','这段时间没有找到相关的对话。'),button('清除筛选',()=>{days=0;search='';render();},'mem-action'));return;}
       const model=build(rows,pair(),focus,expanded&&tab===0?64:14);
+      if(focus&&!model.sources.get(focus)?.length)focus='';
       const count=el('div','mem-count');
       count.append(el('span','',`${rows.length} 条对话`),el('span','',`${model.ranked.length} 个话题`),el('span','',`${model.events.length} 件特别的事`));
       content.append(count);
@@ -410,6 +496,6 @@ function mountMemory({token,store,avatar,pair,row}) {
       if(!dialog.open||busy||sample||id<=(messages.at(-1)?.id||0))return;
       notice.replaceChildren(button('有新消息 · 更新记忆',()=>{reset();load();}));
     },
-    close(){if(dialog.open)dialog.close();messages=[];data=plain();indexed=[];}
+    close(){if(dialog.open)dialog.close();messages=[];data=plain();indexed=[];layers=null;}
   };
 }
