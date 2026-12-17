@@ -63,6 +63,38 @@ class Household(unittest.TestCase):
         self.assertEqual(pair['dog'],before['dog'])
         self.assertNotIn('position',self.call('cat',url,before['cat'])['cat'])
 
+    def test_duets_follow_proximity_and_leave_activities_intact(self):
+        url='/api/status'
+        def move(who,r,x,y=79):
+            return self.call(who,url,dict(name=who,pose=('pig' if who=='dog' else 'tusong')+'-idle',position=[r,x,y]))
+        for r in range(5):
+            move('cat',r,20)
+            far=move('dog',r,83)
+            self.assertEqual((far.get('duet') or {}).get('room',-1),-1)
+            self.call('cat',url,dict(duet=1,room=r,after=(far.get('duet') or {}).get('at',0)),expect=409)
+            near=move('cat',r,56)['duet']
+            self.assertEqual((near['room'],near['index'],near['by']),(r,0,'cat'))
+            self.assertEqual(move('cat',r,57)['duet'],near)
+            self.assertEqual(self.call('dog',url)['duet'],near)
+            move('cat',r,20)
+            self.assertEqual(move('cat',r,56)['duet']['index'],1)
+        self.call('cat',url,dict(name='土松',pose='tusong-toilet'))
+        self.assertEqual(move('dog',4,57)['duet']['room'],-1)
+        self.call('dog',url,dict(name='猪猪',pose='pig-calligraphy'))
+        before=move('cat',0,41,77)
+        request=dict(duet=2,room=0,after=before['duet']['at'])
+        self.call('cat',url,dict(request,duet=True),expect=400)
+        self.call('cat',url,dict(request,room=1),expect=409)
+        self.call('cat',url,dict(request,duet=3),expect=400)
+        with sqlite3.connect(self.path) as db:
+            starts=db.execute('SELECT * FROM activity_starts ORDER BY role').fetchall()
+            after=self.call('dog',url,request)
+            self.assertEqual(starts,db.execute('SELECT * FROM activity_starts ORDER BY role').fetchall())
+        self.call('cat',url,request,expect=409)
+        for key in ('dog','cat','playRev','chat'):
+            self.assertEqual(before[key],after[key])
+        self.assertEqual(after['duet']['index'],2)
+        self.assertEqual(after['duet'],self.call('cat',url)['duet'])
     def test_shared_layout_conflict_and_inventory(self):
         self.action('cat','buy',0)
         self.action('dog','place',0,1)

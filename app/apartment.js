@@ -7,10 +7,9 @@ function mountApartment(root,art){
   // IDs retain the order of the original four furniture slots. The bathroom is off the hall.
   const doors=[[[3,'↙ 玄关'],[2,'↖ 厨房']],[[2,'↓ 厨房'],[4,'↘ 卫生间']],
     [[3,'↓ 玄关'],[0,'客厅 →'],[4,'↑ 卫生间']],[[2,'↖ 开放厨房'],[0,'客厅 →']],[[2,'↓ 厨房'],[1,'↑ 卧室']]];
-  const actions=[['work','game','calligraphy','lesson','chores','workout'],['sleep','drowsy','miss','cold'],
-    ['cook','eat','hotpot'],['school','outing','shopping','subway'],['bath','toilet']];
-  const activity={idle:0};
-  actions.forEach((ids,room)=>ids.forEach(id=>activity[id]=room));
+  const {actions,floors,world}=Together;
+  const tray=q('.room-duets');
+  const duet=mountDuet(stage,actors,()=>{if(pair&&!draft&&!garden)controls()});
   const labels=Object.fromEntries(petActivities.map(([a,n])=>[a,n]));
   let pair,store,current=3,me=0,state,save,shop,draft,baseline,selected,tab,drag,busy=false,saving=false;
   let stopped=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -28,17 +27,10 @@ function mountApartment(root,art){
   // The backdrop, camera and route share one coordinate space. Saved positions stay
   // in room-local percentages so the original homes need no data conversion.
   const W=1024,H=1536,aspect=752/710;
-  // Walkable floor rectangles; the rest of each room contains permanent furniture.
-  const floors=[[476,1080,536,443],[23,284,449,134],[24,1068,443,126],[15,1414,427,117],[24,666,452,80]];
   const zones=[[470,783,554,753],[0,0,482,434],[0,783,470,418],[0,1201,470,335],[0,434,482,349]];
   const views=[[314,784,710],[0,0,566],[0,738,562],[0,940,562],[0,303,572]];
   const px=x=>`${x/W*100}%`,py=y=>`${y/H*100}%`;
   const rect=([x,y,w,h])=>({left:px(x),top:py(y),width:px(w),height:py(h)});
-  function world([r,u,v]){
-    const [x,y,w,h]=floors[r];
-    if(r===1&&v===56)return [u<50?242:348,255];
-    return [x+w*u/100,y+h*(.16+.69*(v-62)/32)];
-  }
   function local(r,[x,y]){
     const [a,b,w,h]=floors[r];return [(x-a)/w*100,62+((y-b)/h-.16)*32/.69];
   }
@@ -98,12 +90,7 @@ function mountApartment(root,art){
   const lastPoints=[];
   let pan,garden=false;
   const walks=[[],[]];
-  function address(p){
-    const {pose,position}=pair[roles[p]],act=pose.split('-')[1],r=activity[act];
-    if(act==='idle'&&position&&places[position[0]])return position;
-    if(act==='sleep')return [r,p?64:36,56];
-    return [r,p?69:31,act==='idle'?81:77];
-  }
+  const address=p=>Together.address(pair,p);
   const occupied=(items,r,x,y)=>items.some((pt,i)=>pt&&i!==8&&pt[0]===r&&Math.abs(x-pt[1])<18&&Math.abs(y-pt[2])<12);
   function nearest(r,x,y,other){
     const items=state?layout(state.life).items:[];
@@ -156,6 +143,7 @@ function mountApartment(root,art){
     }else map.append(el('span','map-guide','点房间装修'));
   }
   function viewGarden(open){
+    duet.cancel();
     showMap(false);garden=open;root.classList.toggle('in-garden',open);
     follow(current,null,true);controls();title.focus({preventScroll:true});
   }
@@ -172,6 +160,27 @@ function mountApartment(root,art){
     const next=nearest(r,x,y,address(1-me));
     if(next)move('idle',next);else note('这里有些挤，先收起一件家具吧。');
   }
+  function approach(){
+    const other=address(1-me),[r]=other,[x,y]=world(other);
+    const items=state?layout(state.life).items:[];
+    let target,best=Infinity;
+    // Seek an unobstructed spot beside the other pet, including beside the bed.
+    for(let u=14;u<=86;u+=2)for(let v=62;v<=92;v+=2){
+      const pt=[r,u,v];
+      if(!Together.close(pt,other)||occupied(items,r,u,v))continue;
+      if(Math.abs(u-other[1])<25&&Math.abs(v-other[2])<21)continue;
+      const [a,b]=world(pt),score=Math.abs(Math.abs(a-x)-(r===0?152:129))+Math.abs(b-y)+(me===(a>x?1:0)?0:8);
+      if(score<best){best=score;target=pt}
+    }
+    if(target)move('idle',target);else note('旁边放不下两个人了，挪一挪家具吧。');
+  }
+  async function invite(index){
+    if(busy||draft||duet.active||pan?.playState==='running')return;
+    busy=true;
+    try{await store.save(pair.me,{duet:index,room:current,after:pair.duet?.at||0})}
+    catch(e){if(!duet.active)note(e.message==='409'?'位置变啦，重新靠近试试。':'没能发起互动，请稍后再试。')}
+    finally{busy=false}
+  }
   function go(r){
     showMap(false);
     if(draft){current=r;selected=null;paint();return}
@@ -179,6 +188,7 @@ function mountApartment(root,art){
   }
   function controls(){
     title.textContent=places[current]+' ⌄';
+    tray.hidden=true;tray.replaceChildren();
     signs.replaceChildren();rail.replaceChildren();
     if(garden){title.textContent='返回'+places[current];note('庭院 · 点画面回到房间');return}
     if(draft){editor();return}
@@ -189,9 +199,21 @@ function mountApartment(root,art){
         const b=button(labels[act],()=>move(act));b.setAttribute('aria-pressed',String(pet.pose.endsWith('-'+act)));rail.append(b);
       }
     }
-    if(there!==current)rail.append(button('去找对方',()=>go(there)));
+    const near=Together.room(pair)===current,privateTime=other.pose.endsWith('-toilet');
+    if(near){
+      tray.hidden=false;
+      Together.titles[current].forEach((name,i)=>{
+        const b=button(name,()=>invite(i));
+        b.disabled=!!duet.active;
+        b.setAttribute('aria-pressed',String(duet.active?.index===i));
+        tray.append(b);
+      });
+    }else if(!privateTime)rail.prepend(button(there===current?'靠近对方':'去找对方',approach,'go-together'));
+    else if(there!==current)rail.append(button('去卫生间',()=>go(there)));
     const edit=button('装修',()=>decorate(),'edit-home');edit.disabled=!state;rail.append(edit);
-    note((there===current?'你们都在'+places[current]:other.name+'在'+places[there])+' · 点地面走动，点邻房前往');
+    if(duet.active)note(pair[duet.active.by].name+' 发起了「'+Together.titles[current][duet.active.index]+'」');
+    else if(near)note('靠在一起啦 · 选个动作一起玩');
+    else note((there===current?'你们都在'+places[current]:other.name+'在'+places[there])+' · '+(privateTime?'点地面走动，点邻房前往':'走近就能一起玩'));
   }
   function positionItem(pic,point,i){
     const [x,y]=world(point),size=[98,148,105,114,110,145,146,107,164,76,153,105][i];
@@ -224,6 +246,7 @@ function mountApartment(root,art){
       }
     }
     const trips=points.map((point,p)=>actor(p,point));
+    if(draft||trips.some(Boolean))duet.cancel();
     if(!garden)follow(current,trips[me],changed);
     display();controls();Wardrobe.refresh();
     if(!map.hidden)showMap(true);
@@ -243,6 +266,13 @@ function mountApartment(root,art){
     if(garden){viewGarden(false);return}
     if(!map.hidden){showMap(false);return}
     if(busy||draft||pan?.playState==='running')return;
+    const box=actors[1-me].getBoundingClientRect();
+    if(!duet.active&&e.clientX>box.left&&e.clientX<box.right&&e.clientY>box.top&&e.clientY<box.bottom&&
+        !pair[roles[1-me]].pose.endsWith('-toilet')){
+      if(Together.room(pair)===current)invite(pair.duet?.turns[current]||0);
+      else approach();
+      return;
+    }
     const pos=coords(e),r=hit(pos);
     if(pos[0]>=480&&pos[0]<=570&&pos[1]>=788&&pos[1]<1055){go(4);return}
     if(r<0)return;
@@ -348,9 +378,18 @@ function mountApartment(root,art){
   };
   function setPair(next,session){
     store=session;
-    if(pair&&pair.me===next.me&&roles.every(r=>JSON.stringify(pair[r])===JSON.stringify(next[r])))return;
+    const event=next.duet,fresh=event&&event.at!==pair?.duet?.at;
+    if(!fresh&&pair&&pair.me===next.me&&roles.every(r=>JSON.stringify(pair[r])===JSON.stringify(next[r])))return;
+    duet.cancel();
     if(pair&&pair.me!==next.me){draft=drag=null;showMap(false)}
     pair=next;me=Number(next.me==='dog');paint();
+    if(!fresh||draft||garden||event.room!==current||next.duetAge>3800||document.hidden||!root.getClientRects().length)return;
+    const delay=Math.max(0,...walks.flat().map(a=>a.playState==='running'?a.effect.getComputedTiming().endTime-a.currentTime:0));
+    const points=lastPoints.map(world),[x,y,w]=views[current],size=current===0?202:178;
+    const cx=clamp((points[0][0]+points[1][0])/2,x+size,x+w-size);
+    const cy=clamp((points[0][1]+points[1][1])/2,y+size*1.45,y+w*aspect-36);
+    duet.play({event,pair,points,cx,cy,size,delay,stopped});
+    controls();
   }
   function furnish(s,send,openShop){
     const old=state&&JSON.stringify(layout(state.life));
@@ -358,5 +397,5 @@ function mountApartment(root,art){
     if(!draft&&old!==JSON.stringify(layout(s.life)))paint();
     else if(draft&&!drag&&!saving)controls();
   }
-  return {setPair,furnish,decorate,itemArt,animate(value){stopped=value;paint()}};
+  return {setPair,furnish,decorate,itemArt,animate(value){stopped=value;duet.cancel();paint()}};
 }

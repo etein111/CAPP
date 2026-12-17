@@ -32,7 +32,9 @@ function localSession(){
   const snapshot=()=>{
     let readReleases=[];
     try{readReleases=releaseNotes.map(n=>n.version).filter(v=>localStorage.getItem(readKey(v))==='1')}catch{}
-    return {...localPair(),me,readReleases};
+    let duet;
+    try{duet=JSON.parse(localStorage.getItem(statusKey+'.duet'))}catch{}
+    return {...localPair(),me,readReleases,duet,duetAge:duet?Math.max(0,Date.now()-duet.at):0};
   };
   return {canSwitch:true, listen(fn){ render=fn;fn(snapshot()); window.addEventListener('storage',e=>{if(e.key?.startsWith(statusKey))render(snapshot())}) },
     async markReleases(versions){
@@ -40,7 +42,15 @@ function localSession(){
       render(snapshot());
     },
     switchTo(role){me=role;try{sessionStorage.setItem(localRole,role)}catch{}const state=snapshot();render(state);return state;},
-    async save(role,data){if(role!==me) throw Error('role');localStorage.setItem(statusKey+'.'+me,JSON.stringify(data));const state=snapshot();render(state);return state;}
+    async save(role,data){
+      if(role!==me)throw Error('role');
+      const choice='duet' in data?data:null,prior=snapshot();
+      if(!choice)localStorage.setItem(statusKey+'.'+me,JSON.stringify(data));
+      const event=Together.next(localPair(),prior.duet,me,choice,Date.now());
+      if(choice&&!event)throw Error('409');
+      if(event!==prior.duet)localStorage.setItem(statusKey+'.duet',JSON.stringify(event));
+      const state=snapshot();render(state);return state;
+    }
   };
 }
 function pairedSession(token){
@@ -89,7 +99,7 @@ function pairedSession(token){
       if (saving||role!==current?.me) throw Error('role');
       saving=true;serial++;
       try { current=await request(data);session.connection='已同步';render(current);return current; }
-      catch(e){session.connection='等待重连';render(current);throw e;}
+      catch(e){if(e.message==='409')current=await request();else session.connection='等待重连';render(current);throw e;}
       finally{saving=false;}
     }};
   async function request(data){

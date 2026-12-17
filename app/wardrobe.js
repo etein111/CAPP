@@ -219,12 +219,22 @@ const Wardrobe=(()=>{
     const c=canvas.getContext('2d',{willReadFrequently:true});
     ThemeSkins.base(c,art,id,look[1]);costume(c,id,look,0,false,landmarks);
     img.after(canvas);img.classList.add('undercoat');
+    // In a duet the inner edge of each sprite crosses the partner's face.
+    // Keep the costume's floating accents on the outer edge only, before mirroring.
+    const together=img.closest('.duet-stage');
+    function accents(t){
+      if(together){
+        c.save();c.beginPath();c.rect(id==='cat-idle'?144:0,0,144,288);c.clip();
+      }
+      costume(c,id,look,t,true);
+      if(together)c.restore();
+    }
     const pixels=()=>new Uint32Array(c.getImageData(0,0,288,288).data.buffer);
-    if(still||location.protocol==='file:'){costume(c,id,look,0,true);return}
+    if(still||location.protocol==='file:'){accents(0);return}
     const src=pixels();
     const data=await pending;
     if(!img.isConnected||keys.get(img)!==key)return;
-    if(!data){costume(c,id,look,0,true);return}
+    if(!data){accents(0);return}
     const grid=look[0]===7?hoodMotion(id,look[1],data):new Int8Array(data.buffer);
     const result=c.createImageData(288,288),out=new Uint32Array(result.data.buffer);
     let blink=src;
@@ -241,7 +251,7 @@ const Wardrobe=(()=>{
     const draw=now=>{
       const i=Math.floor(now/83)%data[1];
       warp(i===data[1]-9||i===data[1]-8?blink:src,out,grid,i);
-      c.putImageData(result,0,0);costume(c,id,look,i*2*Math.PI/data[1],true);
+      c.putImageData(result,0,0);accents(i*2*Math.PI/data[1]);
     };
     draw(performance.now());active.set(img,draw);timer??=setInterval(tick,83);
   }

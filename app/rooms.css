@@ -54,3 +54,14 @@
 #pw-room .decor-tray small {color:var(--p-muted)}
 #pw-room.is-saving {pointer-events:none;opacity:.8}
 @media(max-width:365px){#pw-room .room-signs button,#pw-room .room-rail button{font-size:12px;padding:0 5px}}
+/* A duet only replaces the room sprites for the duration of the scene. */
+#pw-room .room-duets:not([hidden]){display:flex;align-items:center;gap:4px;margin:3px 9px 5px;padding:4px;background:light-dark(#ffebe0,#513737);border-radius:19px;box-shadow:inset 0 0 0 1px #dc916a35}
+#pw-room .room-duets button,#pw-room .room-rail .go-together{color:light-dark(#974735,#ffc6ad);font:600 13px system-ui;touch-action:manipulation}
+#pw-room .room-duets button{flex:1;min-width:0;min-height:40px;background:var(--p-bg);border:0;border-radius:15px;padding:0 2px;white-space:nowrap;box-shadow:0 2px 2px #93321a16}
+#pw-room .room-duets button:disabled{opacity:.73}
+#pw-room .room-duets button[aria-pressed=true]{opacity:1;color:#fff9ec;background:#b95850}
+#pw-room .go-together:before,#pw-room .room-duets button[aria-pressed=true]:before{content:'♥';margin-right:4px}
+#pw-room .duet-stage{pointer-events:none;position:absolute;z-index:3400;isolation:isolate}
+#pw-room .duet-stage>canvas{position:absolute;width:100%;height:100%;inset:0;pointer-events:none;filter:var(--scene-tone,none)}
+#pw-room .duet-stage .house-actor{left:50%;top:82.5%;width:33.92857%;transform-origin:50% 82%}
+#pw-room .duet-stage .house-actor:before{display:none}
