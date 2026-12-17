@@ -1,5 +1,13 @@
 const releaseNotes = [
   {
+    "version": "1.17.1", "date": "2026-12-17", "icon": "heart",
+    "title": "三花的回复排好版了",
+    "changes": [
+      "新旧回复都能显示 Markdown 标题、加粗、列表、引用和链接。宽表格和长代码可以在气泡里左右滑动。",
+      "代码块可以单独复制。「复制全文」保留 Markdown 原文和联网来源。"
+    ]
+  },
+  {
     "version": "1.17.0", "date": "2026-12-17", "icon": "heart",
     "title": "三花帮你写长文、查资料",
     "changes": [
