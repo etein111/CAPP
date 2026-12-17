@@ -162,8 +162,15 @@
   </section>
 </article>
 <dialog id="ss-modal" class="ss" aria-labelledby="ss-title"></dialog>
-<dialog id="calico" aria-label="三花的小桌">
-  <div class="cc-head"><strong>三花的小桌</strong><button type="button" aria-label="收起三花">×</button></div>
+<dialog id="calico" aria-labelledby="cc-title">
+  <div class="cc-head"><strong id="cc-title">三花的小桌</strong><button type="button" aria-label="收起助手">×</button></div>
+  <form class="cc-rename" hidden>
+    <label for="cc-name">给小窝助手取个名字</label>
+    <input id="cc-name" type="text" autocomplete="off" autocapitalize="off" enterkeyhint="done" aria-describedby="cc-name-tip">
+    <small id="cc-name-tip">1～8 个汉字、英文字母或数字。你们两人的聊天和陪玩都会使用这个名字。</small>
+    <div role="status"></div>
+    <div class="cc-name-actions"><button type="button" data-default>恢复三花</button><button type="button" data-cancel-name>取消</button><button type="submit">保存</button></div>
+  </form>
   <div class="cc-body"></div><div role="status" class="cc-status"></div>
 </dialog>
 <dialog id="chat" aria-labelledby="chat-title">
@@ -173,7 +180,7 @@
     <button type="button" id="chat-alerts" aria-label="开启消息提醒" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zm5 10q2 3 4 0"/></svg>
     </button>
-    <button type="button" id="chat-calico" aria-haspopup="dialog" aria-label="三花助手" hidden><img src="light/cat-idle.webp" alt="">三花</button>
+    <button type="button" id="chat-calico" aria-haspopup="dialog" aria-label="三花助手" hidden><img src="light/cat-idle.webp" alt=""><span>三花</span></button>
     <button type="button" id="chat-bubbles" aria-haspopup="dialog" disabled>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 8 0 1 1 5 7.2L3 20l1.4-4.8A8 8 0 0 1 3 11Z"/><path d="M12 14.7 8.7 11a2.1 2.1 0 0 1 3.3-2.6 2.1 2.1 0 0 1 3.3 2.6Z" fill="currentColor" stroke="none"/></svg>气泡
     </button>
