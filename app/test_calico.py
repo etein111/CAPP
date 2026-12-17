@@ -73,8 +73,9 @@ class CalicoTest(unittest.TestCase):
         self.call('cat',data=self.draft(2,'@三花 任务 拍照'))
         self.assertEqual(self.response(2)['steps'],['拍照'])
 
-    @patch('calico.memory.api_key',return_value=None)
-    def test_safe_search_without_key(self,key):
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.complete',side_effect=[{'query':'苏州博物馆 开放时间'},{'text':'请看官网 [1]'}])
+    def test_web_toggle_uses_only_generated_terms(self,complete,key):
         with patch('calico.http.client.HTTPSConnection') as conn:
             res=conn.return_value.getresponse.return_value
             res.status=200
@@ -82,10 +83,35 @@ class CalicoTest(unittest.TestCase):
                 <item><title>bad</title><link>javascript:alert(1)</link></item>
                 <item><title>good</title><link>https://example.org</link></item>
                 </channel></rss>'''
-            self.call('cat',data=self.draft(1,'@三花 搜索 苏州'))
-            links=self.response(1)['links']
+            draft=dict(self.draft(1,'私聊 @三花 苏州博物馆几点开门？'),webSearch=True)
+            self.call('cat',data=draft)
+            reply=self.response(1)
+            self.assertEqual(reply['text'],'请看官网 [1]')
+            self.assertEqual(complete.call_args_list[0].args[1]['question'],'苏州博物馆几点开门？')
+            self.assertNotIn('history',complete.call_args_list[0].args[1])
+            self.assertEqual(complete.call_args.args[1]['sources'],[{'title':'good','snippet':''}])
+            links=reply['links']
             self.assertEqual([i['url'] for i in links],['https://example.org'])
             conn.assert_called_once_with('cn.bing.com',timeout=8)
+            from urllib.parse import parse_qs,urlsplit
+            url=conn.return_value.request.call_args.args[1]
+            self.assertEqual(parse_qs(urlsplit(url).query)['q'],['苏州博物馆 开放时间'])
+            self.call('cat',data=dict(draft,webSearch=False))
+            self.assertEqual(self.response(1),reply)
+
+    @patch('calico.search')
+    @patch('calico.memory.api_key',return_value='fake')
+    @patch('calico.memory.complete',return_value={'text':'普通对话'})
+    def test_search_is_opt_in_and_only_for_questions(self,complete,key,search):
+        self.call('cat',data=dict(self.draft(1,'普通聊天'),webSearch=True))
+        self.call('cat',data=dict(self.draft(2,'@三花 搜索 苏州'),webSearch=False))
+        self.assertEqual(self.response(2)['kind'],'chat')
+        for i,text,kind in [(3,'任务 买菜、做饭','task'),(4,'陪玩','game')]:
+            self.call('cat',data=dict(self.draft(i,'@三花 '+text),webSearch=True))
+            self.assertEqual(self.response(i)['kind'],kind)
+        self.call('cat',data=dict(self.draft(5,'@三花 你好'),webSearch='false'),expect=400)
+        self.assertEqual(complete.call_count,1)
+        search.assert_not_called()
 
     def test_solo_separation_three_seats_join_and_turns(self):
         route='/api/calico/game'

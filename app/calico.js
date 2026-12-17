@@ -26,9 +26,9 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
     const wrap=el('div','cc-reply'),card=el('div');wrap.dataset.calico=r.id;wrap.dataset.stamp=r.stamp;
     const pose={game:'game',task:'chores',search:'work'}[r.kind]||'idle';
     wrap.append(calicoArt(pose),card);
-    card.append(el('strong','','三花 · '+({game:'陪玩',task:'任务',search:'网页搜索',chat:'小窝助手'}[r.kind])));
+    card.append(el('strong','','三花 · '+({game:'陪玩',task:'任务',search:'联网搜索',chat:'小窝助手'}[r.kind])));
     if(r.pending){
-      wrap.classList.add('cc-thinking');card.append(el('p','',r.kind==='search'?'正在找网页…':'三花正在想…'));
+      wrap.classList.add('cc-thinking');card.append(el('p','',r.kind==='search'?'三花正在查资料…':'三花正在想…'));
       schedule();return wrap;
     }
     const text=el('p');writeMessage(text,r.text);card.append(text);
@@ -37,12 +37,14 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
       wrap.classList.add('cc-task');
       card.append(button(`查看清单 · ${r.done.filter(Boolean).length}/${r.steps.length} ›`,()=>show(r.id)));
     }
-    if(r.query){
-      r.links?.forEach((item,i)=>{
-        source(card,`[${i+1}] ${item.title}`,item.url);
-        if(item.snippet)card.append(el('small','',item.snippet));
+    if(r.links?.length){
+      const sources=el('details','cc-sources');
+      sources.append(el('summary','',`查看来源 · ${r.links.length} 篇`));
+      r.links.forEach((item,i)=>{
+        source(sources,`[${i+1}] ${item.title}`,item.url);
+        if(item.snippet)sources.append(el('small','',item.snippet));
       });
-      source(card,'在必应里继续搜索 ↗','https://cn.bing.com/search?q='+encodeURIComponent(r.query));
+      card.append(sources);
     }
     return wrap;
   }
@@ -92,11 +94,11 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention}){
     copy.append(el('strong','','喵，叫我三花就好'),el('p','','在聊天里 @三花，我会在原话下面回复你们。'));
     hero.append(copy,calicoArt('idle'));
     const tools=el('div','cc-tools');
-    for(const [name,icon,cmd] of [['@三花','miss',''],['搜网页','work','搜索 '],['记任务','chores','任务 '],['大富翁','game',null]]){
+    for(const [name,icon,cmd] of [['@三花','miss',''],['记任务','chores','任务 '],['大富翁','game',null]]){
       const b=button('',()=>{dialog.close();if(cmd===null)openCalico();else mention(cmd);});
       b.append(calicoArt(icon),el('b','',name));tools.append(b);
     }
-    body.append(hero,tools,el('p','cc-note','AI 对话只带上最近 4 次 @三花的聊天。搜索词会交给必应，网页摘要可由 DeepSeek 整理。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
+    body.append(hero,tools,el('p','cc-note','普通对话只带上最近 4 次 @三花的聊天。打开输入框上方的「联网搜索」，DeepSeek 会根据本次问题提炼关键词，通过必应查找资料并附上来源。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
     if(!dialog.open)dialog.showModal();body.scrollTop=0;tasks(null,target);
   }
   opener.hidden=!token;opener.onclick=()=>show();

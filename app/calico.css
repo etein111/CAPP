@@ -1,6 +1,18 @@
 #chat .chat-top:has(#chat-calico:not([hidden])){grid-template-columns:40px minmax(0,1fr) repeat(3,44px);gap:1px}
 #chat .chat-top:has(#chat-calico:not([hidden])):has(#chat-alerts:not([hidden])){grid-template-columns:40px minmax(0,1fr) repeat(4,44px)}
 #chat #chat-calico{position:relative;font-size:12px;color:var(--p-accent);font-weight:600;line-height:16px}
+#chat #calico-mention{display:flex;align-items:center;gap:8px;width:100%;margin-bottom:7px;padding:3px 9px;background:var(--p-bg);border:1px solid var(--p-line);border-radius:16px;touch-action:manipulation;user-select:none}
+#calico-mention img{width:39px;height:39px;object-fit:contain}
+#calico-mention strong{font-size:15px}
+#calico-mention span{margin-left:auto;font-size:13px;font-weight:600;color:var(--p-accent);background:var(--p-peach);border-radius:13px;padding:5px 10px}
+#chat #calico-mention:active{background:var(--p-peach)}
+#chat #calico-web{width:100%;display:flex;align-items:center;gap:8px;padding:0 10px 4px;font-size:14px}
+#calico-web img{height:35px;width:35px;object-fit:contain}
+#calico-web i{margin-left:auto;width:41px;height:24px;background:var(--p-muted);border-radius:30px;padding:3px;box-sizing:border-box}
+#calico-web i:after{display:block;content:"";width:18px;height:18px;background:white;border-radius:50%;box-shadow:0 1px 3px #39201636}
+#calico-web[aria-checked=true] i{background:var(--p-accent)}
+#calico-web[aria-checked=true] i:after{transform:translateX(17px)}
+#chat .cc-sources summary{font-size:13px;color:var(--p-accent);cursor:pointer;padding:9px 0 3px}
 #chat-calico img{display:block;height:27px;margin:-4px auto 0}
 #chat .cc-ping:after{content:'';width:8px;height:8px;border-radius:50%;background:#e47558;position:absolute;right:3px;top:0}
 #chat #calico-invite{display:block;width:100%;font-size:13px;background:var(--p-peach);border-radius:15px;margin-bottom:6px}
@@ -15,7 +27,7 @@
 #pet-couple-world .cc-hero,#pw-game .cc-lobby{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:22px;padding:9px 13px 9px 17px;text-align:left;background:radial-gradient(ellipse at 76% 120%,#eda36635 0 39%,transparent 40%),radial-gradient(#bf8c5225 1px,transparent 1px) 0 0/13px 13px,var(--p-peach);border:1px solid var(--p-line)}
 .cc-hero img{width:32%;max-width:105px;filter:drop-shadow(1px 3px 0 #a05a3622)}
 .cc-hero strong{display:block;font-size:18px;margin-bottom:6px}
-#calico .cc-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+#calico .cc-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}
 #calico .cc-tools button{background:var(--p-paper);border:1px solid var(--p-line);padding:7px 2px;border-radius:16px;font-size:13px}
 .cc-tools img{display:block;width:80%;max-width:60px;margin:auto}
 #calico .cc-note,#calico small{color:var(--p-muted);font-size:12px}
