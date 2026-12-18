@@ -266,15 +266,16 @@ const Arcade = (() => {
   const gameTools={games,plus:advanced,check,range,shuffle,empty,next,finish,compare,index,pick,random,sealed,clone};
   PastryRules.install(gameTools);
   CafeRules.install(gameTools);
+  Truth.install(gameTools);
   function engine(g){return g.kind==='market'?Market.forGame(g).game:g.plus?advanced[g.kind]:games[g.kind];}
   const modes={mine:[3,5,8,103,105,108,245,260,290],market:Market.startDays,gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6,7,8],boxes:[3,4,5],
-    puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8,12],snacks:[1,3],auction:[6,9],four:[7,9]};
+    puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8,12],snacks:[1,3],auction:[6,9],four:[7,9],truth:Truth.modes};
   const pools={
     prize:['今晚一起看的电影由你挑。','点播一首对方哼的歌。','下次见面的第一份甜点由你选。','收一条只夸你的语音。','给下一次视频约会选个主题。','获得一张睡前故事点播券。'],
     dare:['用自家宠物的口吻说晚安。','模仿对方宠物，发一张表情照。','给两只编一个 20 秒的故事。','用三个小细节夸夸对方。','画一幅 30 秒小肖像送给对方。','给对方录一段清晨叫醒铃声。'],
     together:['互发一张今天看到的天空。','一起选出下次约会的第一站。','各分享一首最近循环的歌。','交换一个还没告诉对方的小愿望。','各用三个词形容第一次见面。']
   };
-  const bonuses={mine:12,market:10,sketch:8,gomoku:8,reversi:8,cafe:8,boxes:8,auction:6,quiz:6,memory:6,code:6,four:6,puzzle:8,snacks:4,rps:4};
+  const bonuses={mine:12,market:10,sketch:8,gomoku:8,reversi:8,cafe:8,boxes:8,auction:6,quiz:6,memory:6,code:6,four:6,puzzle:8,snacks:4,rps:4,truth:10};
   function fresh() {
     return {rev:0,stars:15,fed:false,collection:[],draws:0,lastGift:-1,boxNote:'',game:null,serial:0,
       cards:[],history:[],stats:[0,0,0,0,0],custom:{prize:[],dare:[],together:[]}};
@@ -371,7 +372,7 @@ const Arcade = (() => {
     if(world)g.world=world;
     if(replayable.includes(kind))g.record=[];
     if(plus)g.plus=true;
-    engine(g).init(g);foreground(s,g);
+    engine(g).init(g,s);foreground(s,g);
   }
   function change(s,p,cmd,talk) {
     check(index(p,2) && cmd && typeof cmd==='object');
@@ -380,6 +381,11 @@ const Arcade = (() => {
     // player's still-empty slot in the very same sealed round and match.
     const merge=op==='move' && g && g===s.game && !g.result && g.moves?.[p]===null && g.moves[1-p]!==null &&
       cmd.id===g.id && cmd.round===g.round && rev===s.rev-1;
+    // On the same open letter, a stamp from the other reader can arrive
+    // while I am stamping or marking it read. Never apply it to another card.
+    const reading=op==='move'&&g?.kind==='truth'&&g.phase==='reveal'&&rev===s.rev-1&&
+      cmd.round===g.round&&Array.isArray(v)&&v[1]===g.ticket&&['stamp','read'].includes(v[0])&&
+      g.stamps[1-p]!==null&&g.moves[p]===null;
     // Reels have independent sequence numbers. Only a still-current action
     // for this player can cross the opponent's update in the same sprint.
     const racing=op==='move'&&g?.sprint&&!g.result&&cmd.round===g.round&&rev<s.rev&&
@@ -390,7 +396,7 @@ const Arcade = (() => {
       if(recent.includes(cmd.receipt))return s;
       recent.unshift(cmd.receipt);recent.length=Math.min(24,recent.length);
     }
-    check(rev===s.rev || merge || racing,'局面刚更新，请确认后再试。');
+    check(rev===s.rev || merge || reading || racing,'局面刚更新，请确认后再试。');
     switch (op) {
       case 'invite': {
         const [kind,mode,plus,world]=choiceFor(v),match=matches(s).find(m=>slot(m)===slot({kind,world})&&!m.result);
@@ -419,7 +425,7 @@ const Arcade = (() => {
       case 'move':
         check(g && !g.result && cmd.id===g.id,'这局已经结束了。');
         check(g.turn===null || g.turn===p,'轮到对方啦。');
-        engine(g).move(g,p,v);
+        engine(g).move(g,p,v,s);
         if(g.record)g.record.push(v);
         if (g.result) settle(s,g);
         foreground(s,g);
@@ -465,6 +471,7 @@ const Arcade = (() => {
   function view(state,p) {
     const s=clone(state);
     Station.hide(s);
+    delete s.truthRecent;
     if(s.worldReceipts)s.receipts=s.worldReceipts[p];
     delete s.worldReceipts;
     if(s.world)Homestead.hide(s,p);
@@ -472,7 +479,7 @@ const Arcade = (() => {
       delete letter.text;delete letter.media;delete letter.gift;
     }
     for(const g of matches(s)) {
-      if(!g.result || g.kind==='market')engine(g).hide?.(g,p);
+      if(!g.result || g.kind==='market' || g.kind==='truth')engine(g).hide?.(g,p);
     }
     for (const c of s.cards) if (c.status==='sealed') delete c.text;
     return s;

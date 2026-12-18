@@ -21,7 +21,7 @@ function mountArcade(token,onState) {
     }
     aimSending=false;
   }
-  const newTables={memory:PastryView,code:LockView,cafe:CafeView};
+  const newTables={memory:PastryView,code:LockView,cafe:CafeView,truth:TruthView};
   function drawGame(ctx){
     const table=newTables[ctx.g.kind];
     if(table)return table.render(ctx);
@@ -97,6 +97,10 @@ function mountArcade(token,onState) {
       if(view==='table' && !g)view='lobby';
       confirmLeave=false;
     }
+    if(drafts.truth){
+      const mail=Arcade.matches(state).find(m=>m.kind==='truth');
+      if(!mail||mail.ready[me]||drafts.truth.key!==draftKey(mail))delete drafts.truth;
+    }
     const oldState=s;
     let lead=0;
     s=state;
@@ -116,6 +120,10 @@ function mountArcade(token,onState) {
     if(view==='table' && g) {
       const changed=JSON.stringify(prev)!==JSON.stringify(g);
       if(!force && !changed)return;
+      if(!force&&!offline&&!area.hidden&&g.kind==='truth'&&g.id===prev?.id&&prev.ticket===g.ticket&&prev.phase===g.phase&&
+        !g.ready[me]&&drafts.truth?.refresh?.(g)){
+        sound.change(prev,g,me);return;
+      }
       if(!force&&g.sprint&&g.phase==='rush'&&prev?.id===g.id&&prev.phase==='rush'&&drafts.mine?.refresh?.(g))return;
       if(!force&&g.kind==='mine'&&prev?.id===g.id&&g.last?.id===prev.casts+1){
         lead=drafts.mine?.lead?.(g.last)||0;
@@ -168,7 +176,7 @@ function mountArcade(token,onState) {
       if(op==='move' && selectedGame(result)?.result)focusTable=true;
       if(offline && ['start','move'].includes(op)) {
         const next=selectedGame(result);
-        handoff=!next.result && (next.kind==='sketch' && next.phase!=='swap' && (op==='start'||g.turn!==next.turn||v==='next') || next.turn===null && next.ready.some(Boolean));
+        handoff=!next.result && (next.kind==='sketch' && next.phase!=='swap' && (op==='start'||g.turn!==next.turn||v==='next') || next.turn===null && next.ready.some(Boolean) && (next.kind!=='truth'||role!==me||op==='start'));
       }
       receive(result);
       if(op==='card' && view==='book' && ['open','swap'].includes(v[1]))sound.effect('draw');
@@ -218,6 +226,7 @@ function mountArcade(token,onState) {
     go('table');
   }
   function art(kind) {
+    if(kind==='truth')return TruthView.icon();
     if(kind==='mine'){
       const team=el('span','a-icon mn-team');team.append(MineView.miner(0),MineView.miner(1));return team;
     }
@@ -256,7 +265,7 @@ function mountArcade(token,onState) {
     }
     area.append(controls(['全部','经营','棋盘','益智','合作'],category,t=>{category=t;render();}));
     const grid=el('div','a-library');
-    const order=['market','mine',...Object.keys(catalog).filter(k=>k!=='market'&&k!=='mine')];
+    const order=['market','truth','mine',...Object.keys(catalog).filter(k=>!['market','mine','truth'].includes(k))];
     for(const kind of order) {
       const [title,cat,tag,time]=catalog[kind];
       if(category!=='全部'&&category!==cat)continue;
@@ -290,6 +299,7 @@ function mountArcade(token,onState) {
   const chatInvite=document.getElementById('chat-invite');
   let inviteKey='',dismissed='',wantInvite=location.hash==='#invite';
   function modeLabel(kind,n){
+    if(kind==='truth')return Truth.modeName(n);
     if(kind==='mine'&&n>200)return `限时抢挖 · ${n%100} 秒`;
     if(kind==='mine')return `${n>100?'竞赛':'合作'} · ${n%100} 层`;
     return kind==='memory'?PastryRules.dimensions(n).join('×'):`${n} ${modeUnit(kind)}`;
@@ -374,6 +384,13 @@ function mountArcade(token,onState) {
     const kind=selectedKind;
     if(!kind){view='lobby';lobby();return;}
     const [name,cat,tag,time,rule]=catalog[kind];
+    if(kind==='truth'){
+      const match=selectedGame(s);
+      area.append(back('真心话'),TruthView.setup({mode:selectedMode,pair,offline,match,
+        select:mode=>{selectedMode=mode;},resume:()=>resume(match),
+        invite:()=>offer(kind,selectedMode,false),
+        begin:()=>act('start',[kind,selectedMode],offline?Number(pair.me==='dog'):me)}));return;
+    }
     if(kind==='market'){
       area.append(back('商街 · 世界地图'),button(`${calicoName(pair)}陪玩 · 1+1 / 2+1`,()=>companionTable.open(selectedWorld),'a-choice cc-open-market'),marketAtlas({matches:Arcade.matches(s),selected:selectedWorld,names,mode:selectedMode,
         choose:id=>{selectedWorld=id;},
@@ -435,6 +452,11 @@ function mountArcade(token,onState) {
   }
   function turnText(g) {
     if(g.result)return outcome(g.result.winner);
+    if(g.kind==='truth'){
+      const who=offline?names[g.ready[g.first]?1-g.first:g.first]:'';
+      if(!offline&&g.ready[me])return {consent:'等对方确认',answer:'等另一封信',reveal:'等对方读完'}[g.phase];
+      return who+({consent:'确认题包',answer:'写一封信',reveal:'一起拆信'})[g.phase];
+    }
     if(g.sprint)return g.phase==='ready'?(g.ready[me]?'已准备，等搭档':'准备好再开赛'):'限时抢挖 · '+(me?'蓝钩':'橙钩')+'是你';
     if(g.turn===null){
       if(offline)return `请${names[g.ready[g.first]?1-g.first:g.first]}秘密选择`;
@@ -464,6 +486,7 @@ function mountArcade(token,onState) {
     }
     return panel;
   }
+  const draftKey=g=>`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}/${g.ticket??0}`;
   function table(previous,lead) {
     const g=selectedGame(s);
     if(!g){view='lobby';lobby();return;}
@@ -491,8 +514,8 @@ function mountArcade(token,onState) {
     if(g.kind==='market')rule.querySelector('summary').after(el('p','',Market.forGame(g).world.feature));
     const casting=g.kind==='mine' && MineView.animating(g,previous);
     const touring=g.kind==='market' && MarketFX.animating(g,previous);
-    const score=meeting(casting||touring?previous:g);
-    area.append(score);
+    const score=g.kind==='truth'?null:meeting(casting||touring?previous:g);
+    if(score)area.append(score);
     if(offline && handoff && !g.result) {
       const shield=el('div','a-pad a-intro');shield.append(pet(me),el('h3','',`请把手机交给${names[me]}`),line('别偷看哦，上一位的选择已藏好。'),
         button(`我是${names[me]}，继续`,()=>{handoff=false;render();},'a-primary'));area.append(shield);return;
@@ -515,9 +538,10 @@ function mountArcade(token,onState) {
     }
     const pad=el('div','a-pad');pad.dataset.kind=g.kind;pad.dataset.first=g.first;
     const playable=!g.result && (g.turn===null?!g.ready[me]:me===g.turn);
-    const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
+    const key=draftKey(g);
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
     const context={g,previous,pad,scorePanel:score,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound,offline};
+    if(g.kind==='truth')context.pair=pair;
     if(g.kind==='mine'){
       context.lead=lead;
       context.now=()=>Date.now()+mineOffset;

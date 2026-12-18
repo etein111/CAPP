@@ -555,10 +555,10 @@ function mountLittleWorld(api){
       const mine=invite.from===me;
       body.append(row(strong(title(invite.kind)+' · '+(mine?'等回复':'约你玩')),mine?button('取消',()=>respond('cancelInvite',invite.id)):button('接受并进入',()=>respond('accept',invite.id),'primary'),mine?'':button('这次不玩',()=>respond('decline',invite.id))));
     }
-    for(const k of ['gomoku','market','mine']){
+    for(const k of ['truth','gomoku','market','mine']){
       const g=matches.find(g=>g.kind===k&&!g.result),mode=g?(k==='market'?Market.baseDays(g.mode):g.mode):Arcade.modes[k][0];
       const v=[k,mode,!!g?.plus];if(g?.world)v.push(g.world);
-      body.append(row(group('wo-info',strong(title(k)),note(g?'进行中':k==='market'?'支持三花陪玩':'双人桌')),button(g?'继续':'去玩',()=>direct('game',k),'primary'),button('约战',()=>respond('invite',v),'',invite?.status==='pending'&&invite.from!==me)));
+      body.append(row(group('wo-info',strong(title(k)),note(g?'进行中':k==='truth'?'月光邮局':k==='market'?'支持三花陪玩':'双人桌')),button(g?'继续':'去玩',()=>direct('game',k),'primary'),button('约战',()=>respond('invite',v),'',invite?.status==='pending'&&invite.from!==me)));
     }
     body.append(button('全部游戏',()=>direct('game')));
     for(const g of state.history.slice(0,6)){
