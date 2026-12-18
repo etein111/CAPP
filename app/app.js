@@ -8,6 +8,9 @@
       release.dataset.version=releaseNotes[0].version;
       release.textContent='v'+release.dataset.version+' · 更新公告';
       let arcade,life,pair,petToken;
+      const world=mountLittleWorld({music:k=>arcade.sound.select(k),cafe:()=>arcade.openGame('cafe'),now:()=>arcade.now(),sound:k=>arcade.sound.effect(k),
+        act:v=>arcade.act('world',v,Number(pair.me==='dog')),life:name=>life.open(name),
+        page:name=>q(`[data-page="${name}"]`).click(),chat:()=>q('#chat-open').click()});
       const station=mountStation((op,v,talk)=>arcade.act(op,v,Number(pair.me==='dog'),talk),{
         sound:(...args)=>arcade.sound.effect(...args),
         book:()=>arcade.book(),
@@ -18,7 +21,7 @@
       const companions=mountCompanions(v=>arcade.act('companion',v,Number(pair.me==='dog')),()=>petToken,kind=>arcade.sound.effect(kind));
       q('#pw-feed').disabled=true;
       function render(state) {
-        life.paint(state,pair);
+        life.paint(state,pair);world.paint(state);
         window.dispatchEvent(new CustomEvent('life-journal',{detail:state.life.wishes.filter(w=>w.done)}));
         qa('[data-stars]').forEach(el => { el.textContent = state.stars; });
         q('#pw-room').classList.toggle('pw-fed',state.fed);
@@ -30,11 +33,12 @@
       }
       q('#pw-feed').onclick=()=>arcade?.act('feed');
       qa('[data-page]').forEach(b => b.onclick=()=>{
+        if(q('#wo').open)q('#wo').close();
         for(const article of qa('article')) article.hidden=article.id!=='pw-'+b.dataset.page;
         for(const link of qa('[data-page]')) link.setAttribute('aria-pressed',String(link===b));
         arcade?.page();station.page();
       });
-      const home=mountApartment(q('#pw-room'),{companions,prop:key=>key+'.webp',resident:(id,still)=>still?`light/${id}.webp`:`motion/${id}.webp`});
+      const home=mountApartment(q('#pw-room'),{companions,world,prop:key=>key+'.webp',resident:(id,still)=>still?`light/${id}.webp`:`motion/${id}.webp`});
       q('#both-now').addEventListener('motionchange',e=>home.animate(e.detail));
       phoneSession(device=>launchPresence((next,token,store)=>{
         pair=next;petToken=token;
@@ -42,6 +46,6 @@
         life ||= mountLife(home,Station.prizes.slice(0,6),v=>arcade.act('life',v,Number(pair.me==='dog')),store.markReleases);
         life.pairChanged(pair);
         arcade ||= mountArcade(token,render);
-        arcade.setPair(pair);station.pairChanged(pair);companions.pairChanged(pair);
+        world.pairChanged(pair,store);arcade.setPair(pair);station.pairChanged(pair);companions.pairChanged(pair);
       },device));
     })();

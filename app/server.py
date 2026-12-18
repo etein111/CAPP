@@ -28,6 +28,8 @@ POSES = {
     'dog': tuple('samoyed-' + s for s in ('calligraphy', 'school', *DAILY)) + SHARED_POSES,
 }
 FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-scenes.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','stickers.js','screenshot-stickers.js','stickers.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+for name in ('world-rules.js','world.js','world-map.js','world-art.js','world.css','pixi.js','pixi.LICENSE.txt'):
+    FILES['/'+name]=APP/name
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
@@ -183,6 +185,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path=='/api/pair':return phone.pair(self)
         if self.path in ('/api/calico','/api/calico/game'):return calico.request(self,True)
         if self.path=='/api/memory':return memory.request(self,True)
+        if self.path=='/api/trail':return self.trail()
         if self.path=='/api/play':return play.request(self,True)
         if self.path not in ('/api/messages','/api/messages/read','/api/messages/recall'):return self.reply(404)
         self.messages(True)
@@ -263,6 +266,26 @@ class Handler(BaseHTTPRequestHandler):
         if db.total_changes:changed(self.server)
         self.reply(200,b'{}')
 
+    def trail(self):
+        # Short-lived outdoor presence must never bump game revisions or
+        # overwrite an indoor activity, even on a second device.
+        me=self.identity()
+        if not me:return self.reply(401)
+        try:
+            size=int(self.headers.get('Content-Length','0'))
+            if not 1<=size<=128:raise ValueError
+            point=json.loads(self.rfile.read(size))
+            if point is not None:
+                if not isinstance(point,list) or len(point)!=3:raise ValueError
+                x,y,gesture=point
+                if any(type(i)!=int for i in point) or not (0<=x<=2160 and 0<=y<=1440 and 0<=gesture<=5):raise ValueError
+                point.append(time.time_ns()//1_000_000)
+        except (ValueError,UnicodeError,TypeError):return self.reply(400)
+        with self.server.signal:
+            self.server.trails[me]=point
+        changed(self.server)
+        self.reply(200,b'{}')
+
     def status(self,write):
         me=self.identity()
         if not me:return self.reply(401)
@@ -327,7 +350,8 @@ class Handler(BaseHTTPRequestHandler):
         if write and new_action and 'position' not in data:
             notifications.notify(self.server,me,'status',action)
         self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,
-                                   'chat':summary,'readReleases':read,'mineAim':self.server.mine_aim,**pair}).encode())
+                                   'chat':summary,'readReleases':read,'mineAim':self.server.mine_aim,
+                                   'trails':self.server.trails.copy(),**pair}).encode())
     def log_message(self,*args):pass
 
 def changed(server):
@@ -342,6 +366,7 @@ def create(host,port,dbfile,*,managed=False):
     server.push_slots=threading.BoundedSemaphore(3)
     server.activities={pose.split('-')[1] for poses in POSES.values() for pose in poses}
     server.mine_aim=None
+    server.trails={'cat':None,'dog':None}
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()

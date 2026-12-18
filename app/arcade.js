@@ -626,7 +626,7 @@ function mountArcade(token,onState) {
     setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},15000);
     document.addEventListener('visibilitychange',sync);
   }
-  return {setPair,act,sound,book(){cardSection='约定';go('book');},page(){
+  return {setPair,act,sound,openGame,now:()=>Date.now()+mineOffset,book(){cardSection='约定';go('book');},page(){
     root.classList.toggle('at-table',!area.hidden&&(view==='table'||view==='practice'));
     if(!area.hidden){tab.classList.remove('has-turn');render();sync();if(view==='practice')companionTable.refresh();}
     else {
