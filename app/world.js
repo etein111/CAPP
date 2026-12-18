@@ -1,13 +1,12 @@
 function mountLittleWorld(api){
   const H=Homestead,M=LittleMap,{el,button}=Tables,now=api.now;
   const dialog=document.querySelector('#wo'),entry=document.querySelector('#wo-open');
-  const roles=['cat','dog'],icons={小麦:'🌾',胡萝卜:'🥕',番茄:'🍅',草莓:'🍓',鸡蛋:'🥚',木材:'🪵',肥料:'🪴',牛奶:'🥛',绒毛:'🧶',蜂蜜:'🍯',星露:'💧',银鲫:'🐟',锦鲤:'🐠',月光鱼:'🐡',面粉:'🥣',花束:'💐',鱼:'🐟',时令:'🍐'};
-  const dishes=['🍰','🍅','🥘','🍞','🥧','🍹'],buildIcons=['🎀','🌱','🌬️','🐝','⛲','🌷'];
-  H.food.forEach((k,i)=>icons[k]=dishes[i]);H.buildings.forEach((k,i)=>icons[k]=buildIcons[i]);H.crops.forEach(([k],i)=>icons[k]=M.crops[i]);
+  const roles=['cat','dog'];
   const detail=['一起荡秋千','四季播种，生长快 25%','面粉产量翻倍','每 5 分钟可采蜜','在小镇许个愿','给庭院围上花篱'];
   const titles={...Object.fromEntries(M.places.map(([k,v])=>[k,v])),bag:'共享背包',log:'田园手记',invite:'一起散步',emote:'打个招呼',routes:'爪印小镇 · 导览',plot:'菜地'};
   let pair,store,me,state,w,map,root,tip,toastTimer,hud,peer,atlas,mask,sheet,label,body,nav,inbox,tools,dock;
   let panel='',arg,loading=false,writing=false,outgoing,second,heartbeat,timer,fishTick,refreshAt;
+  let stage,cancelWork;
   const name=p=>pair[roles[p]].name,has=k=>H.has(w,k),count=k=>H.count(w,k);
   const sky=()=>document.querySelector('#pw-room').dataset.sky||'day';
   const remaining=t=>{const s=Math.max(0,Math.ceil((t-now())/1000));return s<60?s+' 秒':Math.floor(s/60)+' 分 '+s%60+' 秒';};
@@ -46,40 +45,77 @@ function mountLittleWorld(api){
       nav.dataset.current=i;[...nav.children].forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
     }
   }
-  function closePanel(){panel='';fishTick=null;mask.hidden=true;body.replaceChildren();root.inert=nav.inert=tools.inert=dock.inert=false;}
+  function closePanel(){
+    cancelWork?.();stage.set('');panel='';fishTick=null;mask.hidden=true;body.replaceChildren();
+    root.inert=nav.inert=tools.inert=dock.inert=false;
+  }
   function goto(k){closePanel();map?.visit(k);}
   function show(k,i){
+    if(cancelWork)return;
     if(k==='home')return dialog.close();
     if(['game','box','cafe'].includes(k)){dialog.close();api.page(k==='box'?'box':'game');if(k==='cafe')api.cafe();return;}
     if(['mail','closet','store'].includes(k))return api.life({mail:'贴贴',closet:'衣柜',store:'小铺'}[k]);
     if(k==='chat'||k==='memory'){chat();if(k==='memory'&&document.querySelector('#chat').open)document.querySelector('#chat [data-memory]').click();return;}
     panel=k;arg=i;mask.hidden=false;root.inert=nav.inert=tools.inert=dock.inert=true;render(true);
   }
+  function perform(j){
+    j.start=performance.now();stage.start(j);map.wave(j.id);
+    api.sound(j.type==='wood'?'brush':'drop');
+    const exit=sheet.querySelector('.wo-row button');exit.textContent='取消动作';
+    return new Promise(resolve=>{
+      const taps=j.type==='wood'?[400,1160,1930].map(t=>setTimeout(()=>api.sound('black'),t)):[];
+      const timeout=setTimeout(()=>finish(true),j.ms);
+      function finish(ok){
+        clearTimeout(timeout);taps.forEach(clearTimeout);cancelWork=null;
+        exit.textContent='收起 ↓';if(!ok)map.wave(0);resolve(ok);
+      }
+      cancelWork=()=>finish(false);
+    });
+  }
   async function act(...v){
-    if(loading)return;
-    loading=true;sheet.setAttribute('aria-busy','true');
+    if(loading||!panel)return;
+    const owner=stage,container=sheet,controls=body,initial=w,j=Meadow.job(v,w);
+    loading=true;container.setAttribute('aria-busy','true');controls.inert=true;
+    let reward;
     try{
+      if(j){
+        if(!await perform(j)||!dialog.open||owner!==stage)return;
+        // Don't turn a collect into a second feeding, or water a replacement
+        // crop, if a shared slot changed while the animation was playing.
+        const [op,i]=v;
+        if((op==='pen'&&initial.pens[i]!==w.pens[i])||
+           (['pick','water','feedSoil'].includes(op)&&initial.plots[i]?.at!==w.plots[i]?.at)){
+          return toast('搭档刚照料过这里，已同步最新状态');
+        }
+      }
       const ok=await api.act(v);
-      if(!dialog.open)return;
+      if(!dialog.open||stage!==owner)return;
       if(!ok)return toast(document.querySelector('#play-notice').textContent||'正在同步，请稍后再试');
       const op=v[0],msg=w.log.find(e=>e.p===me&&!e.text.startsWith('完成「'))?.text;
       const miss=op==='reel'&&msg?.includes('溜走');
-      api.sound(miss?'miss':({pick:'haul',cast:'splash',water:'splash',send:'draw',receive:'win',make:'magic',reel:'haul'})[op]||'drop');
+      if(op==='reel'&&!miss)reward=Meadow.item(H.fish.find((k,i)=>w.caught[i]>initial.caught[i]));
+      else if(j?.product&&j.type!=='pen')reward=Meadow.item(j.product);
+      api.sound(miss?'miss':({wood:'haul',pick:'haul',cast:'splash',water:'splash',send:'draw',receive:'win',make:'magic',reel:'haul'})[op]||'drop');
       if(op!=='cast')toast(msg);
-      if(['receive','pick','make','send'].includes(op)||op==='reel'&&!miss){
-        const burst=el('div','wo-burst',op==='receive'?'🎁  💗  ✨':'✨  🌟  ✨');dialog.append(burst);setTimeout(()=>burst.remove(),1100);
-      }
       if(panel==='plot'&&arg===v[1]&&['pick','plant'].includes(op))show('farm');
-    }finally{loading=false;sheet.removeAttribute('aria-busy');}
+    }finally{
+      owner.finish(reward);loading=false;container.removeAttribute('aria-busy');controls.inert=false;
+    }
   }
   const action=(text,disabled,...cmd)=>button(text,()=>act(...cmd),'primary',disabled);
   const link=(text,k)=>button(text,()=>goto(k));
-  function time(t){if(t>now())refreshAt=Math.min(t,refreshAt);const s=el('small','',remaining(t));s.dataset.until=t;return s;}
+  function time(t,duration){
+    if(t>now())refreshAt=Math.min(t,refreshAt);
+    const s=el('small','',remaining(t));s.dataset.until=t;
+    if(!duration)return s;
+    const p=el('progress');p.max=duration;p.value=duration-(t-now());p.setAttribute('aria-label','等待进度');
+    return group('wo-wait',s,p);
+  }
   function farm(){
     const land=grid();land.classList.add('lands');
     w.plots.forEach((f,i)=>{
       const b=button('',()=>show('plot',i)),ready=f&&f.ready<=now();
-      b.append(el('span','',f?M.crops[f.crop]:'＋'),strong(f?H.crops[f.crop][0]:`${i+1} 号田`),f&&!ready?time(f.ready):el('small','',ready?'收获':'播种'));
+      b.append(Meadow.icon(f?Meadow.item(H.crops[f.crop][0]):Meadow.model('bed')),strong(f?H.crops[f.crop][0]:`${i+1} 号田`),f&&!ready?time(f.ready,f.ready-f.at):el('small','',ready?'收获':'播种'));
       if(ready)b.className='ripe';land.append(b);
     });
     body.append(note('种子免费，成熟后不会枯萎。互相浇水，每块田多收一份。'),land,row(link('🐮 牧场','pen'),link('🐝 蜂房','bee'),link('🧺 木作坊','craft')));
@@ -91,11 +127,11 @@ function mountLittleWorld(api){
       H.crops.forEach(([k,sec,n,s],i)=>{
         const locked=s!=null&&s!==H.season(now())&&!has('玻璃温室');
         const b=button('',()=>act('plant',arg,i),'',locked);
-        b.append(strong(`${M.crops[i]} ${k} ×${n}`),el('small','',locked?H.seasons[s]+'季或温室':Math.ceil(sec*(has('玻璃温室') ? .75 : 1))+' 秒'));seeds.append(b);
+        b.append(Meadow.icon(Meadow.item(k)),strong(`${k} ×${n}`),el('small','',locked?H.seasons[s]+'季或温室':Math.ceil(sec*(has('玻璃温室') ? .75 : 1))+' 秒'));seeds.append(b);
       });body.append(note('选一包种子种下吧 · '+H.seasons[H.season(now())]+'季'),seeds);
     }else{
       const [k,,n]=H.crops[f.crop],ready=f.ready<=now(),plus=f.water!==null&&f.water!==f.owner;
-      body.append(row(strong(`${M.crops[f.crop]} ${name(f.owner)}种的${k} ×${n+Number(plus)+Number(f.fed)}`),ready?action('收获',false,'pick',arg):time(f.ready)));
+      body.append(row(strong(`${name(f.owner)}种的${k} ×${n+Number(plus)+Number(f.fed)}`),ready?action('收获',false,'pick',arg):time(f.ready,f.ready-f.at)));
       if(!ready)body.append(note('浇水让剩余时间减半。施肥再缩短 60%，增产一份，也更容易发现星露。'),row(action(f.water===null?f.owner===me?'浇水':'帮浇水 +1':name(f.water)+'浇过了',f.water!==null,'water',arg),action(f.fed?'已施肥':'施肥 · 余 '+count('肥料'),f.fed||!count('肥料'),'feedSoil',arg)));
     }
     body.append(button('‹ 查看六块田',()=>show('farm')));
@@ -103,13 +139,13 @@ function mountLittleWorld(api){
   function pen(){
     H.animals.forEach(([k,feed,item,sec],i)=>{
       const t=w.pens[i],ready=t&&t<=now();
-      body.append(row(group('wo-info',strong(['🐥','🐮','🐰'][i]+' '+k),note(`${item} ×2 · ${sec} 秒`)),ready?action('收取'+item,false,'pen',i):t?time(t):action(`喂${feed} · 余 ${count(feed)}`,!count(feed),'pen',i)));
+      body.append(row(Meadow.icon(Meadow.animal(i,ready?1:t?3:0),50),group('wo-info',strong(k),note(`${item} ×2 · ${sec} 秒`)),ready?action('收取'+item,false,'pen',i):t?time(t,sec*1000):action(`喂${feed} · 余 ${count(feed)}`,!count(feed),'pen',i)));
     });body.append(link('去种饲料','farm'));
   }
   function fishing(){
-    const pond=group('wo-pond',el('i','','🐟'),el('b','','‼'),el('span','','🐠'));
+    const pond=stage.root;
     const line=w.lines[me],cast=action('抛竿',false,'cast'),reel=action('提竿！',false,'reel',line?.id),status=strong('');
-    body.append(pond,row(status,cast,reel),note('看到浮漂下沉就提竿，每次有两次咬钩机会。'),row(...H.fish.map((k,i)=>strong(`${icons[k]} ${k} ×${w.caught[i]}`))));
+    body.append(row(status,cast,reel),note('看到浮漂下沉就提竿，每次有两次咬钩机会。'),row(...H.fish.map((k,i)=>group('wo-catch',Meadow.icon(Meadow.animal(i+3),52),strong(`${k} ×${w.caught[i]}`)))));
     let last;
     fishTick=()=>{
       const phase=line?H.bite(line,now()):'idle';if(phase===last)return;last=phase;
@@ -128,19 +164,23 @@ function mountLittleWorld(api){
       const building=H.buildings.indexOf(k),furniture=Living.catalog.findIndex(r=>r[0]===k);
       if(cook?!H.food.includes(k):shop?H.food.includes(k)||(building>=0?1:furniture>=0?2:0)!==(arg||0):facility!==i)return;
       const done=has(k)||furniture>=0&&Living.own(state,furniture),need=Object.entries(cost),ready=need.every(([key,n])=>count(key)>=n);
-      const info=group('wo-info',strong(`${icons[k]||'🪴'} ${k}${H.outputs(w,k)>1?' ×2':''}`));
+      const info=group('wo-info',strong(`${k}${H.outputs(w,k)>1?' ×2':''}`));
       if(building>=0)info.append(note(detail[building]));if(furniture>=0)info.append(note('回小窝装修时摆放'));
       if(!done)info.append(note(need.map(([key,n])=>`${key} ${count(key)}/${n}`).join(' · ')));
-      body.append(row(info,action(done?'已拥有':building>=0?'建造':cook?'烹饪':'制作',done||!ready,'make',i)));
+      body.append(row(Meadow.icon(Meadow.item(k),48),info,action(done?'已拥有':building>=0?'建造':cook?'烹饪':'制作',done||!ready,'make',i)));
     });
     if(cook)body.append(row(link('磨面粉','craft'),link('送给搭档','post')));
     else body.append(row(link('去拾木','wood'),link('去农场','farm'),link('去钓鱼','fish')));
   }
   function post(){
     const incoming=w.post.filter(x=>x.from!==me);
-    for(const x of incoming)body.append(row(strong(`🎁 ${name(x.from)}留的${x.item}`),action('拆开',false,'receive',x.id)));
+    for(const x of incoming)body.append(row(Meadow.icon(Meadow.item(x.item)),strong(`${name(x.from)}留的${x.item}`),action('拆开',false,'receive',x.id)));
     body.append(note(`寄给${name(1-me)} · 已寄出 ${w.post.length-incoming.length} 份待拆。拆开后两人各成长 2 点。`));
-    const gifts=grid();H.gifts.forEach((k,i)=>{if(count(k))gifts.append(action(`${icons[k]} 寄出${k} ×1`,w.post.length>=20,'send',i));});
+    const gifts=grid();H.gifts.forEach((k,i)=>{
+      if(!count(k))return;
+      const send=action(`寄出${k} ×1`,w.post.length>=20,'send',i);
+      send.prepend(Meadow.icon(Meadow.item(k)));gifts.append(send);
+    });
     if(!gifts.children.length)body.append(strong('先做份料理或扎束花吧'));
     body.append(gifts,row(link('去做饭','kitchen'),link('去扎花','florist'),button('写封信',()=>api.life('贴贴'))));
   }
@@ -154,7 +194,7 @@ function mountLittleWorld(api){
   function render(reset=false){
     if(!panel)return;
     const scroll=reset?0:body.scrollTop;body.replaceChildren();fishTick=null;refreshAt=Infinity;
-    label.textContent=titles[panel];sheet.dataset.panel=panel;
+    label.textContent=titles[panel];sheet.dataset.panel=panel;stage.set(panel,arg);
     const d=H.daily(w,now());
     switch(panel){
       case 'farm':farm();break;
@@ -165,12 +205,15 @@ function mountLittleWorld(api){
       case 'log':journal();break;
       case 'bag':{
         const items=grid();items.classList.add('items');
-        for(const [k,n] of Object.entries(w.bag))if(n)items.append(strong(`${icons[k]||'✨'} ${k} ×${n}`));
+        for(const [k,n] of Object.entries(w.bag))if(n)items.append(group('wo-stock',Meadow.icon(Meadow.item(k)),strong(`${k} ×${n}`)));
         body.append(note('两个人共用材料和收成。鱼优先使用银鲫，时令指四季限定作物。'),items,row(link('去厨房','kitchen'),link('去木作坊','craft'),link('寄礼物','post')));break;
       }
       case 'tree':body.append(note('一天一次。两个人都浇了水，树下就会落下一颗星露。'),row(...roles.map((r,i)=>strong(`${name(i)} ${d.water[i]?'💧':'○'} · ${w.tree[i]} 次`))),action(d.water[me]?'今天浇过啦':'给树浇水',d.water[me],'tree'));break;
-      case 'wood':body.append(note(`每人每 90 秒可以捡两根树枝。背包里有 ${count('木材')} 份木材。`),w.wood[me]>now()?time(w.wood[me]):action('拾取木材 ×2',false,'wood'),link('去木作坊','craft'));break;
-      case 'bee':if(!has('小蜂箱'))recipes();else body.append(note('收集蜂蜜来做面包和果茶。'),w.honey>now()?time(w.honey):action('采蜂蜜 ×2',false,'honey'),link('去厨房','kitchen'));break;
+      case 'wood':{
+        const next=w.wood[me];if(next>now())refreshAt=next;
+        body.append(row(Meadow.icon(Meadow.item('木材'),54),group('wo-info',strong(`共享木材 ×${count('木材')}`),note('每人每 90 秒可拾取两份')),action(next>now()?'等待再生':'拾取木材 ×2',next>now(),'wood')),link('去木作坊','craft'));break;
+      }
+      case 'bee':if(!has('小蜂箱'))recipes();else body.append(note('收集蜂蜜来做面包和果茶。'),w.honey>now()?time(w.honey,300000):action('采蜂蜜 ×2',false,'honey'),link('去厨房','kitchen'));break;
       case 'swing':if(!has('双人秋千'))recipes();else body.append(note('坐上秋千，等另一只也坐过来。'),button('坐上秋千',()=>{closePanel();map.wave(5);},'primary'));break;
       case 'spring':if(!has('星泉喷池'))recipes();else body.append(button('许下一个心愿',()=>api.life('心愿'),'primary'));break;
       case 'invite':body.append(note('搭档还没出门。可以先留份礼物，或在聊天里约好见面的地方。'),row(link('留礼物','post'),button('聊天',chat)));break;
@@ -185,7 +228,10 @@ function mountLittleWorld(api){
     fishTick?.();const sec=Math.floor(now()/1000);if(sec===second)return;second=sec;
     summary();root.dataset.sky=sky();
     if(panel&&(now()>=refreshAt||Living.day(now())!==Living.day(now()-1000)))render();
-    else for(const node of body.querySelectorAll('[data-until]'))node.textContent=remaining(+node.dataset.until);
+    else for(const node of body.querySelectorAll('[data-until]')){
+      const t=+node.dataset.until;node.textContent=remaining(t);
+      const bar=node.nextElementSibling;if(bar?.tagName==='PROGRESS')bar.value=bar.max-(t-now());
+    }
   }
   async function open(key){
     if(!w||dialog.open||root)return;
@@ -197,13 +243,14 @@ function mountLittleWorld(api){
     nav=group('wo-nav',...M.districts.map(([k],i)=>button(['🌳','🏡','🌾','🎣'][i]+' '+k,()=>map?.go(i))));
     inbox=button('信箱',()=>goto('post'));
     dock=group('wo-dock',button('导览',()=>show('routes')),button('背包',()=>show('bag')),inbox,button('手记',()=>show('log')),button('互动',()=>show('emote')),button('会合',()=>map?.meet(),'primary'));
-    label=strong('');body=el('div','wo-body');sheet=group('wo-sheet',row(label,button('收起 ↓',closePanel)),body);
+    stage=meadowStage({me,world:()=>w,hero:()=>map?.art(),now,sky,remaining});
+    label=strong('');body=el('div','wo-body');sheet=group('wo-sheet',row(label,button('收起 ↓',closePanel)),stage.root,body);
     mask=group('wo-mask',sheet);mask.hidden=true;mask.onclick=e=>{if(e.target===mask)closePanel();};
     tip=el('div','wo-toast','正在铺开地图…');tip.setAttribute('role','status');
     dialog.replaceChildren(top,root,tools,nav,dock,mask,tip);dialog.showModal();api.music('world');summary();
     nav.inert=dock.inert=tools.inert=atlas.disabled=true;
     try{
-      const mounted=await M.mount(scene,{me,pair:()=>pair,state:()=>w,now,sky,fishing:()=>panel==='fish',visit:show,publish,locate});
+      const mounted=await M.mount(scene,{me,pair:()=>pair,state:()=>w,now,sky,freeHeight:()=>panel?Math.max(48,root.clientHeight+nav.offsetHeight+dock.offsetHeight-sheet.offsetHeight):0,fishing:()=>panel==='fish',visit:show,publish,locate});
       if(scene!==root||!dialog.open){mounted?.dispose();return;}
       map=mounted;nav.inert=dock.inert=tools.inert=atlas.disabled=false;
       tip.hidden=true;heartbeat=setInterval(()=>{if(!document.hidden)map.pulse();},25000);timer=setInterval(tick,100);
@@ -212,7 +259,7 @@ function mountLittleWorld(api){
   }
   dialog.oncancel=e=>{if(panel){e.preventDefault();closePanel();}};
   dialog.onclose=()=>{
-    clearInterval(timer);clearInterval(heartbeat);clearTimeout(toastTimer);panel='';map?.dispose();map=root=inbox=fishTick=null;
+    cancelWork?.();stage.dispose();clearInterval(timer);clearInterval(heartbeat);clearTimeout(toastTimer);panel='';map?.dispose();map=root=inbox=fishTick=null;
     dialog.replaceChildren();publish(null);if(!document.querySelector('#pw-home').hidden)api.music(null);
   };
   document.addEventListener('visibilitychange',()=>{if(map&&!document.hidden)map.pulse();});
