@@ -153,6 +153,7 @@ const Living=(()=>{
       check(['event','wish'].includes(a));
       const arr=a==='event'?l.events:l.wishes,item=find(arr,id);
       check(item.from===p,'只有创建人可以删除。');
+      if(a==='wish'&&s.world?.pool?.id===id)delete s.world.pool;
       arr.splice(arr.indexOf(item),1);return;
     }
     if(op==='fulfil'){
@@ -164,6 +165,7 @@ const Living=(()=>{
       const w=find(l.wishes,id);check(w.pending&&!w.done);
       if(op==='confirm'){
         check(w.pending.by!==p,'请另一位确认。');
+        if(s.world?.pool?.id===id){s.world.bricks=(s.world.bricks||0)+1;delete s.world.pool;}
         w.done=now;progress(s,4);
         if(l.wishBonus!==today){s.stars+=5;l.wishBonus=today;}
       }else delete w.reflection;

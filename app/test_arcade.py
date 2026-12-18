@@ -79,6 +79,30 @@ class ArcadeTest(unittest.TestCase):
         self.call(0, self.command('move', 0), 400)
         self.assertEqual(self.call(0)['rev'], peer['rev'])
 
+    def test_world_delivery_retry_and_receipt_privacy(self):
+        self.send('world', ['make', 0])
+        self.send('world', ['make', 9])
+        send = dict(self.command('world', ['send', 0, 1, '给你']), receipt='relay-send-1')
+        delivered = self.call(0, send)
+        self.assertEqual(self.call(0, send), delivered)
+        self.state = self.call(1)
+        self.assertNotIn('relay-send-1', self.state['receipts'])
+        self.assertEqual(len(self.state['world']['post']), 1)
+        gift = self.state['world']['post'][0]
+        self.assertNotIn('note', gift)
+        self.assertNotIn('item', gift)
+        take = dict(self.command('world', ['receive', gift['id']]), receipt='relay-unpack-1')
+        with ThreadPoolExecutor(2) as pool:
+            result = list(pool.map(lambda _: self.call(1, take), range(2)))
+        self.assertEqual(result[0], result[1])
+        self.assertEqual(len(result[1]['world']['memories']), 1)
+        self.assertEqual(result[1]['life']['xp'], [3,3])
+        self.assertEqual(result[1]['rev'], delivered['rev']+1)
+        self.state = result[1]
+        self.send('world', ['cardMail', 0, '回家啦'])
+        self.assertEqual(len(self.call(0)['life']['mail']), 1)
+        self.assertEqual(self.call(1, take)['rev'], self.state['rev'])
+
     def test_world_pair_harvest_race_and_recovery(self):
         self.start('gomoku')
         game = self.g.copy()
@@ -121,9 +145,11 @@ class ArcadeTest(unittest.TestCase):
         self.send('world', ['send', 0])
         self.assertEqual(self.state['stars'], stars+2)
         gift = self.call(1)['world']['post'][0]
-        self.assertEqual(gift['item'], '草莓蛋糕')
+        self.assertEqual(self.state['world']['post'][0]['item'], '草莓蛋糕')
+        self.assertNotIn('item', gift)
         self.call(0, self.command('world', ['receive', gift['id']]), 400)
         self.send('world', ['receive', gift['id']], 1)
+        self.assertEqual(self.state['world']['memories'][0]['title'], '草莓蛋糕')
         self.assertEqual(self.state['life']['xp'], [3, 3])
         self.call(1, self.command('world', ['receive', gift['id']]), 400)
         self.send('world', ['tree'])

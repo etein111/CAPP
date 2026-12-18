@@ -228,7 +228,7 @@ function mountApartment(root,art){
       });
     }else if(!privateTime)rail.prepend(button(there===current?'靠近对方':'去找对方',approach,'go-together'));
     else if(there!==current)rail.append(button('去卫生间',()=>go(there)));
-    if(current===3)rail.prepend(button('出门',()=>art.world.open(),'go-together'));
+    if(current===3)rail.prepend(button('出门',()=>art.world.open(),'go-together'),button('玄关展架',()=>art.world.open('home'),'go-together'));
     if(current===2)rail.prepend(button('农场厨房',()=>art.world.open('kitchen'),'go-together'));
     const edit=button('装修',()=>decorate(),'edit-home');edit.disabled=!state;rail.append(edit);
     if(duet.active)note(pair[duet.active.by].name+' 发起了「'+Together.titles[current][duet.active.index]+'」');
@@ -412,11 +412,22 @@ function mountApartment(root,art){
     duet.play({event,pair,points,cx,cy,size,arrival,stopped});
     controls();
   }
+  // The wall shelf is outside the editable floor layer. Changing it never writes a layout.
+  const shelf=el('div','porch-shelf');shelf.hidden=true;stage.append(shelf);
+  const [sx,sy]=world([3,80,51,0]);Object.assign(shelf.style,{left:px(sx),top:py(sy),width:px(96)});
+  let exhibitKey='';
+  function exhibit(w){
+    const card=w?.memories?.find(c=>c.id===w.exhibit),i=w?.display,key=card?'card'+card.id:i!=null?'item'+i:'';
+    if(key===exhibitKey)return;exhibitKey=key;shelf.hidden=!key;shelf.replaceChildren();
+    if(card){const face=el('span','shelf-card',({swing:'🎐',mail:'💌',game:'🎟️',fish:'🐟',cafe:'🍮',craft:'🌻'})[card.kind]||'🎁');
+      face.setAttribute('aria-label',card.title);shelf.append(face);
+    }else if(i!=null)shelf.append(itemArt(i));
+  }
   function furnish(s,send,openShop){
     const old=state&&JSON.stringify(layout(state.life));
     state=s;save=send;shop=openShop;
     if(!draft&&old!==JSON.stringify(layout(s.life)))paint();
     else if(draft&&!drag&&!saving)controls();
   }
-  return {setPair,furnish,decorate,itemArt,animate(value){stopped=value;duet.cancel();paint()}};
+  return {setPair,furnish,exhibit,decorate,itemArt,animate(value){stopped=value;duet.cancel();paint()}};
 }

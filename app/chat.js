@@ -428,6 +428,15 @@ function mountChat(token) {
     for(const [url,key] of urls)if(key===id){URL.revokeObjectURL(url);urls.delete(url);}
     if(end&&chat.open)bottom();
   }
+  // This picker shares just an ID. The memory viewer always resolves the original again.
+  const cardLink=document.createElement('button');cardLink.textContent='关联到纪念卡';cardLink.hidden=true;
+  q('[data-collect]').after(cardLink);
+  chat.addEventListener('world-pick',e=>{
+    cardLink.hidden=false;const select=e.detail;
+    cardLink.onclick=()=>{const id=selected.id;actions.close();chat.close();select(id);};
+    chat.addEventListener('close',()=>{cardLink.hidden=true;cardLink.onclick=null;},{once:true});
+  });
+  chat.addEventListener('world-source',e=>memory.open(e.detail));
   function menu(item){
     if(actions.open||removed.has(item.id))return;
     selected=item;

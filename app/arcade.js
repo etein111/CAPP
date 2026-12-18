@@ -139,9 +139,10 @@ function mountArcade(token,onState) {
       if(notice.textContent.startsWith('连接暂时')||notice.textContent.startsWith('双人游乐场'))showNotice('');
     }catch(e){showNotice(e.message);}finally{reading=false;if(refreshQueued&&!pending)sync();}
   }
-  async function act(op,v,role=me,talk) {
+  async function act(op,v,role=me,talk,revision) {
     if(pending||!s)return false;
-    const g=selectedGame(s), cmd={rev:s.rev,id:g?.id,round:g?.round,op,v};
+    const g=selectedGame(s), cmd={rev:revision??s.rev,id:g?.id,round:g?.round,op,v};
+    if(op==='world')cmd.receipt=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     pending=true;showNotice('');area.setAttribute('aria-busy','true');
     const status=!offline&&op==='move'&&g?.kind==='market'&&area.querySelector('.a-turn > strong');
     const oldText=status?.textContent;
@@ -152,7 +153,16 @@ function mountArcade(token,onState) {
         const next=Arcade.change(JSON.parse(JSON.stringify(raw)),role,cmd,talk);
         try{localStorage.setItem(storeKey,JSON.stringify(next));}catch{showNotice('本机存储不可用，这局只能保留到关闭页面。');}
         raw=next;result=localView();
-      } else result=await request(cmd);
+      } else {
+        try{result=await request(cmd);}catch(err){
+          if(!cmd.receipt||!err.message.startsWith('连接暂时'))throw err;
+          // A response may be lost after commit. Reconcile before retrying the exact request.
+          const latest=await request()||s;
+          if(latest.receipts?.includes(cmd.receipt))result=latest;
+          else if(latest.rev===cmd.rev)result=await request(cmd);
+          else{receive(latest);throw Error('搭档刚更新了这里，请再确认一次。');}
+        }
+      }
       if(op==='start'||op==='extend') {view='table';focusTable=true;}
       if(op==='leave')view='lobby';
       if(op==='move' && selectedGame(result)?.result)focusTable=true;
@@ -656,7 +666,7 @@ function mountArcade(token,onState) {
     setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},15000);
     document.addEventListener('visibilitychange',sync);
   }
-  return {setPair,act,sound,openGame,now:()=>Date.now()+mineOffset,book(){cardSection='约定';go('book');},page(){
+  return {setPair,act,sound,openGame,revision:()=>s?.rev,now:()=>Date.now()+mineOffset,book(){cardSection='约定';go('book');},page(){
     root.classList.toggle('at-table',!area.hidden&&(view==='table'||view==='practice'));
     if(!area.hidden){tab.classList.remove('has-turn');render();sync();if(view==='practice')companionTable.refresh();}
     else {

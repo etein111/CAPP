@@ -384,6 +384,12 @@ const Arcade = (() => {
     // for this player can cross the opponent's update in the same sprint.
     const racing=op==='move'&&g?.sprint&&!g.result&&cmd.round===g.round&&rev<s.rev&&
       (g.phase==='ready'?v==='ready'&&!g.ready[p]:Array.isArray(v)&&v[1]===g.seq[p]);
+    if(op==='world'&&cmd.receipt!=null){
+      check(typeof cmd.receipt==='string'&&/^[a-z0-9-]{8,48}$/.test(cmd.receipt));
+      const recent=(s.worldReceipts??=[[],[]])[p];
+      if(recent.includes(cmd.receipt))return s;
+      recent.unshift(cmd.receipt);recent.length=Math.min(24,recent.length);
+    }
     check(rev===s.rev || merge || racing,'局面刚更新，请确认后再试。');
     switch (op) {
       case 'invite': {
@@ -459,6 +465,9 @@ const Arcade = (() => {
   function view(state,p) {
     const s=clone(state);
     Station.hide(s);
+    if(s.worldReceipts)s.receipts=s.worldReceipts[p];
+    delete s.worldReceipts;
+    if(s.world)Homestead.hide(s,p);
     for(const letter of Companions.get(s).post)if(!letter.open&&letter.from!==p){
       delete letter.text;delete letter.media;delete letter.gift;
     }
