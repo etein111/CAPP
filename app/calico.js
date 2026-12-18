@@ -145,6 +145,11 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention,rename
       wrap.classList.add('cc-thinking');card.append(r.kind==='search'?el('p','','DeepSeek 正在处理问题…'):named(el('p'),'',vision?'正在看图…':'正在想…'));
       schedule();return wrap;
     }
+    if(r.evidence&&!r.failed){
+      const {recent,lasting,games}=r.evidence;
+      const used=[recent&&`近期 ${recent} 条`,lasting&&`长期 ${lasting} 条`,games&&`战绩 ${games} 局`].filter(Boolean);
+      if(used.length)card.append(el('small','cc-evidence','参考了 '+used.join(' · ')));
+    }
     if(!r.steps&&!r.failed)article(card,r);
     else{const text=el('p');writeMessage(text,r.text);card.append(text);}
     if(r.steps){
@@ -216,7 +221,11 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention,rename
       const b=button('',()=>{dialog.close();mention(cmd);});
       b.append(calicoArt(icon),name?el('b','',name):named(el('b'),'@'));tools.append(b);
     }
-    body.append(hero,tools,named(el('p','cc-note'),'可以接着最近 4 次 @',' 的文字问答追问。打开「联网搜索」后，DeepSeek 会按需搜索，回复上方会显示是否联网。点「查看来源」核对原文。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
+    const settings=button('连接聊天记忆 · 设置早安小报  ›',()=>{
+      dialog.close();window.dispatchEvent(new Event('open-memory-settings'));
+    });
+    settings.className='cc-memory';
+    body.append(hero,tools,settings,named(el('p','cc-note'),'可以接着最近 4 次 @',' 的文字问答追问。双方连接后，普通问答会参考近期对话、长期记忆和相关战绩。联网搜索和识图不附加这些记忆。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
     if(!dialog.open)dialog.showModal();body.scrollTop=0;tasks(null,target);
   }
   opener.hidden=!token;opener.onclick=()=>show();

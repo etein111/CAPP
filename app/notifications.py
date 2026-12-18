@@ -65,11 +65,11 @@ def preferences(db, role, sub, options, activities):
         stored=json.loads(row[0])
         if stored['keys']==sub['keys']:
             alerts.update(stored.get('alerts',{}))
-    if not isinstance(options,dict) or set(options)-set(alerts):
+    if not isinstance(options,dict) or set(options)-set(alerts)-{'morning'}:
         raise ValueError
     alerts.update(options)
     actions=alerts['actions']
-    if (type(alerts['messages']) is not bool or not isinstance(actions,list)
+    if (type(alerts.get('morning',False)) is not bool or type(alerts['messages']) is not bool or not isinstance(actions,list)
             or len(actions)>len(activities) or not set(actions)<=activities
             or len(set(actions))!=len(actions)):
         raise ValueError
@@ -116,6 +116,7 @@ def deliver(path, rows, event):
         return
     with sqlite3.connect(path) as db:
         key=keypair(db)
+    sent=set()
     with requests.Session() as session:
         session.max_redirects=0
         for endpoint,record in rows:
@@ -125,12 +126,14 @@ def deliver(path, rows, event):
                         vapid_claims={'sub':'mailto:etein111@users.noreply.github.com'},
                         timeout=8,ttl=120 if status else 3600,requests_session=session,
                         headers={'Topic':'little-home-status'} if status else None)
+                sent.add(endpoint)
             except WebPushException as error:
                 if getattr(error.response,'status_code',None) in (404,410):
                     with sqlite3.connect(path) as db:
                         db.execute('DELETE FROM subscriptions WHERE endpoint=? AND record=?',(endpoint,record))
             except (ValueError,requests.RequestException,OSError):
                 continue
+    return sent
 
 
 def notify(server, sender, kind='chat', action=None):

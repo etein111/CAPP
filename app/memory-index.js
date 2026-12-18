@@ -1,7 +1,7 @@
 // Rebuild both horizons from the remaining sources, never from an older summary.
 const MemoryIndex=(()=>{
   const DAY=86400000,day=t=>Math.floor((t+8*3600000)/DAY);
-  const words=Intl.Segmenter&&new Intl.Segmenter('zh-CN',{granularity:'word'});
+  const words=globalThis.Intl?.Segmenter&&new Intl.Segmenter('zh-CN',{granularity:'word'});
   const stop=new Set(`我们 咱们 你们 他们 她们 自己 这个 那个 这些 那些 这样 那样 一个 一种 一点 可以 还是 就是 不是 什么 怎么 为什么 有没有 因为 所以 然后 时候 已经 一下 那里 这里 一会 可能 今天 明天 昨天 后天 前天 现在 觉得 可是 还要 真的 其实 一直 知道 不知道 是的 好的 收到 好像 有点 非常 但是 如果 不过 还有 一起 那么 这么 看到 里面 出来 起来 需要 之后 前面 后面 不要 这样子 不错
     对方 别人 大家 东西 事情 那边 这边 哪里 哪个 怎样 怎么办 多少 这么多 没有 没事 没啥 不会 不能 应该 得到 必须 不用 刚刚 刚才 正在 总是 一下子 已知 这个人 一样 感觉 哈喽 你好 晚安 早安 早上好 晚上好 拜拜 谢谢 辛苦 辛苦了 加油 宝宝 宝贝 老婆 老公 亲爱 亲爱的 猪猪 土松 cat dog
     今天晚上 今晚 明晚 早上 上午 下午 晚上 中午 每天 最近 以前 后来 终于 第一次 下次 已经 之前 回来 回去 过去 等下 等等 现在 马上 以后 一定 反正 非要 一些 看到 完全 直接 继续 开始 结束 发现 这次 出去 那就 不然 所有 特别 超级 比较 确实 当然 原来 也是 其实 好好 快点 一天 两个 好多 一定 一下下 今天上午 今早 这几天
@@ -235,5 +235,22 @@ const MemoryIndex=(()=>{
       return {r,score};
     }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.r.sentAt-a.r.sentAt).slice(0,12).map(x=>x.r);
   }
-  return {entry,build,topicId,eventId,moods,find,preference,layers,relationNames,tokenize};
+  // Shared with the server. Select identifiers locally; the model only sees
+  // the chosen quotations, never the graph itself or browser storage.
+  function context(raw,query,person,now,quote){
+    const rows=raw.map(m=>entry(m,m.note,m.mark,m.like)).sort((a,b)=>b.id-a.id);
+    const {recent,lasting}=layers(rows,now),seen=new Set();
+    const take=(list,n)=>{
+      const ids=[];
+      for(const r of list)if(r&&!seen.has(r.id)){
+        seen.add(r.id);ids.push(r.id);if(ids.length===n)break;
+      }
+      return ids;
+    };
+    const direct=rows.find(r=>r.id===quote);
+    const long=take([direct,...find(lasting,query,person),...lasting.filter(r=>r.confirmed||r.star||r.milestone),...lasting],6);
+    const short=take([...recent.slice(0,8),...find(recent,query,person),...recent],16);
+    return {recent:short,lasting:long};
+  }
+  return {context,entry,build,topicId,eventId,moods,find,preference,layers,relationNames,tokenize};
 })();

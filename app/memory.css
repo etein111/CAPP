@@ -115,3 +115,44 @@
 #memory .mem-trace {display:flex;justify-content:space-between;align-items:center;text-align:left;gap:6px;width:100%;border-bottom:1px dashed var(--p-line)}
 #memory .mem-trace small {font-size:12px;flex:none}
 #memory .mem-trace:last-child {border-bottom:none}
+
+/* A small printed morning edition, including the quiet days. */
+#memory .mp-link,#calico .cc-memory {display:flex;width:100%;align-items:center;gap:10px;text-align:left;margin:0 0 12px;padding:6px 15px 6px 8px;border-radius:18px;color:var(--p-ink);background:linear-gradient(110deg,var(--p-peach),var(--p-paper) 70%);border:1px solid var(--p-line)}
+#calico .cc-memory{justify-content:center;padding:12px;color:var(--p-accent);font-weight:600}
+#chat .cc-evidence {display:block;color:var(--p-muted);font-size:12px;margin:3px 0 5px}
+#memory .mp-link img{width:50px;height:50px;object-fit:contain;transform:rotate(-6deg)}
+#memory .mp-link div{min-width:0;flex:1}
+#memory .mp-link strong{font:700 17px 'Songti SC',serif;letter-spacing:2px}
+#memory .mp-link span{display:block;color:var(--dim);font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#memory .mp-link b{color:var(--berry);font-size:23px}
+#memory .mp-tools{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--berry);margin-bottom:10px}
+#memory .mp-tools strong{background:var(--apricot);padding:5px 10px;border-radius:14px}
+#memory .mp-tools button{min-height:40px}
+#memory .mp-paper{--print:light-dark(#835343,#ffd3ac);position:relative;isolation:isolate;border:1px solid var(--p-line);border-radius:9px;background:linear-gradient(120deg,#ffdc8c1f,transparent 38%),radial-gradient(#ae76451c .65px,transparent .8px) 0 0/6px 6px,var(--sky);box-shadow:0 3px 0 var(--p-paper),0 5px 0 var(--p-line),0 9px 18px #753e1712;padding:15px clamp(13px,4vw,23px);margin-bottom:20px}
+#memory .mp-mast,#memory .mp-match{display:flex;align-items:center;gap:10px;justify-content:space-between;color:var(--print)}
+#memory .mp-mast{font-weight:750;letter-spacing:2px;border-block:1px solid;padding:6px 0;border-bottom:3px double}
+#memory .mp-mast time,#memory .mp-match time{margin:0;font:500 12px ui-monospace,monospace;letter-spacing:0}
+#memory .mp-cover{position:relative;display:flex;align-items:end;justify-content:center;gap:15%;overflow:hidden;height:105px;margin-top:12px;border-radius:50% 50% 18px 18px/45% 45% 12px 12px;background:radial-gradient(ellipse 82% 40% at 90% 110%,#9eb792 0 79%,transparent 80%),radial-gradient(ellipse 83% 40% at 19% 112%,#c5d69c 0 85%,transparent 86%),linear-gradient(180deg,#ffe6bf88,#ffd995b0)}
+#memory .mp-cover img{height:91%;width:36%;object-fit:contain;z-index:1;filter:drop-shadow(0 3px 1px #8f501327)}
+#memory .mp-sun{position:absolute;bottom:25px;font:55px/1 system-ui;color:#e89c45}
+#memory .mp-paper h2{margin:15px 0 6px;text-align:center;font:750 clamp(20px,5.6vw,25px)/1.4 'Songti SC',serif;letter-spacing:1px;color:var(--print);text-wrap:balance}
+#memory .mp-story{font-size:15px;line-height:1.95;margin:8px 0 15px;text-align:justify}
+#memory .mp-paper h4{margin:17px 0 7px;color:var(--leaf);font:700 16px 'Songti SC',serif;display:flex;align-items:center;gap:8px;letter-spacing:1px}
+#memory .mp-paper h4:after{content:'';flex:1;border-top:1px dashed var(--grid)}
+#memory .mp-mood{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#memory .mp-mood>:is(.cat,.dog){display:grid;grid-template-columns:42px minmax(0,1fr);align-items:center;text-align:left;padding:9px 5px;gap:0 6px;background:var(--apricot);border-radius:15px;color:inherit}
+#memory .mp-mood>.dog{background:var(--p-green)}
+#memory .mp-mood img{width:42px;height:42px;object-fit:contain;grid-row:span 2}
+#memory .mp-mood small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+#memory .mp-event{display:block;width:100%;padding:8px 0;text-align:left;color:inherit;line-height:1.6}
+#memory .mp-quote{margin:18px 0 12px;padding:15px 19px 12px 30px;display:block;text-align:left;width:100%;position:relative;background:var(--apricot);border-radius:4px 15px;transform:rotate(-1deg);color:var(--print);font:600 16px/1.7 'Songti SC',serif}
+#memory .mp-quote:before{content:'';position:absolute;width:52px;height:12px;top:-5px;left:41%;transform:rotate(4deg);background:#eabb6c66}
+#memory .mp-quote b{position:absolute;left:6px;top:5px;font-size:30px;opacity:.55}
+#memory .mp-quote span{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#memory .mp-quote small{display:block;text-align:right;font-size:12px}
+#memory .mp-match{padding:8px 0;font-size:13px;border-bottom:1px dotted var(--grid)}
+#memory .mp-match span{flex:1;color:var(--p-ink)}
+#memory .mp-match strong{max-width:43%;text-align:right}
+#memory .mp-links summary{color:var(--berry);cursor:pointer;padding:12px 0;font-size:13px}
+#memory .mp-end{text-align:center;border-top:3px double var(--grid);padding-top:9px;margin-top:13px;color:var(--dim);letter-spacing:1px;font-size:11px}
+#memory [data-morning-bell]:disabled{background:var(--p-bg);color:var(--dim);font-size:13px;opacity:1}

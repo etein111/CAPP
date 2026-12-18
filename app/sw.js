@@ -19,6 +19,13 @@ self.addEventListener('activate',event=>event.waitUntil(Promise.all([self.client
 self.addEventListener('push',event=>{
   let payload={};
   try{payload=event.data.json();}catch{} // Also accept older 'chat' pushes.
+  if(payload.kind==='morning'){
+    event.waitUntil(self.registration.showNotification('我们的小窝 · 早安小报',{
+      body:'昨天的故事装订好了，点开一起读吧。',
+      icon:'/icon-192.png',tag:'little-home-morning',data:{morning:true}
+    }));
+    return;
+  }
   if(payload.kind==='status'){
     event.waitUntil(self.registration.showNotification('我们的小窝 · 此刻',{
       body:statusCopy[payload.action]||'对方换了新状态，回小窝看看吧。',
@@ -39,7 +46,7 @@ self.addEventListener('notificationclick',event=>{
   event.notification.close();
   event.waitUntil((async()=>{
     const [page]=await self.clients.matchAll({type:'window'});
-    const target=event.notification.data?.status?'status':event.notification.data?.game?'invite':'chat';
+    const target=event.notification.data?.morning?'morning':event.notification.data?.status?'status':event.notification.data?.game?'invite':'chat';
     if(!page)return self.clients.openWindow('/?app=1#'+target);
     await page.focus();
     page.postMessage('open-'+target);

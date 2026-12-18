@@ -6,6 +6,7 @@ import chat
 import stickers
 import calico
 import memory
+import morning
 import play
 import phone
 import home_widget
@@ -404,7 +405,7 @@ def create(host,port,dbfile,*,managed=False):
                    (time.time_ns()//1_000_000,))
         server.tokens=dict(db.execute('SELECT role,token FROM pets'))
     if managed:
-        server.jobs=maintenance.start(server,lambda app:memory.hourly(app,changed))
+        server.jobs=maintenance.start(server,lambda app:memory.hourly(app,changed),morning.dispatch)
     return server
 
 if __name__=='__main__':
