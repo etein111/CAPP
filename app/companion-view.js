@@ -80,7 +80,7 @@ function mountCompanions(send,token,sound){
     const hint=alert?pet.name+' · '+alert[2]:pet?.trip?PetLife.scenic(c,i,me,now()):pet?`${pet.name} · Lv.${level(pet)} · ${Companions.wander(pet,i,now()).label}`:'给小猫小狗取个名字，接回家';
     if(lastDock===i+hint)return;lastDock=i+hint;
     open.classList.toggle('cp-unread',!!alert);
-    const pictures=box('portraits',...(pet?[i]:[0,2]).map(n=>animal(n)));
+    const pictures=box('portraits',...(pet?[i]:[0,2]).map(n=>animal(n,false,c.pets[n],now())));
     open.replaceChildren(pictures,box('intro',el('strong','','宠物小屋'),el('small','',hint)),el('b','',pet?'照顾 ›':'领养 ›'));open.hidden=false;
   }
   function scene(pet){
@@ -89,7 +89,7 @@ function mountCompanions(send,token,sound){
     const img=petAvatar(roles[role]);
     const owner=box('owner',img);
     const hit=button('',()=>pet?act('pet',id):sheet.querySelector('input')?.focus(),'hit');
-    hit.setAttribute('aria-label',pet?'摸摸'+pet.name:'为它取名');hit.append(CompanionArt.dress(animal(id,true),pet));
+    hit.setAttribute('aria-label',pet?'摸摸'+pet.name:'为它取名');hit.append(animal(id,true,pet,now()));
     // A drag is one caress, regardless of the number of pointer events. Taps remain accessible.
     if(pet){
       let pointer,start,moved=false;
@@ -113,9 +113,9 @@ function mountCompanions(send,token,sound){
       };
       hit.onclick=e=>{if(!moved||!e.detail)act('pet',id);moved=false};
     }
-    const label=pet?`Lv.${level(pet)} · ${Companions.wander(pet,id,now()).label}`:breeds[id][0];
+    const label=pet?`${PetLife.ages[PetLife.stage(pet,now())]} · Lv.${level(pet)} · ${Companions.wander(pet,id,now()).label}`:breeds[id][0];
     spot=box('scene',owner,hit,props(),el('span','cp-tag',label),el('span','cp-heart','♥'),el('span','cp-z','z Z'));
-    if(acting&&last.op==='pairPets')spot.append(box('second',CompanionArt.dress(animal(c.playdate.ids[1],true),c.pets[c.playdate.ids[1]])));
+    if(acting&&last.op==='pairPets')spot.append(box('second',animal(c.playdate.ids[1],true,c.pets[c.playdate.ids[1]],now())));
     if(acting&&['joinPet','photo'].includes(last.op)){
       const second=petAvatar(roles[1-role]);spot.append(box('owner cp-partner',second));
       Wardrobe.preview(second,pair[roles[1-role]].pose.split('-')[0]+'-idle',Living.look(state.life,1-role));
@@ -175,7 +175,7 @@ function mountCompanions(send,token,sound){
     const scroll=sheet.scrollTop,pet=c.pets[id],list=box('list');
     breeds.forEach(([breed],i)=>{
       const b=button('',()=>select(i));b.setAttribute('aria-pressed',String(i===id));
-      b.append(animal(i),el('span','',c.pets[i]?.name||breed));
+      b.append(animal(i,false,c.pets[i],now()),el('span','',c.pets[i]?.name||breed));
       if(c.post.some(m=>m.from!==me&&!m.open&&m.id===i)||c.pets[i]?.trip?.end<=now()||c.pets[i]?.ritual?.from===1-me&&c.pets[i].ritual.day===Living.day(now()))b.classList.add('cp-waiting');
       list.append(b);
     });
