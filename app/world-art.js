@@ -14,15 +14,25 @@ const WorldArt=(()=>{
   }
   function seed(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);}
   const coast=x=>1050+Math.sin(x/165)*39+Math.cos(x/74)*12;
+  const turf=[['#7db858','#91c95d','#a0d264','#b0db72'],['#bbdbdd','#cbe7e6','#d9efeb','#ebf5ef']]
+    .map(colors=>colors.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))));
+  let grass;
   // A four-unit pixel grid anchored to world coordinates keeps tile edges aligned.
   function pasture(b,tx,ty,snow){
     const rand=seed(175+tx*13+ty*83);
     function block(x,y,w,h,color){b.fillStyle=color;b.fillRect(x,y,w,h);}
+    // Paint the 4x4 cells as single pixels in one reusable strip. Thousands of
+    // individual fillRect calls used to stall the first step into each district.
+    grass??=paper(135,120,()=>{}).getContext('2d');
+    const colors=turf[snow?1:0],pixels=grass.createImageData(135,120),rgba=pixels.data;
+    let p=0;
     for(let y=ty;y<Math.min(ty+480,1100);y+=4)for(let x=tx;x<tx+540;x+=4){
       const band=Math.sin(x/44+y/73)+Math.sin(y/27-x/120)+.36*Math.sin(x/12+y/9)+rand()*.36;
-      const i=band<-.85?0:band<.15?1:band<1.34?2:3;
-      block(x,y,4,4,(snow?['#bbdbdd','#cbe7e6','#d9efeb','#ebf5ef']:['#7db858','#91c95d','#a0d264','#b0db72'])[i]);
+      const rgb=colors[band<-.85?0:band<.15?1:band<1.34?2:3];
+      rgba[p++]=rgb[0];rgba[p++]=rgb[1];rgba[p++]=rgb[2];rgba[p++]=255;
     }
+    grass.putImageData(pixels,0,0);
+    b.save();b.imageSmoothingEnabled=false;b.drawImage(grass.canvas,tx,ty,540,480);b.restore();
     const dots=seed(701);
     for(let i=0;i<3200;i++){
       const x=Math.floor(dots()*540)*4,y=Math.floor(dots()*270)*4;
