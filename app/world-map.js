@@ -200,7 +200,7 @@ const LittleMap=(()=>{
     }
     const grove=[];
     for(let i=0;i<54;i++)grove.push([i%27*84+(i<27?0:38),i<27?140+i%3*18:219+i%4*10,142+i%4*12,i%4===0?1:2]);
-    for(const x of [23,657,1430,2140])for(let i=0;i<8;i++)if(i!==3&&i!==4&&!((x===657||x===23)&&i>=5&&i<=6))grove.push([x+(i%2)*20,294+i*94,114+i%3*17,i%3]);
+    for(const x of [23,657,1430,2140])for(let i=0;i<8;i++)if(i!==3&&i!==4&&!((x===657||x===23)&&i>=5))grove.push([x+(i%2)*20,294+i*94,114+i%3*17,i%3]);
     for(const x of [232,1264,1340,1530,1960,2060])grove.push([x,980+Math.sin(x)*21,125,Math.floor(x/23)%3]);
     const visible=(x,y,size)=>px(x+size/2)>-2&&px(x-size/2)<w+2&&py(y)>-2&&py(y-size)<h+2;
     function frame(t){
