@@ -80,7 +80,7 @@ function mountCompanions(send,token,sound){
     const hint=alert?pet.name+' · '+alert[2]:pet?.trip?PetLife.scenic(c,i,me,now()):pet?`${pet.name} · Lv.${level(pet)} · ${Companions.wander(pet,i,now()).label}`:'给小猫小狗取个名字，接回家';
     if(lastDock===i+hint)return;lastDock=i+hint;
     open.classList.toggle('cp-unread',!!alert);
-    const pictures=box('portraits',...(pet?[i]:[0,2]).map(n=>animal(n,false,c.pets[n],now())));
+    const pictures=box('portraits',...(pet?[animal(i,false,pet,now())]:[el('i','cp-tile'),el('i','cp-tile')]));
     open.replaceChildren(pictures,box('intro',el('strong','','宠物小屋'),el('small','',hint)),el('b','',pet?'照顾 ›':'领养 ›'));open.hidden=false;
   }
   function scene(pet){

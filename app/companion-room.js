@@ -170,7 +170,7 @@ function mountCompanionRoom({button,box,el,art,props,act,visit}){
     const actor=room.actors[e.p],side=world(nodes[e.id].point)[0]>world(room.points[e.p])[0]?1:-1;
     if(!actor.getAnimations().some(a=>a.playState==='running'))actor.animate([{rotate:'0deg'},{rotate:side*7+'deg',translate:'0 4%'},{rotate:'0deg'}],{duration:740,iterations:2,easing:'ease-in-out'});
   }
-  setInterval(()=>{if(!document.hidden&&root.getClientRects().length)update()},1000);
+  setInterval(()=>{if(Wardrobe.visible(root))update()},1000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)update()});
   return {nodes,feedback,respond,place(next){room=next;update()},paint(state){clockOffset=state.clockOffset||0;c=state.companions;items=Living.layout(state.life).items;update()}};
 }

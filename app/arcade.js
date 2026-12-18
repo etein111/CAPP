@@ -132,7 +132,10 @@ function mountArcade(token,onState) {
     reading=true;
     try {
       const result=await request();
-      if(!pending)receive(result);
+      if(!pending){
+        receive(result);
+        if(s&&pair.playRev>s.rev)refreshQueued=true;
+      }
       if(notice.textContent.startsWith('连接暂时')||notice.textContent.startsWith('双人游乐场'))showNotice('');
     }catch(e){showNotice(e.message);}finally{reading=false;if(refreshQueued&&!pending)sync();}
   }
@@ -168,7 +171,7 @@ function mountArcade(token,onState) {
     finally{
       pending=false;area.removeAttribute('aria-busy');
       if(status?.isConnected)status.textContent=oldText;
-      if(refreshQueued||!notice.hidden)sync();
+      if(refreshQueued||!notice.hidden||pair.playRev>s.rev)sync();
     }
   }
   const types={prize:'赢家奖励',dare:'趣味惩罚',together:'双人约定'};
@@ -626,7 +629,9 @@ function mountArcade(token,onState) {
       lastRole=pair.me;
     } else {
       me=Number(pair.me==='dog');
-      if(first || !s || next.playRev>s.rev)sync();
+      // An in-flight action already returns the full state. Only re-read
+      // when the notification describes a newer commit than that response.
+      if(!pending&&!reading&&(first||!s||next.playRev>s.rev))sync();
       if(rename && s)render();
     }
   }
@@ -651,7 +656,7 @@ function mountArcade(token,onState) {
     setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},15000);
     document.addEventListener('visibilitychange',sync);
   }
-  return {setPair,act,sound,book(){cardSection='约定';go('book');},page(){
+  return {setPair,act,sound,openGame,now:()=>Date.now()+mineOffset,book(){cardSection='约定';go('book');},page(){
     root.classList.toggle('at-table',!area.hidden&&(view==='table'||view==='practice'));
     if(!area.hidden){tab.classList.remove('has-turn');render();sync();if(view==='practice')companionTable.refresh();}
     else {

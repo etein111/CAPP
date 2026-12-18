@@ -1,4 +1,7 @@
-// Cache only the reconnect screen, never a response from the paired home.
+// Only public, release-bound files. Never cache an API response, a pairing
+// URL, an authenticated request, or a user-supplied photo or recording.
+const release='__CAPP_VERSION__';
+const shell='capp-ui-'+release;
 const fallback='capp-reconnect-v2';
 const statusCopy={
   miss:'💌 对方正在想你，抱着小爱心等你回来贴贴。',
@@ -12,10 +15,29 @@ const statusCopy={
   outing:'对方和朋友出去玩啦。',hotpot:'对方正在吃火锅。',lesson:'对方开始上课啦。',
   chores:'对方正在做家务。',shopping:'对方逛街去啦。',subway:'对方正在挤地铁。'
 };
-self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(fallback).then(cache=>cache.add(new Request('/offline.html',{cache:'reload'}))).then(()=>self.skipWaiting()));
-});
-self.addEventListener('activate',event=>event.waitUntil(Promise.all([self.clients.claim(),caches.delete('capp-reconnect-v1')])));
+async function install(){
+  const offline=await caches.open(fallback);
+  await offline.add(new Request('/offline.html',{cache:'reload'}));
+  const page=await fetch('/',{cache:'no-store'});
+  if(!page.ok||page.headers.get('X-Capp-Version')!==release)throw Error('release changed');
+  const html=await page.clone().text();
+  const files=[...html.matchAll(/(?:src|href)="([\w-]+\.(?:css|js)\?v=([\d.]+))"/g)];
+  if(!files.some(([,url])=>url.startsWith('app.js?'))||files.some(([, ,v])=>v!==release))throw Error('incomplete shell');
+  const cache=await caches.open(shell);
+  // Only activate after *all* dependencies and their entry page are present.
+  await Promise.all(files.map(async ([,url])=>{
+    const response=await fetch('/'+url);
+    if(!response.ok||response.headers.get('X-Capp-Version')!==release)throw Error('mixed release');
+    await cache.put('/'+url,response);
+  }));
+  await cache.put('/',page);
+  await self.skipWaiting();
+}
+self.addEventListener('install',event=>event.waitUntil(install()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  await self.clients.claim();
+  await Promise.all((await caches.keys()).filter(k=>k==='capp-reconnect-v1'||k.startsWith('capp-ui-')&&k!==shell).map(k=>caches.delete(k)));
+})()));
 self.addEventListener('push',event=>{
   let payload={};
   try{payload=event.data.json();}catch{} // Also accept older 'chat' pushes.
@@ -52,14 +74,50 @@ self.addEventListener('notificationclick',event=>{
     page.postMessage('open-'+target);
   })());
 });
-self.addEventListener('fetch',event=>{
-  if(event.request.mode!=='navigate'||new URL(event.request.url).pathname!=='/')return;
-  event.respondWith((async()=>{
+async function cached(path){
+  try{return await (await caches.open(shell)).match(path);}catch{return null;}
+}
+async function home(request,url){
+    // An explicit update or recovery reload must be able to escape a stale shell.
+    const target=url.searchParams.get('v');
+    if(request.cache!=='reload'&&(!target||target===release)){
+      const page=await cached('/');
+      if(page){
+        self.registration.update().catch(()=>{});
+        return page;
+      }
+    }
     const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),10000);
     try{
-      const page=await fetch(event.request,{cache:'no-store',signal:ctrl.signal});
+      const page=await fetch(request,{cache:'no-store',signal:ctrl.signal});
       if(page.status<500)return page;
     }catch{}finally{clearTimeout(timer);}
     return (await caches.open(fallback)).match('/offline.html');
-  })());
+}
+self.addEventListener('fetch',event=>{
+  const request=event.request,url=new URL(request.url);
+  if(request.mode==='navigate'&&url.pathname==='/'){
+    event.respondWith(home(request,url));return;
+  }
+  if(request.method!=='GET'||url.origin!==self.location.origin||request.headers.has('Authorization')||
+      request.headers.has('Range')||request.cache==='reload'||request.cache==='no-store')return;
+  const path=url.pathname;
+  const code=/^\/[\w-]+\.(js|css)$/.test(path)&&url.search==='?v='+release;
+  const art=!url.search&&/^\/(?:(?:light|motion|music|weather|market-art|mine-art)\/)?[\w-]+\.(?:png|webp|svg|rig|m4a)$/.test(path);
+  if(!code&&!art&&!(path==='/pixi.js'&&url.search==='?v=7.4.3'))return;
+  // Register the cache write with the worker lifetime, without blocking paint.
+  let write;
+  const result=(async()=>{
+    const hit=await cached(request);
+    if(hit)return hit;
+    const response=await fetch(request,{cache:'no-cache'});
+    if(code&&response.ok&&response.headers.get('X-Capp-Version')!==release)return Response.error();
+    if(response.status===200&&response.headers.get('X-Capp-Version')===release){
+      const copy=response.clone();
+      write=caches.open(shell).then(cache=>cache.put(request,copy)).catch(()=>{});
+    }
+    return response;
+  })();
+  event.respondWith(result);
+  event.waitUntil(result.then(()=>write,()=>{}));
 });

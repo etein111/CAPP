@@ -190,12 +190,19 @@ const Wardrobe=(()=>{
     return grids.get(id);
   }
   const active=new Map(),keys=new WeakMap();
+  // A modal leaves the room laid out beneath it. A layout box alone does
+  // not mean a sprite is visible (especially when writing a chat message).
+  function visible(node){
+    if(document.hidden||!node?.isConnected||document.querySelector('dialog[open]')&&!node.closest('dialog[open]'))return false;
+    const r=node.getBoundingClientRect();
+    return r.width>0&&r.height>0&&r.bottom>=0&&r.top<innerHeight&&r.right>=0&&r.left<innerWidth;
+  }
   let timer;
   function tick(){
     const now=performance.now();
     for(const [img,draw] of active){
       if(!img.isConnected)active.delete(img);
-      else if(!document.hidden&&img.nextElementSibling?.getClientRects().length)draw(now);
+      else if(visible(img.nextElementSibling))draw(now);
     }
     if(!active.size){clearInterval(timer);timer=null}
   }
@@ -295,7 +302,7 @@ const Wardrobe=(()=>{
     };
     art.src=`light/${id}.webp`;return canvas;
   }
-  return {warp,costume,sample,refresh,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
+  return {warp,costume,sample,refresh,visible,update(l){looks=[0,1].map(p=>Living.look(l,p));refresh()},
     duet(pet,p,still){return compose(pet+'-idle',looks[p],still,true)},
     get outfitKey(){return looks.join(':')},
     preview(img,id,look){if(paused)img.src=`light/${id}.webp`;dress(img,id,look,paused)}};

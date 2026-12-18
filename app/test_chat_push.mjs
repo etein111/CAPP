@@ -65,3 +65,27 @@ test('only failed home navigations use the reconnect screen, never paired APIs',
   network={status:503};assert.equal(await load('/'),offline);
   network={status:200};assert.equal(await load('/?app=1'),network);
 });
+
+test('warm launches use public files locally, never replay private requests or block an explicit update',async()=>{
+  const handlers={},origin='https://home.example',hit={cached:true},fresh={status:200};
+  const self={location:{origin},registration:{async update(){}},addEventListener:(name,fn)=>{handlers[name]=fn;}};
+  const caches={open:async()=>({match:async()=>hit})};
+  vm.runInNewContext(worker.replace('__CAPP_VERSION__','2.3.3'),{self,caches,URL,AbortController,setTimeout,clearTimeout,fetch:async()=>fresh});
+  function load(path,options={}){
+    let result;
+    const request={method:'GET',mode:'cors',url:new URL(path,origin).href,headers:{has:()=>false},...options};
+    handlers.fetch({request,respondWith:p=>{result=p;},waitUntil(){}});
+    return result;
+  }
+  assert.equal(await load('/?app=1',{mode:'navigate'}),hit);
+  assert.equal(await load('/?app=1&v=2.3.4',{mode:'navigate'}),fresh);
+  assert.equal(await load('/',{mode:'navigate',cache:'reload'}),fresh);
+  assert.equal(await load('/boot-status.js?v=2.3.3'),hit);
+  assert.equal(await load('/motion/pig-idle.webp'),hit);
+  for(const path of ['/api/messages/1/image','/api/play','/api/status','/api/pet-media/cat.png',
+                     '/widget-script.js','/boot-status.js?v=2.3.4','https://other.example/light/foo.webp']){
+    assert.equal(load(path),undefined);
+  }
+  assert.equal(load('/music/window.m4a',{headers:{has:k=>k==='Range'}}),undefined);
+  assert.equal(load('/light/a.webp',{headers:{has:k=>k==='Authorization'}}),undefined);
+});
