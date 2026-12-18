@@ -22,24 +22,24 @@ const MarketFX=(()=>{
   function owner(g,i,names){
     const p=g.owner[i],tag=el('span','ms-owner');
     tag.dataset.owner=p;
-    if(p===-1)tag.append(el('b','','待售 · '+Market.forGame(g).map[i].price));
+    if(p===-1)tag.append(el('b','','待售 · '+Market.forGame(g).price(g,i)));
     else{
       tag.append(pet(g,p),el('b','',names[p]));
       if(g.lien[i])tag.classList.add('mortgaged');
     }
     return tag;
   }
-  // Shared visual vocabulary for the 32 event cards. A choice can change
+  // Shared visual vocabulary for the 48 event cards. A choice can change
   // the outcome (e.g. a bus pass or cash), so use the resolved operation too.
   function theme(id,op){
     if(op==='travel')return 'rail';
-    if([7,8,23,24].includes(id))return 'rain';
-    if([5,21].includes(id))return 'photo';
+    if([7,8,23,24,35,47].includes(id))return 'rain';
+    if([5,21,41,46].includes(id))return 'photo';
     if([11,15,22,31].includes(id))return 'concert';
     if([4,12,28].includes(id))return 'picnic';
-    if([14,20,30].includes(id))return 'gift';
-    if([9,10,19,25].includes(id))return 'ticket';
-    if([6,17,26].includes(id))return 'work';
+    if([14,20,30,40,42].includes(id))return 'gift';
+    if([9,10,19,25,32,33,34,45].includes(id))return 'ticket';
+    if([6,17,26,37,38,43].includes(id))return 'work';
     return 'fair';
   }
   function particles(box,style){

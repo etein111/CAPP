@@ -16,30 +16,42 @@ const CalicoGames=(()=>{
     const cluster=t=>shops.reduce((v,s)=>v+(s.d===t.d?48:s.industry===t.industry?15:0),0);
     function route(n){
       const t=board.map[(i+n+40)%40],j=t.i;
-      let score=i+n>=40?200:0;
+      let score=i+n>=40?board.homePay(g,p):0;
       if(t.kind==='shop'){
-        if(g.owner[j]===-1)score+=cash>=t.price?70+cluster(t):0;
-        else if(g.owner[j]!==p&&!g.lien[j])score-=g.shield[p]?25:board.due(g,j);
+        if(g.owner[j]===-1)score+=cash>=(g.permit[p]?board.bargain(g,j):board.price(g,j))?70+cluster(t):0;
+        else if(g.owner[j]!==p&&!g.lien[j])score-=g.shield[p]?25:board.payable(g,p,j,n);
       }else score+=({gift:95,fair:100+shops.length*15,tax:-80,train:45,card:55,home:0})[t.kind];
       return score;
     }
     switch(g.phase){
       case 'roll':{
+        const aid=board.aid(g,p);
+        if(aid.length)return ['aid',aid.find(([k])=>k===(g.compass[p]?'permit':'compass'))?.[0]||aid[0][0]];
+        if(smart&&!g.shopped&&cash>reserve+320){
+          const tool=board.stock(g).find(k=>!g[k][p]&&(k==='compass'||k==='permit'||(k==='express'&&i>24)||(k==='policy'&&shops.length>=3)));
+          if(tool)return ['stock',tool];
+        }
         const lien=board.owned(g,p).find(t=>g.lien[t.i]&&cash>=board.redeem(t.i)+reserve);
         if(lien)return ['redeem',lien.i];
-        if(!g.built){
+        if(!g.built||(smart&&g.crane[p]&&!g.extraBuild)){
           const possible=shops.filter(t=>g.level[t.i]<5&&!board.locked(g,t.i)&&cash>=board.upgrade(g,p,t.i)+reserve);
           const target=best(possible,t=>smart?(board.rent(g,t.i,g.level[t.i]+1)-board.rent(g,t.i))/Math.max(1,board.upgrade(g,p,t.i)):Math.random());
-          if(target)return ['build',target.i];
+          if(target)return [g.built?'extraBuild':'build',target.i];
         }
         return 'roll';
       }
       case 'walk':{
         const normal=g.dice[0]+g.dice[1];
         const steps=smart&&g.ticket[p]?best([normal,...g.dice],n=>route(n)-(n===normal?0:24)):normal;
+        if(smart&&g.compass[p]){
+          const n=best([1,2,3,4,5,6],route);
+          if(route(n)>route(steps)+75)return ['compass',n];
+        }
+        if(g.reverse[p]&&route(-normal)>route(steps)+100)return 'reverse';
         return route(steps)<0&&g.reroll[p]?'reroll':steps;
       }
-      case 'buy':return cash>=board.map[i].price+(smart&&shops.length?70:0)?'buy':'auction';
+      case 'buy':if(g.permit[p]&&cash>=board.bargain(g,i))return 'discount';
+        return cash>=board.price(g,i)+(smart&&shops.length?70:0)?'buy':'auction';
       case 'auction':{
         const t=board.map[g.pos[g.actor]],price=g.bid.price+10;
         const cap=Math.min(cash,smart?t.price+cluster(t):t.price*.78);
@@ -51,6 +63,8 @@ const CalicoGames=(()=>{
         const options=board.options(g);
         const score=({op,n})=>{
           if(!smart)return Math.random();
+          if(op==='fund')return cash>reserve+100?160:0;
+          if(op==='tool')return 90;
           if(op==='travel')return route(n);
           if(op==='key')return board.redeem(n);
           if(op==='remodel')return board.map[n].build+60;
@@ -79,6 +93,7 @@ const CalicoGames=(()=>{
     if(cmd.op==='start'){check(!g||g.result);return start(role,room,cmd);}
     check(g&&g.players.includes(role));
     if(cmd.op==='leave')return null;
+    if(cmd.op==='extend'){Market.forGame(g).extend(g,cmd.v);return g;}
     check(!g.result);
     if(cmd.op==='join'){check(g.waiting&&g.players[1]===role);g.waiting=false;return g;}
     const bot=g.players[g.turn]==='bot';

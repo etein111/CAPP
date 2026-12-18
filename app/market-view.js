@@ -25,6 +25,18 @@ function marketModel(t,level){
   return wrap;
 }
 
+function marketContinuation(g,names,submit){
+  const {el,row,button}=Tables,block=el('section','m-extend');
+  const last=g.seasons?.[0];
+  if(last)block.append(el('small','',`比第 ${last.day} 天：`+names.map((name,p)=>{
+    const diff=g.score[p]-last.score[p];return name+' '+(diff>=0?'+':'')+diff;
+  }).join(' · ')));
+  block.append(el('b','','原局续营 · 从第 '+(g.days+1)+' 天继续'),
+    row(...[6,12,24].map(n=>button(`+${n} 天`,()=>submit(n),'a-choice'))),
+    el('small','',g.players?'保留店铺、现金和背包，历次净值见手账。':'保留店铺、现金和背包。续营只比排名，不重复发奖惩。'));
+  return block;
+}
+
 (()=>{
   'use strict';
   const {el,button,pet,line,row}=Tables;
@@ -48,18 +60,22 @@ function marketModel(t,level){
     const board=Market.forGame(g),model=marketModel;
     pad.dataset.world=board.world.id;
     const {map,districts,industries,title,colors,due:rent,owned,open,letters,district,upgrade,locked,refund,redeem}=board;
-    const sprite=(sheet,id)=>sheet==='postcards'&&board.world.id!=='island'?worldCard(board.world.id,id):marketSprite(sheet,id);
-    function payoff(g,t,p){
+    const sprite=(sheet,id)=>{
+      const art=sheet==='postcards'&&board.world.id!=='island'?worldCard(board.world.id,id):marketSprite(sheet,id);
+      if(sheet==='postcards'&&id>=32)art.dataset.stamp=['➶','↶','⌂','☂','♧','⚒','$','➜','✉','♡','✦','☾','✎','⇄','⚑','☀'][id-32];
+      return art;
+    };
+    function payoff(g,t,p,steps=0){
       if(t.kind==='card')return board.benefit(g,p,'arts')?`抽卡 +${board.benefit(g,p,'arts')}`:'停下抽卡';
       if(t.kind==='shop'){
-        if(g.owner[t.i]===-1)return `售价 ${t.price}`;
+        if(g.owner[t.i]===-1)return g.permit[p]?`券后 ${board.bargain(g,t.i)}`:`售价 ${board.price(g,t.i)}`;
         if(g.lien[t.i])return '抵押免租';
         if(g.shield[p]&&g.owner[t.i]!==p)return '用券免租';
         if(g.owner[t.i]===p){const n=t.industry==='food'?board.benefit(g,p,'food'):0;return n?`招牌菜 +${n}`:'自家免租';}
-        return `付租 ${rent(g,t.i)}`;
+        return `付租 ${board.payable(g,p,t.i,steps)}`;
       }
       const bonus=k=>board.benefit(g,p,k);
-      return {home:`补给 +${200+bonus('voyage')}`,gift:'免租券 +1',fair:`收入 ${100+15*open(g,p).length+bonus('garden')}`,train:bonus('resort')?`接待费 +${bonus('resort')}`:'车站补给',tax:`支出 ${t.i===7?75:95}`}[t.kind];
+      return {home:steps<0?'倒退无补给':`补给 +${board.homePay(g,p)+bonus('voyage')}`,gift:'免租券 +1',fair:`收入 ${board.fairPay(g,p)+bonus('garden')}`,train:bonus('resort')?`接待费 +${bonus('resort')}`:'车站补给',tax:g.policy[p]?'保单全抵':`支出 ${t.i===7?75:95}`}[t.kind];
     }
     if(!MarketFX.fresh(g,previous))previous=null;
     const p=g.actor,here=g.pos[p];
@@ -94,9 +110,10 @@ function marketModel(t,level){
     const act=(title,v,cls='a-primary',blocked=false)=>command(title,()=>v,cls,blocked);
     const alt=(title,v,blocked)=>act(title,v,'a-choice',blocked);
     const locate=button('回棋子',()=>{select(here,false);area.scrollIntoView({block:'nearest'});},'a-plain',event);
+    const overtime=g.built&&!g.extraBuild&&g.crane[me]>0;
     function buildButton(i){
       const t=map[i],lv=g.level[i],cost=upgrade(g,me,i);
-      return act(`加盖 · ${title(t,lv+1)} −${cost}`,['build',i],'a-primary',g.built||locked(g,i)||g.cash[me]<cost);
+      return act(`${overtime?'工程队再盖':'加盖'} · ${title(t,lv+1)} −${cost}`,[overtime?'extraBuild':'build',i],'a-primary',(g.built&&!overtime)||locked(g,i)||g.cash[me]<cost);
     }
     let revealFrame;
     function revealPanel(){
@@ -147,7 +164,7 @@ function marketModel(t,level){
       else{
         if(!debt && lv<5)ops.append(buildButton(i));
         ops.append(lv>1?alt(`降级 +${refund(i)}`,['sell',i]):alt(`抵押 +${t.loan}`,['loan',i]));
-        if(g.built)panel.append(line('本回合已建设，下回合可再升一级。'));
+        if(g.built&&!overtime)panel.append(line('本回合已建设，下回合可再升一级。'));
       }
       panel.insertBefore(ops,display);
     }
@@ -165,7 +182,7 @@ function marketModel(t,level){
         for(const t of map.filter(t=>t.industry===kind)){
           const lv=g.level[t.i],b=button('',()=>{select(t.i);revealPanel();},'a-choice');
           const copy=el('span');copy.append(el('small','',`${t.i+1} 号 · ${districts[t.d]}`),el('b','',title(t,lv)),
-            el('small','',`${lv?names[g.owner[t.i]]+' · '+(g.lien[t.i]?'抵押中':lv+' 级'):'待售 '+t.price}`),el('small','',`满级 · ${title(t,5)}`));
+            el('small','',`${lv?names[g.owner[t.i]]+' · '+(g.lien[t.i]?'抵押中':lv+' 级'):'待售 '+board.price(g,t.i)}`),el('small','',`满级 · ${title(t,5)}`));
           b.append(model(t,lv||1),copy);grid.append(b);
         }
       }
@@ -210,6 +227,8 @@ function marketModel(t,level){
     }
     function ledger(){
       setPanel('ledger');panel.replaceChildren(el('b','','商街手账 · 最近 40 条'));
+      for(const {day,score} of g.seasons)panel.append(line(`第 ${day} 天打烊 · `+score.map((n,p)=>names[p]+' '+n).join(' / ')));
+      for(const {start,until,key,changes} of g.bulletins)panel.append(line(`第 ${start}～${until} 天 · ${board.shocks[key][0]}　`+changes.map((n,p)=>names[p]+' −'+n).join(' / ')));
       for(const entry of g.notes)panel.append(line(entry));
       if(!g.notes.length)panel.append(line('还没有交易，先出发吧。'));
     }
@@ -242,7 +261,7 @@ function marketModel(t,level){
       park.append(stage);
     }
     function album(){
-      setPanel('album');panel.replaceChildren(el('strong','',`${board.world.name}奇遇 · 本局已结算 ${g.album.length} 张`));
+      setPanel('album');panel.replaceChildren(el('strong','',`${board.world.name}奇遇 · 已抽 ${g.drawn} 张，最近结算 ${g.album.length} 张`));
       if(!g.album.length)panel.append(line('棋子停在金色问号或蓝色星月格，就会翻开一次奇遇。经过时不抽卡。'));
       for(const {id,p,by,i,day,label} of g.album){
         const item=el('div','m-entry'),copy=el('div');
@@ -276,7 +295,23 @@ function marketModel(t,level){
           const link=button(`${t.name} · ${n} 步`,()=>{select(t.i);revealPanel();},'m-guide');
           link.prepend(sprite('tokens',type));ahead.append(link);
         }
-        actions.append(ahead);break;
+        actions.append(ahead);
+        const aid=board.aid(g,p);
+        if(aid.length){
+          const help=el('div','m-aid');
+          help.append(el('b','','追赶补给 · 免费选一件'),row(...aid.map(([key,label])=>alt(label,['aid',key]))));actions.append(help);
+        }
+        if(!g.shopped){
+          const supply=el('details','m-stock'),items=row();
+          supply.append(el('summary','','今日补给铺 · 掷骰前可买一件'),items);
+          for(const key of board.stock(g)){
+            const [name,cost]=board.tools[key],full=g[key][p]>=2;
+            const b=alt(name,['stock',key],full||g.cash[p]<cost);
+            b.prepend(bag.icon(key));b.append(el('small','',full?'已满':`−${cost}`));items.append(b);
+          }
+          actions.append(supply);
+        }
+        break;
       }
       case 'walk':{
         const r=row();routes.forEach((n,k)=>{
@@ -286,14 +321,28 @@ function marketModel(t,level){
             const tag=el('small','ms-destination',owner===-1?'待售':`店主 ${names[owner]}`);
             tag.dataset.owner=owner;b.append(tag);
           }
-          b.append(el('small','',payoff(g,destination,p)),el('small','',k?'用慢行券 ×1':'正常前进'));r.append(b);
+          b.append(el('small','',payoff(g,destination,p,n)),el('small','',k?'用慢行券 ×1':'正常前进'));r.append(b);
         });actions.append(r);
+        if(g.reverse[p]){
+          const n=-routes[0],dest=map[(here+n+40)%40];
+          actions.append(alt(`倒车票 · 退 ${-n} 步到${dest.name} · ${payoff(g,dest,p,n)}`,'reverse'));
+        }
+        if(g.compass[p]){
+          const pick=el('details','m-stock'),grid=el('div','m-steps');
+          pick.append(el('summary','','定步骰 · 自选前进 1～6 步'),grid);
+          for(let n=1;n<=6;n++){
+            const dest=map[(here+n)%40],b=alt(`${n} 步 · ${dest.name}`,['compass',n]);
+            b.append(el('small','',payoff(g,dest,p,n)));grid.append(b);
+          }
+          actions.append(pick);
+        }
         if(g.reroll[p])actions.append(alt(`重掷两颗骰子 · 剩 ${g.reroll[p]} 张`,'reroll'));break;
       }
       case 'rest':heading(`${title(shop,g.level[here])} · 本次免租`);actions.append(act('结束回合','end'));break;
       case 'buy':
         heading(`${industries[shop.industry].name} · ${title(shop,1)}　底租 ${rent(g,here,1)}`);
-        actions.append(row(act(`买下 −${shop.price}`,'buy','a-primary',g.cash[p]<shop.price),alt(g.cash.length>2?'公开竞拍':'交给对方起拍','auction')));break;
+        if(g.permit[p])actions.append(alt(`地契券买下 −${board.bargain(g,here)} · 省 ${board.price(g,here)-board.bargain(g,here)}`,'discount',g.cash[p]<board.bargain(g,here)));
+        actions.append(row(act(`买下 −${board.price(g,here)}`,'buy','a-primary',g.cash[p]<board.price(g,here)),alt(g.cash.length>2?'公开竞拍':'交给对方起拍','auction')));break;
       case 'auction':{
         const min=g.bid.price+10;
         heading(`${shop.name} · ${g.bid.leader===null?'底价 '+min:names[g.bid.leader]+' 已出 '+g.bid.price}`);
@@ -319,10 +368,24 @@ function marketModel(t,level){
         actions.append(line(`${names[p]} 给出：${describe(give)}${extra>0?' + '+extra+' 枚':''}`),line(`希望换回：${describe(take)}${extra<0?' + '+(-extra)+' 枚':''}`),row(alt('婉拒','no'),act('接受交易','yes')));break;
       }
     }
-    if(playable&&['roll','rest'].includes(g.phase)&&g.owner[here]===me&&!g.lien[here]&&g.level[here]<5&&!g.built&&!locked(g,here)){
+    if(playable&&['roll','rest'].includes(g.phase)&&g.owner[here]===me&&!g.lien[here]&&g.level[here]<5&&(!g.built||overtime)&&!locked(g,here)){
       actions.append(buildButton(here));
     }
-    pad.append(area,bag.bar,bag.hint,actions,tabs,panel);
+    pad.append(area);
+    if(g.shock){
+      const {key,start,until,changes}=g.shock,[name,desc,,icon]=board.shocks[key];
+      const strip=el('aside','m-shock'),copy=el('div');strip.setAttribute('role','status');
+      if(previous?.shock?.start!==start)strip.classList.add('breaking');
+      copy.append(el('b','',`黑天鹅 · ${name}　还剩 ${until-board.day(g)+1} 天`),el('span','',desc));
+      if(changes.some(Boolean))copy.append(el('small','','首日实扣：'+changes.map((n,k)=>names[k]+' −'+n).join(' / ')));
+      strip.append(el('i','',icon),copy);pad.append(strip);
+    }
+    pad.append(bag.bar,bag.hint,actions);
+    if(!g.result){
+      if(board.chasing(g,p))pad.append(el('div','m-contract',`${names[p]}追赶中 · 租金超过 220 的部分减半`+(g.relief[p]>board.day(g)?` · 第 ${g.relief[p]} 天可再领补给`:'')));
+      g.funds.forEach((f,k)=>{if(f)pad.append(el('div','m-contract',`${names[k]}的众筹 · 第 ${f.due} 天到账 ${f.pay}`));});
+    }
+    pad.append(tabs,panel);
     pad.addEventListener('click',e=>{
       if(pad.closest('[aria-busy=true]')&&!e.target.closest('.m-command'))ui.browsing=true;
     },true);

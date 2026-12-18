@@ -290,6 +290,10 @@ const Arcade = (() => {
   }
   function options(s,key) {return pools[key].concat(s.custom[key]);}
   function settle(s,g) {
+    // Continuations keep the original match ID, award cards and recorded win.
+    if(g.kind==='market'&&g.seasons?.length){
+      g.result.stars=0;g.result.continuation=true;return;
+    }
     const w=g.result.winner;
     const extra=g.plus?ArcadePlus.award(s,g):0;
     if(extra)g.result.firstBonus=extra;
@@ -399,6 +403,9 @@ const Arcade = (() => {
         break;
       }
       case 'start': start(s,p,v);break;
+      case 'extend':
+        check(g?.kind==='market','找不到这局商街。');
+        Market.forGame(g).extend(g,v);foreground(s,g);break;
       case 'move':
         check(g && !g.result && cmd.id===g.id,'这局已经结束了。');
         check(g.turn===null || g.turn===p,'轮到对方啦。');

@@ -313,7 +313,7 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
       pane.append(button(g.waiting?(join?'婉拒邀请':'取消邀请'):'结束本局',()=>{confirm=true;render();},'a-plain'));
       return;
     }
-    if(g)pane.append(button(`上局 · ${g.result.why} ›`,()=>{selected=true;render();},'a-plain'));
+    if(g)pane.append(button(`${Market.forGame(g).canExtend(g)?'原局续营':'上局'} · ${g.result.why} ›`,()=>{selected=true;render();},'a-plain'));
     pane.append(el('strong','','挑一座商街'));
     const maps=el('div','cc-maps');
     for(const w of Market.worlds){
@@ -355,7 +355,9 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
     area.append(score,turn);
     if(g.result&&!touring){
       const block=el('div','a-finish');
-      block.append(el('strong','',g.result.winner==='tie'?'平分秋色':names[g.result.winner]+'赢啦！'),line(g.result.why),button('再来一局',()=>{selected=false;render();},'a-primary'));
+      block.append(el('strong','',g.result.winner==='tie'?'平分秋色':names[g.result.winner]+'赢啦！'),line(g.result.why));
+      if(Market.forGame(g).canExtend(g))block.append(marketContinuation(g,names,n=>load('extend',n)));
+      block.append(button('再来一局',()=>{selected=false;render();},'a-plain'));
       turn.replaceWith(block);
     }
     const pad=el('div','a-pad');pad.dataset.kind='market';pad.dataset.first=0;
