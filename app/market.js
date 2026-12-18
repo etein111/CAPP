@@ -1,4 +1,6 @@
 // Pawprint Promenade. This module has no DOM or storage dependencies.
+const marketStartDays=Object.freeze([40,80,100]);
+const marketExtraDays=Object.freeze([20,30,50]);
 function createMarket(world){
   'use strict';
   const districts=world.districts?.split(' ')||['春芽里','海盐湾','风铃巷','松果森','橘灯町','月见坡','星河港','云朵山'];
@@ -177,7 +179,7 @@ function createMarket(world){
       (g.result.closed==='days'||(!g.result.closed&&g.result.why.startsWith(`${g.days} 天打烊`)));
   }
   function extend(g,n){
-    require(canExtend(g)&&[6,12,24].includes(n),'只有正常打烊的商街可以续天。');
+    require(canExtend(g)&&marketExtraDays.includes(n),'只有正常打烊的商街可以续天。');
     migrate(g);g.seasons.unshift({day:g.days,winner:g.result.winner,score:g.score.slice()});
     g.seasons.length=Math.min(24,g.seasons.length);
     g.days+=n;g.result=null;delete g.receipt;
@@ -375,7 +377,7 @@ function createMarket(world){
   function init(g){
     const all=x=>Array(g.players?.length||2).fill(x);
     Object.assign(g,{cash:all(1200),pos:all(0),owner:map.map(()=>-1),level:map.map(()=>0),lien:map.map(()=>false),
-      days:g.mode||24,step:1,actor:g.first,phase:'roll',ticket:all(2),shield:all(0),coupon:all(0),deck:[[],[]],drawn:0,album:[],surge:all(false),reroll:all(0),
+      days:g.mode??marketStartDays[0],step:1,actor:g.first,phase:'roll',ticket:all(2),shield:all(0),coupon:all(0),deck:[[],[]],drawn:0,album:[],surge:all(false),reroll:all(0),
       built:false,traded:false,rollNo:0,trip:0,travel:null,card:null,dice:[],debt:null,bid:null,trade:null});
     calendar(g);g.reverse=all(1);g.nextShock=4+Math.floor(Math.random()*3);score(g);
   }
@@ -395,9 +397,19 @@ function createMarket(world){
     const before=g.level[i]++;
     g.receipt={kind:'build',i,p,before,cost};
   }
+  function bankrupt(g,p,amount,to,reason){
+    const balance=liquid(g,p);
+    post(g,'清算变现',p,balance-g.cash[p]);post(g,'清偿债务',p,-balance,to===null?0:balance,to);
+    for(const {i} of owned(g,p)){g.owner[i]=-1;g.lien[i]=false;g.level[i]=0;}
+    g.debt=null;g.phase='end';score(g);
+    g.result={closed:'bankrupt',winner:leader(g,p),why:`第 ${day(g)} 天 · ${who(g,p)}破产，提前结束。${reason}应付 ${amount}，清算实付 ${balance}。`};
+  }
   function pay(g,amount,to,reason){
     const p=g.actor;
-    if(g.cash[p]<amount){g.debt={amount,to,reason};g.phase='debt';log(g,`待付${reason} ${amount}`);return;}
+    if(g.cash[p]<amount){
+      if(liquid(g,p)<amount)return bankrupt(g,p,amount,to,reason);
+      g.debt={amount,to,reason};g.phase='debt';log(g,`待付${reason} ${amount}`);return;
+    }
     const i=g.pos[p];
     if(to!==null && map[i].kind==='shop')g.receipt={kind:'rent',i,p,to,amount};
     post(g,reason,p,-amount,to===null?0:amount,to);
@@ -566,10 +578,8 @@ function createMarket(world){
         const {amount,to,reason}=g.debt;
         if(v==='pay'){require(g.cash[p]>=amount);return pay(g,amount,to,reason);}
         require(v==='bankrupt' && liquid(g,p)<amount,'还可以降级或抵押店铺来还款。');
-        const balance=liquid(g,p);
-        post(g,'清算变现',p,balance-g.cash[p]);post(g,'清偿债务',p,-balance,to===null?0:balance,to);
-        for(const shop of owned(g,p)){const j=shop.i;g.owner[j]=-1;g.lien[j]=false;g.level[j]=0;}
-        g.debt=null;g.phase='end';score(g);g.result={closed:'bankrupt',winner:leader(g,p),why:`${who(g,p)}清算 ${balance}，不足支付${reason} ${amount}。`};return;
+        // A pre-upgrade save can already be waiting for the old confirmation.
+        return bankrupt(g,p,amount,to,reason);
       }
       default:require(false);
     }
@@ -593,5 +603,7 @@ function createMarket(world){
 const Market=(()=>{
   const boards=new Map(MarketWorlds.map(world=>[world.id,createMarket(world)]));
   const forGame=g=>boards.get(g.world??'island');
-  return {...boards.get('island'),forGame,worlds:MarketWorlds};
+  // Older tables keep their original deadline. A rematch uses a current preset.
+  const baseDays=n=>marketStartDays.includes(n)?n:marketStartDays[0];
+  return {...boards.get('island'),forGame,worlds:MarketWorlds,startDays:marketStartDays,extraDays:marketExtraDays,baseDays};
 })();

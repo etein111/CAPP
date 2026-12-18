@@ -18,7 +18,7 @@ def check(browser, width):
     for control in (pin, day):
         assert control.evaluate("b => b.isConnected && b.getAttribute('aria-pressed')==='true'")
     page.tap('.mw-guide .a-primary')
-    assert page.evaluate("JSON.parse(localStorage['capp.arcade.v1']).game.days") == 12
+    assert page.evaluate("JSON.parse(localStorage['capp.arcade.v1']).game.days") == 40
     page.wait_for_selector('.a-pad[data-world=sea]')
 
     # Mount the paired controller against the real reducer with a held network reply.

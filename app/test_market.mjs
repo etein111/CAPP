@@ -8,7 +8,7 @@ const math=Object.create(Math);
 const {Market:M,CalicoGames:C}=vm.runInNewContext(code+';({Market,CalicoGames})',{Math:math});
 function start(world='island'){
   math.random=()=>.02;
-  const g={world,first:0,turn:0,notes:[],mode:24};M.forGame(g).game.init(g);return g;
+  const g={world,first:0,turn:0,notes:[],mode:40};M.forGame(g).game.init(g);return g;
 }
 const play=(g,v)=>M.forGame(g).game.move(g,g.turn,v);
 function finishTurn(g){g.phase='rest';play(g,'end');}
@@ -82,12 +82,32 @@ test('all choices on all sixteen new cards resolve on each map, including partne
 
 test('old saves and practice games resume with original seats, including three-player tables',()=>{
   for(const room of ['cat','pair']){
-    const g=C.act(null,'cat',room,{op:'start',rev:1,world:'grove',level:'smart',days:12});
+    const g=C.act(null,'cat',room,{op:'start',rev:1,world:'grove',level:'smart',days:80});
     if(g.waiting)C.act(g,'dog',room,{op:'join'});
-    g.step=12*g.players.length;g.turn=g.actor=g.players.length-1;finishTurn(g);
+    g.mode=g.days=12;g.step=g.days*g.players.length;g.turn=g.actor=g.players.length-1;finishTurn(g);
     delete g.result.closed;delete g.seasons;delete g.permit;delete g.nextShock;
-    C.act(g,'cat',room,{op:'extend',v:12});assert.equal(g.turn,0);assert.equal(M.day(g),13);
+    C.act(g,'cat',room,{op:'extend',v:30});assert.equal(g.turn,0);assert.equal(M.day(g),13);
     assert.equal(g.permit.length,g.players.length);assert.equal(g.shock,undefined);
-    assert.throws(()=>C.act(g,'cat',room,{op:'extend',v:12}));
+    assert.throws(()=>C.act(g,'cat',room,{op:'extend',v:30}));
   }
+});
+
+
+test('last coin saves a shopkeeper; one short ends even a three-player match immediately',()=>{
+  const g=start();shop(g,1,0,2);shop(g,4,1,3);
+  Object.assign(g,{phase:'walk',dice:[2,2],cash:[8,700]});
+  assert.equal(M.liquid(g,0),M.due(g,4));play(g,4);assert.equal(g.phase,'debt');
+  play(g,['sell',1]);play(g,['loan',1]);play(g,'pay');assert.equal(g.cash[0],0);assert.equal(g.phase,'roll');
+  const h=C.act(null,'cat','pair',{op:'start',rev:1,world:'island',level:'smart',days:100});
+  C.act(h,'dog','pair',{op:'join'});shop(h,1,0,2);shop(h,4,1,3);
+  Object.assign(h,{phase:'walk',dice:[2,2],cash:[7,700,1500]});
+  C.act(h,'cat','pair',{op:'move',v:4});assert.equal(h.result.closed,'bankrupt');
+  assert.equal(h.result.winner,2);assert.equal(h.step,1);assert.equal(h.owner[1],-1);
+  assert.deepEqual([...h.cash],[0,803,1500]);assert.equal(M.canExtend(h),false);
+});
+
+test('an unpaid public bill cannot transfer money to another player or allow renewal on the last turn',()=>{
+  const g=start();Object.assign(g,{step:80,turn:1,actor:1,phase:'walk',dice:[3,4],cash:[1200,74]});
+  play(g,7);assert.equal(g.result.closed,'bankrupt');assert.deepEqual([...g.cash],[1200,0]);
+  assert.throws(()=>M.extend(g,20));
 });

@@ -3,7 +3,7 @@
 const CalicoGames=(()=>{
   const check=ok=>{if(!ok)throw Error('这一步已过期，请刷新商街。')};
   function start(role,room,{world,days,level,rev}){
-    check(Market.worlds.some(w=>w.id===world)&&[12,24,40].includes(days)&&['easy','smart'].includes(level));
+    check(Market.worlds.some(w=>w.id===world)&&Market.startDays.includes(days)&&['easy','smart'].includes(level));
     const players=room==='pair'?[role,role==='cat'?'dog':'cat','bot']:[role,'bot'];
     const g={id:`${room}:${rev}`,kind:'market',world,players,mode:days,difficulty:level,notes:[],turn:0,first:0,waiting:room==='pair'};
     Market.forGame(g).game.init(g);return g;

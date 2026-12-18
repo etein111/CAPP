@@ -32,7 +32,7 @@ function marketContinuation(g,names,submit){
     const diff=g.score[p]-last.score[p];return name+' '+(diff>=0?'+':'')+diff;
   }).join(' · ')));
   block.append(el('b','','原局续营 · 从第 '+(g.days+1)+' 天继续'),
-    row(...[6,12,24].map(n=>button(`+${n} 天`,()=>submit(n),'a-choice'))),
+    row(...Market.extraDays.map(n=>button(`+${n} 天`,()=>submit(n),'a-choice'))),
     el('small','',g.players?'保留店铺、现金和背包，历次净值见手账。':'保留店铺、现金和背包。续营只比排名，不重复发奖惩。'));
   return block;
 }
