@@ -50,3 +50,21 @@
 #wo .wo-sheet[aria-busy] .wo-body{opacity:.68}#wo .wo-stage[data-phase=bite]{box-shadow:0 0 0 3px #fab649}
 @media(max-width:360px){#wo .wo-sheet{padding-inline:9px}#wo .wo-sheet button{padding:6px 8px}#wo .wo-body>.wo-row{padding:7px}#wo .wo-stock{display:block}#wo .wo-sheet .wo-info{min-width:66px}}
 @media(max-height:545px){#wo .wo-picture{height:24dvh;object-fit:contain}#wo .wo-meter{padding:4px 10px;gap:2px}#wo .wo-sheet>.wo-row{padding-bottom:4px}}
+/* The postcard stays on the map. The work area owns the whole phone. */
+#wo .wo-sheet.wo-detail{height:100%;max-height:none;border-radius:0;padding:calc(9px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom));background:var(--p-paper)}
+#wo .wo-detail>.wo-row{padding-inline:12px}#wo .wo-detail>.wo-row button{min-width:65px}
+#wo .wo-detail .wo-body{flex:1;padding:6px 13px 14px}
+#wo .wo-detail .wo-stage{border-radius:0 0 25px 25px;margin-inline:0}
+#wo .wo-view{position:relative;margin:auto}#wo .wo-detail .wo-view{width:min(100%,70dvh)}
+#wo .wo-detail .wo-picture{height:auto;aspect-ratio:20/13}
+#wo .wo-spots{position:absolute;inset:0;pointer-events:none}
+#wo .wo-hot{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;color:#673918;background:#fff7dfed;border:2px solid #fffaf1;box-shadow:0 3px 5px #5c340846;padding:4px 9px;min-height:31px;font-size:12px;border-radius:20px}
+#wo .wo-hot:before{content:'';position:absolute;inset:-36px -3px -5px}
+#wo [data-phase=bite] .wo-hot{background:#b44928;color:white}
+#wo [aria-busy] .wo-spots{visibility:hidden}#wo .wo-directory button{display:flex;align-items:center;gap:4px;padding:5px;font-size:12px}#wo .wo-directory button .wo-icon{margin:0}
+#wo .wo-body .wo-sample{min-height:30px;font-size:13px;padding:3px 8px}
+#wo .wo-sheet[data-panel=preview] .wo-body b{font-size:15px}
+#wo .wo-sheet[data-panel=preview] .wo-note{font-size:13px}
+@media(max-height:545px){#wo .wo-detail .wo-view{width:min(100%,54dvh)}#wo .wo-hot{padding:3px;font-size:10px;min-height:24px}}
+#wo .wo-supplies{display:flex;gap:5px;flex-wrap:wrap}#wo .wo-supplies .wo-stock{flex:auto;padding:5px;font-size:12px}
+#wo .wo-detail[data-panel=pen] .wo-hot:before{top:-54px}

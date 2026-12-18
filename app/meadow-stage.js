@@ -5,9 +5,9 @@ function meadowStage(api){
   const root=el('div','wo-stage'),canvas=el('canvas','wo-picture'),c=canvas.getContext('2d');
   canvas.width=800;canvas.height=280;canvas.setAttribute('aria-hidden','true');
   const meter=el('div','wo-meter'),caption=el('span'),counter=el('b'),bar=el('progress');bar.max=1;
-  meter.append(caption,counter,bar);root.append(canvas,meter);root.hidden=true;
+  const view=el('div','wo-view');view.append(canvas);meter.append(caption,counter,bar);root.append(view,meter);root.hidden=true;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let scene,index,current,raf,stamp=0,prize,background;
+  let full,sample,scene,index,current,raf,stamp=0,prize,background;
   function sprite(src,x,y,size,rot=0,flip=false,scale=1,opacity=1){
     if(!src)return;c.save();c.globalAlpha=opacity;c.translate(x,y);c.rotate(rot);c.scale(flip?-1:1,scale);
     c.drawImage(src,-size/2,-size,size,size);c.restore();
@@ -23,14 +23,14 @@ function meadowStage(api){
     const src=k<4?images.outdoors:images.workshops;
     if(!src){
       c.fillStyle=['#c5e298','#c5e298','#bbdf95','#95d6df','#ffdfa8','#eec592','#f7eba7','#ffc9b7'][k];
-      c.fillRect(0,0,800,280);return;
+      c.fillRect(0,0,800,canvas.height);return;
     }
     const cut=k<4?[2,315,630,943,1254]:[2,322,629,943,1254];
-    const y=cut[k%4],h=cut[k%4+1]-y-5,w=h*800/280;
-    c.drawImage(src,k===3?0:(src.width-w)/2,y,w,h,0,0,800,280);
+    const y=cut[k%4],h=cut[k%4+1]-y-5,w=h*800/canvas.height;
+    c.drawImage(src,k===3?0:(src.width-w)/2,y,w,h,0,0,800,canvas.height);
     if(![4,5].includes(k)){
       const filter={night:'#33336866',dusk:'#ff9d6130',rain:'#30446140',snow:'#defffb38'}[api.sky()];
-      if(filter){c.fillStyle=filter;c.fillRect(0,0,800,280);}
+      if(filter){c.fillStyle=filter;c.fillRect(0,0,800,canvas.height);}
     }
   }
   function progress(label,fraction,right){
@@ -47,7 +47,15 @@ function meadowStage(api){
     const p=j?Math.min(1,Math.max(0,(clock-j.start)/j.ms)):0;
     const beat=reduce?0:Math.sin(p*6*Math.PI),lift=Math.abs(beat);
     const hero=api.hero(),bob=Math.sin(t/370)*3;
-    cover(background);
+    c.setTransform(1,0,0,1,0,0);cover(background);
+    if(full){
+      const shade=c.createLinearGradient(0,260,0,canvas.height);
+      shade.addColorStop(0,'#55321600');shade.addColorStop(1,'#44251147');c.fillStyle=shade;c.fillRect(0,260,800,canvas.height-260);
+      if(scene!=='farm'){
+        const zoom=scene==='pen'?1:scene==='fish'?1.04:1.26;
+        c.translate(400*(1-zoom),canvas.height-280*zoom-28);c.scale(zoom,zoom);
+      }
+    }
     // Keep atmospheric motion behind the work and away from the controls.
     for(let n=0;n<12;n++){
       const a=t/1700+n*2.31,x=(n*191+t/78)%860-30,y=27+n*16+Math.sin(a)*15;
@@ -68,7 +76,18 @@ function meadowStage(api){
         oval(x+32*r+Math.sin(n*7)*14,y+75*r,4,7,'#92e6ff');oval(x+32*r+Math.sin(n*7)*14,y+75*r-3,2,2,'white');
       }
     }
-    if(scene==='wood'){
+    if(scene==='farm'&&full){
+      actor(89,369,171);
+      w.plots.forEach((f,i)=>{
+        const x=264+i%3*208,y=i<3?279:466,ready=f&&f.ready<=now;
+        oval(x,y-18,88,15,'#39220a4a');sprite(model('bed'),x,y,206);
+        if(!f)return;
+        const growth=Math.min(1,(now-f.at)/(f.ready-f.at));
+        for(const dx of [-38,38])sprite(item(ready?H.crops[f.crop][0]:'幼苗'),x+dx,y-72,ready?99:58+growth*30,.06*Math.sin(t/450+i));
+        if(ready)shine(x,y-161,13+bob);
+        else if(f.water!==null)sprite(item('水壶'),x+64,y-44,55);
+      });
+    }else if(scene==='wood'){
       const ready=w.wood[api.me]<=now;
       sprite(model('oak'),95,258,272);
       actor(ready?268+90*p:320,239,184,lift*.12);
@@ -93,6 +112,7 @@ function meadowStage(api){
         if(feeding){
           const a=Math.min(1,p*3);sprite(item(j.tool),192+(x-238)*a,200+63*a-Math.sin(a*Math.PI)*101,67,p);
         }
+        if(index===i)oval(x,243,size*.49,21,'#ffeb89df');
         oval(x,246,size*.34,9,'#56351c4a');sprite(animal(i,f),x,264-(f===1?13:0),size,0,false,1+.018*Math.sin(t/240+i));
         if(ready){
           const pickup=j?.type==='collect'&&j.i===i?p:0;
@@ -137,7 +157,7 @@ function meadowStage(api){
     }else{
       actor(248,249,184,.18*beat);
       if(scene==='kitchen'||scene==='craft'){
-        const cook=scene==='kitchen',k=j?.product|| (cook?'草莓蛋糕':'面粉');
+        const cook=scene==='kitchen',k=j?.product||sample||(cook?'草莓蛋糕':'面粉');
         if(j){
           Object.keys(H.recipes[j.i][1]).forEach((ingredient,i)=>{
             const a=Math.min(1,p*1.45),src=ingredient==='鱼'?animal(3):item(ingredient==='时令'?'雪梨':ingredient);
@@ -148,7 +168,13 @@ function meadowStage(api){
         }
         sprite(item(cook&&j&&p<.8?'汤锅':k),484,248,147,j ? .07*beat : 0,false,j ? .6+p*.4 : 1);
       }else{
-        sprite(model(scene),510,254,180,scene==='swing'?bob*.015:0);
+        const town=!(scene in Meadow.structures);
+        sprite(api.portrait(scene),510,254,town?246:195,scene==='swing'?bob*.015:0);
+        if(scene==='spring')for(let n=0;n<9;n++){
+          const a=(t/1350+n/9)%1;oval(510+(n-4)*18*a,196-165*Math.sin(a*Math.PI),4,7,'#d4fcff');
+        }
+        if(scene==='post'&&w.post.length&&!j)sprite(item('礼盒'),631,251+bob,90);
+        if(scene==='swing'||town)shine(614,64+bob,11+bob);
         if(scene==='post'&&j){
           const a=j.type==='send'?p:1-p;
           sprite(item('礼盒'),335+a*159,224-Math.sin(a*Math.PI)*112,81,.18*beat);
@@ -167,12 +193,15 @@ function meadowStage(api){
       progress(left?'树枝再生中':'木材已备好',1-left/90000,left?api.remaining(w.wood[api.me]):'拾取需 2.4 秒');
     }else if(!meter.hidden)meter.hidden=true;
   }
-  function set(k,i){
+  function set(k,i,detail=false,product){
+    full=detail;sample=product;
+    const height=detail?520:280;
+    if(canvas.height!==height)canvas.height=height;
     if(scene!==k||index!==i)prize=null;
-    scene=k;index=i;background=landscapes[k];root.hidden=background===undefined;
+    scene=k;index=i;background=landscapes[k]??(LittleMap.places.some(p=>p[0]===k)?7:undefined);root.hidden=background===undefined;
     if(!root.hidden)Meadow.sheet(background<4?'outdoors':'workshops').catch(()=>{});
     cancelAnimationFrame(raf);stamp=-1000;if(!root.hidden)frame(performance.now());
   }
-  return {root,set,start(j){current=j;prize=null;},finish(img){current=null;if(img)prize={img,at:performance.now()};},
+  return {root,view,set,start(j){current=j;prize=null;},finish(img){current=null;if(img)prize={img,at:performance.now()};},
     dispose(){cancelAnimationFrame(raf);current=prize=null;}};
 }

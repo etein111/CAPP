@@ -30,11 +30,11 @@ const WorldArt=(()=>{
         if(i%5===1){o(x+4,y-6,4,3,'#fffce7');o(x+4,y-7,1.8,1.8,'#ffb24a');}
       }
       // Sandstone paths and a brick plaza.
-      const roads=[[0,595,2160,595],[1080,420,1080,1110],[340,257,340,953,1080,953],[1480,315,1480,910,2120,910],[1490,396,2110,396],[1800,400,1800,900],[1500,755,2070,755]];
+      const roads=[[340,402,340,516,557,516,690,595,2160,595],[1080,420,1080,1110],[340,953,1080,953],[1480,315,1480,910,2120,910],[1490,396,2110,396],[1800,400,1800,900],[1500,755,2070,755]];
       for(const [s,n] of [['#85ab5c60',110],['#f6d093',101],['#ffe3af',90]])for(const road of roads)l(road,s,n);
       o(1080,603,212,93,'#fbd6a0','#ecba7b',5);o(1080,603,194,78,'#ffe4b5','#fff6ce',4);
       for(let i=0;i<380;i++){
-        const x=random()*2160,y=560+random()*70,w=5+random()*17;
+        const x=690+random()*1470,y=560+random()*70,w=5+random()*17;
         if(inside(x,y,w,5))r(x,y,w,5,2,i%2?'#ecb77a55':'#fff8da88');
       }
       if(ty>=960){
@@ -50,6 +50,17 @@ const WorldArt=(()=>{
         }
         for(let i=0;i<11;i++)r(990,1000+i*19,180,20,4,i%2?'#e8a86d':'#ffcb84','#a96a49',2.5);
         for(const x of [990,1170])for(const y of [1010,1100,1190]){r(x-10,y-10,20,32,7,'#bf7552','#a16142');o(x,y-9,11,7,'#ffe5a6','#a16142');}
+      }
+      // The farm lane ends at the gate. Only narrow grass aisles cross the beds.
+      r(39,573,579,283,33,snow?'#e0ecdb':'#b5d674',snow?'#adcfcb':'#89b457',5);
+      for(const x of [235,425])l([x,577,x,849],snow?'#fff9':'#e4e398',23);
+      l([54,706,604,706],snow?'#fff9':'#e4e398',22);
+      for(const x of [235,425])for(let y=586;y<846;y+=27){
+        o(x+3*Math.sin(y),y,7,5,snow?'#fcfffa':'#f6efbd','#bfb57d',1);
+      }
+      for(const x of [39,607])for(let y=581;y<850;y+=49){
+        if(y===679)continue;
+        r(x,y,10,47,5,'#ffe5bc','#bd8659');r(x-2,y-4,14,23,5,'#ffefd2','#b78157');
       }
       // Fenced garden, orchard and pasture.
       for(const [a,z,y] of [[685,925,453],[1230,1420,453],[660,930,828],[1240,1420,828],[60,266,858],[408,622,858],[50,265,434]]){
