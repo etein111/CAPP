@@ -2,6 +2,18 @@
 function marketBag({g,previous,pad,area,names,me,sound}){
   const {el,button}=Tables,pet=p=>MarketFX.pet(g,p),next=p=>(p+1)%g.cash.length;
   const catalogue={
+    compass:['定步骰','#7362ad','选路线时指定前进 1～6 格，直接到想去的店。',
+      '<circle cx="20" cy="20" r="15"/><path d="m28 12-5 11-11 5 5-11zM17 17l6 6"/>'],
+    reverse:['倒车票','#3e86aa','按骰子总点数后退。倒着经过小窝不领补给。',
+      '<path d="M15 8 5 17l10 9v-6h6q10 0 11 11 6-19-17-18Z"/>'],
+    policy:['保单','#528569','自动抵扣一次天气或市场损失、税费或维修等账单，最高 160。不能抵租。',
+      '<rect x="9" y="5" width="22" height="30" rx="5"/><path d="M15 13h10m-10 6h5m-4 7 3 3 6-6"/>'],
+    permit:['地契券','#be783d','直购空地时可减免当日售价的 45%，最多省 120。竞拍不可用。',
+      '<path d="M4 13 15 6l9 5 12-5v22l-12 6-9-5-11 5zM15 6v23m9-18v23"/>'],
+    express:['快递单','#c45e68','下次顺行经过或抵达小窝自动交件，额外收入 160。',
+      '<path d="m6 13 14-7 14 7v15l-14 7-14-7zM6 13l14 7 14-7M20 20v15M13 10l14 7v6"/>'],
+    crane:['工程队','#b0782f','本回合建设后，可再选一家店加盖一次，仍需付建设费。',
+      '<path d="M4 29h32v4H4zM7 29Q7 12 20 12t13 17M16 20V9h8v11"/>'],
     shield:['免租券','#3587bd','落在对方营业店铺时自动用 1 张，全额免租。',
       '<path d="M20 6 32 11V19Q32 28 20 35Q8 28 8 19V11Z"/><path d="m14 20 4 4 8-9"/>'],
     ticket:['慢行券','#338869','掷骰后，选一颗骰子的步数用 1 张。最多 3 张，经过小窝补 1 张。',
@@ -13,7 +25,7 @@ function marketBag({g,previous,pad,area,names,me,sound}){
     surge:['收租加成','#c4506d','下次向对方收取租金时加收 50%，不能叠加。免租时保留。',
       '<path d="M6 29 16 18 21 23 33 10M22 10H33V21" stroke-width="4"/>']
   };
-  const keys=Object.keys(catalogue),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const keys=['shield','ticket','reroll','coupon','surge',...Object.keys(Market.tools)],reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const items=previous&&!reduce?g.motion.items||[]:[];
   function icon(key){
     const n=el('i','mb-icon');n.style.setProperty('--ink',catalogue[key][1]);
@@ -62,7 +74,7 @@ function marketBag({g,previous,pad,area,names,me,sound}){
     for(const item of batch){
       const entry=el('b');entry.append(pet(item.p),el('span','',names[item.p]),el('strong','',label(item)));owners.append(entry);
     }
-    const source=home?'小窝补给':g.motion.event&&g.motion.event!=='travel'?Market.forGame(g).letters[g.album[0].id][0]:key==='shield'?'街角惊喜':'车站补给';
+    const source=home?'小窝补给':g.motion.source?g.motion.source:g.motion.event&&g.motion.event!=='travel'?Market.forGame(g).letters[g.album[0].id][0]:key==='shield'?'街角惊喜':'车站补给';
     award.append(el('small','',source),card,owners);area.append(award);
     pad.querySelector('.m-actions').dataset.busy=source+' · '+name;
     const earned=batch.some(i=>i.amount);
@@ -80,5 +92,5 @@ function marketBag({g,previous,pad,area,names,me,sound}){
     show(p);
     if(earned)cell.animate([{transform:'scale(.84)'},{transform:'scale(1.16)'},{transform:'none'}],{duration:360});
   }
-  return {bar,hint,collect,finish:()=>show(me)};
+  return {bar,hint,icon,collect,finish:()=>show(me)};
 }

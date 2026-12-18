@@ -556,6 +556,44 @@ class ArcadeTest(unittest.TestCase):
         self.assertEqual(self.g['cash'], [0, 808])
         self.finished(1)
 
+        self.call(1, self.command('extend', 12), 400)
+
+    def test_market_extend_same_world_no_double_rewards(self):
+        self.start(['market', 12])
+        self.call(0, self.command('extend', 6), 400)
+        owner, level, lien = self.g['owner'], self.g['level'], self.g['lien']
+        owner[1], level[1], lien[1] = 0, 1, True
+        owner[2], level[2] = 1, 3
+        self.fixture(phase='rest', step=24, actor=1, turn=1, pos=[3, 2],
+                     owner=owner, level=level, lien=lien, deck=[[35, 37], [40]],
+                     cash=[950, 1500], nextShock=13, policy=[1, 2])
+        self.move('end')
+        old = self.g
+        self.assertNotIn('nextShock', old)
+        rewards = self.call(0)
+        for n in [0, True, 13, '6']:
+            self.call(1, self.command('extend', n), 400)
+        cmd = self.command('extend', 6)
+        self.send('extend', 6, 1)
+        self.call(0, cmd, 409)
+        self.assertEqual(self.call(0)['game'], self.g)
+        self.assertEqual((self.g['days'], self.g['step'], self.g['turn'], self.g['phase']), (18, 25, 0, 'roll'))
+        for k in ('id', 'pos', 'cash', 'owner', 'level', 'lien', 'policy', 'score'):
+            self.assertEqual(self.g[k], old[k])
+        self.fixture(phase='draw')
+        self.move(['draw', 1])
+        self.assertEqual(self.g['card'], 37)
+        self.fixture(step=36, phase='rest', actor=1, turn=1, cash=[3000, 400])
+        self.move('end')
+        self.assertEqual(self.g['result']['winner'], 0)
+        self.assertTrue(self.g['result']['continuation'])
+        again = self.call(0)
+        for k in ('history', 'stars', 'cards', 'companions', 'station'):
+            self.assertEqual(again[k], rewards[k])
+        self.send('extend', 24)
+        self.assertEqual(self.g['days'], 42)
+        self.assertEqual([entry['day'] for entry in self.g['seasons']], [18, 12])
+
     def test_market_deck_pass_home_and_district(self):
         self.start('market')
         owners, levels = self.g['owner'], self.g['level']
@@ -615,22 +653,22 @@ class ArcadeTest(unittest.TestCase):
     def test_market_piles_are_separate_secret_and_refill(self):
         self.start('market')
         decks = [set(), set()]
-        for cycle in range(17):
+        for cycle in range(25):
             for side, pos in enumerate((3, 8)):
                 self.fixture(phase='walk', actor=0, turn=0, pos=[0, 0], dice=[1, 2] if side == 0 else [4, 4])
                 self.move(pos)
-                self.assertEqual(self.g['fan'], min(3, 16 - cycle % 16))
+                self.assertEqual(self.g['fan'], min(3, 24 - cycle % 24))
                 self.assertFalse({'deck', 'legacy'} & self.call(1)['game'].keys())
                 self.move(['draw', self.g['fan']-1])
                 card = self.g['card']
-                if cycle < 16:
+                if cycle < 24:
                     self.assertNotIn(card, decks[side])
                     decks[side].add(card)
                 else:
                     self.assertIn(card, decks[side])
                 self.move(['resolve', 0])
-        self.assertEqual(decks[0] | decks[1], set(range(32)))
-        self.assertEqual(len(self.g['album']), 34)
+        self.assertEqual(decks[0] | decks[1], set(range(48)))
+        self.assertEqual(len(self.g['album']), 50)
 
     def test_market_receipt_separates_passing_home_from_boosted_rent(self):
         self.start('market')

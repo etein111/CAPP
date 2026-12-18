@@ -37,7 +37,7 @@ function marketStreet({g,previous,pad,names,model,describe,select,routes,rolling
   function lot(i){
     const t=map[i],lv=g.level[i],owner=g.owner[i],steps=landings.get(i);
     const b=button('',()=>select(i),`ms-lot ${t.kind} p${owner}`);
-    const name=title(t,lv),status=g.lien[i]?'抵押':lv?`${lv}级`:t.kind==='shop'?`待售 ${t.price}枚`:'';
+    const name=title(t,lv),status=g.lien[i]?'抵押':lv?`${lv}级`:t.kind==='shop'?`待售 ${Market.forGame(g).price(g,i)}枚`:'';
     b.setAttribute('aria-label',`${steps?`可选 ${steps} 步 · `:''}${i+1} 号 ${name} ${lv?'店主 '+names[owner]:''} ${status}`);
     b.style.setProperty('--district',colors[t.d]||'#ecad56');
     b.dataset.plot=i;

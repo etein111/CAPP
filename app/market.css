@@ -256,7 +256,7 @@
 @keyframes mx-sparks {0%{opacity:0;transform:translateY(5cqw) rotate(-18deg) scale(.25)}48%{opacity:1}100%{opacity:0;transform:translateY(-13cqw) rotate(16deg)}}
 @keyframes mx-rain {0%{opacity:0;transform:translate(4cqw,-16cqw) rotate(15deg)}30%,70%{opacity:1}100%{opacity:0;transform:translate(-5cqw,18cqw) rotate(15deg)}}
 
-/* Five slots remain visible on a narrow phone. Labels supplement the pictograms. */
+/* Two rows of slots remain visible on a narrow phone. Labels supplement the pictograms. */
 #pw-game .mb-bar {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;background:var(--p-paper);border:1px solid var(--p-line);border-radius:16px;margin-top:2px;padding:4px 3px;box-shadow:0 2px 0 var(--shade)}
 #pw-game .mb-bar button {padding:0 1px;display:grid;justify-items:center;align-content:center;gap:1px;position:relative;font-size:10px;line-height:1.3;border-radius:10px}
 #pw-game .mb-switch {background:var(--tan);color:var(--clay)}
@@ -329,3 +329,24 @@
 #pw-game [data-world=space] .mw-mote {width:1cqw;box-shadow:0 0 2cqw .45cqw #ffdeff;animation:twinkling 1.9s infinite alternate}
 @keyframes mw-float {0%{opacity:0;translate:0 6cqw}30%,72%{opacity:.87}100%{opacity:0;translate:4cqw -15cqw}}
 @media(prefers-reduced-motion:reduce){#pw-game .mw-mote{animation:none!important}}
+
+/* Season tickets, supply counter and whole-street bulletins. */
+#pw-game .m-shock {display:flex;align-items:center;gap:9px;text-align:left;margin:4px 0;padding:8px 12px;border-radius:16px;color:#fff8e8;background:radial-gradient(circle at 92% 28%,#fff8 1px,transparent 2px),radial-gradient(circle at 96% 49%,#ffd283 2px,transparent 3px),linear-gradient(105deg,#3b4367,#625185 75%,#8064a4);box-shadow:inset 0 1px 0 #fff5,0 2px 0 #36294438}
+#pw-game .m-shock i {font:25px/38px system-ui;text-align:center;color:#43375a;background:#ffe3a6;border-radius:50%;flex:0 0 38px;box-shadow:inset 0 -3px #e9b879;rotate:-10deg}
+#pw-game .m-shock div {display:grid;font-size:12px;line-height:1.55}
+#pw-game .m-shock b {color:#ffe4a3;font-size:14px}
+#pw-game .m-shock small {color:#fce4ee;font-size:11px}
+#pw-game .m-stock summary {cursor:pointer;min-height:38px;padding:10px 6px;font-weight:bold;color:var(--moss);background:var(--p-green);border-radius:12px;font-size:13px}
+#pw-game .m-stock[open] summary {margin-bottom:7px}
+#pw-game .m-stock button {display:grid;justify-items:center;align-content:center;gap:3px;min-height:49px}
+#pw-game .m-steps {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+#pw-game .m-contract {color:var(--moss);font-size:12px;padding:5px 2px}
+#pw-game .m-aid,#pw-game .m-extend {display:grid;gap:6px;background:linear-gradient(120deg,#fff5da,#ffe2c4);border:1px solid #e6b378;padding:8px;border-radius:14px;color:#834625;font-size:13px}
+#pw-game .m-extend small {color:#865b44;line-height:1.5}
+#pw-game .m-extend .a-choice,#pw-game .m-aid .a-choice {flex:1;background:#fffaf0;color:#7a4526;min-height:43px;padding:4px 2px}
+#pw-game .m-postcards[data-stamp] {position:relative;container-type:inline-size}
+#pw-game .m-postcards[data-stamp]:after {content:attr(data-stamp);position:absolute;right:4%;top:4%;width:26%;aspect-ratio:1;border-radius:50%;background:#fff2be;color:#894631;border:2px solid #fcb468;box-shadow:0 2px 3px #74392440;display:grid;place-items:center;font:bold 17cqw/1 system-ui;rotate:12deg}
+@media(prefers-reduced-motion:no-preference){
+  #pw-game .m-shock.breaking {animation:market-news .45s ease-out}
+  @keyframes market-news {from{opacity:0;transform:translateY(-9px) scale(.96)}70%{transform:scale(1.01)}}
+}

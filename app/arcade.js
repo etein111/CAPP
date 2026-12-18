@@ -118,7 +118,7 @@ function mountArcade(token,onState) {
         try{localStorage.setItem(storeKey,JSON.stringify(next));}catch{showNotice('本机存储不可用，这局只能保留到关闭页面。');}
         raw=next;result=localView();
       } else result=await request(cmd);
-      if(op==='start') {view='table';focusTable=true;}
+      if(op==='start'||op==='extend') {view='table';focusTable=true;}
       if(op==='leave')view='lobby';
       if(op==='move' && selectedGame(result)?.result)focusTable=true;
       if(offline && ['start','move'].includes(op)) {
@@ -405,7 +405,7 @@ function mountArcade(token,onState) {
         row(button('继续玩',()=>{confirmLeave=false;render();},'a-plain'),button('确认结束',()=>act('leave',g.id),'a-primary')));
       area.append(alert);return;
     }
-    const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.mode)].join(' ')));
+    const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.days??g.mode)].join(' ')));
     if(g.kind==='cafe'&&!g.bakery)rule.querySelector('p').textContent=g.plus?
       '旧版对局：每天选一种菜单、产量、售价与投资，熟客与热卖客优先。升级后次日起每份多赚 1 枚。':
       '旧版对局：每份成本 2 枚，每天报价 3～5 枚。散客先买低价，同价轮流。当天剩货清空，累计净利润高者胜。';
@@ -422,8 +422,13 @@ function mountArcade(token,onState) {
     const status=el('strong','',casting?`${names[g.last.p]}正在收钩…`:touring?`${names[previous.turn]}的行动 · 结算中`:turnText(g));
     if(g.result && !casting && !touring) {
       const result=el('div','a-finish');
-      result.append(el('small','',`第 ${g.id} 局 · 小窝 +${g.result.stars} ✦`+(g.result.coins?` · 惊喜币 +${g.result.coins}`:'')),el('h2','',outcome(g.result.winner)),el('div','',g.result.why),
-        row(button('再来一局',()=>act('start',g.kind==='market'?[g.kind,g.mode,false,g.world??'island']:[g.kind,g.mode,!!g.plus]),'a-plain'),button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary')));
+      const market=g.kind==='market',renew=market&&Market.forGame(g).canExtend(g);
+      const prize=g.result.continuation?'续营排名 · 首次奖励已发':`小窝 +${g.result.stars} ✦`+(g.result.coins?` · 惊喜币 +${g.result.coins}`:'');
+      result.append(el('small','',`第 ${g.id} 局 · ${prize}`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why));
+      if(renew)result.append(marketContinuation(g,names,n=>act('extend',n)));
+      const again=row(button(renew?'重新开局（覆盖本局）':'再来一局',()=>act('start',market?[g.kind,g.mode,false,g.world??'island']:[g.kind,g.mode,!!g.plus]),'a-plain'));
+      if(!g.result.continuation)again.append(button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary'));
+      result.append(again);
       if(g.result.supply!=null)result.prepend(el('strong','',`宠物背包 · ${Companions.goods[g.result.supply][0]} +1`));
       if(g.result.honor)result.prepend(el('strong','',`★ ${g.result.honor}${g.result.firstBonus?' · 首次达成，含 3 颗奖励星':''}`));
       area.append(result);

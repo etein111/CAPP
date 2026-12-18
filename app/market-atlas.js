@@ -42,7 +42,7 @@ function marketAtlas({matches,selected,choose,names,mode,setMode,begin,invite,re
         try{await begin();}finally{pane.inert=false;depart.textContent=`出发去${world.name} ›`;}
       },'a-primary');
       info.append(days,depart,button('邀请一起玩',invite,'a-plain'));
-      if(match)info.append(button('查看上一局',()=>resume(match),'a-plain'));
+      if(match)info.append(button(Market.forGame(match).canExtend(match)?'查看上局 · 原进度续营':'查看上一局',()=>resume(match),'a-plain'));
     }
   }
   guide();
