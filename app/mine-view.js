@@ -15,7 +15,7 @@ const MineView=(()=>{
   }
   function icon(k,cls=''){
     const n=el('i','mn-icon '+cls);n.setAttribute('aria-hidden','true');
-    if(typeof k==='number'&&k>=10&&k<=17&&cls.includes('mn-creature')){
+    if(typeof k==='number'&&k>=10&&k<ores.length&&cls.includes('mn-creature')){
       n.append(MineScenes.sprite(k));return n;
     }
     if(k==='rope'){
@@ -42,10 +42,10 @@ const MineView=(()=>{
     n.style.width=ores[r.k][2]*(r.fly ? .65 : .56)+'%';place(n,r.x,r.y);
     n.dataset.ore=r.id;n.title=Mine.label(g,r.k);if(r.left)n.classList.add('mn-left');return n;
   }
-  function rig(scene){
+  function rig(scene,[x,y]=origin,player){
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('viewBox','0 0 400 500');svg.classList.add('mn-rig');
-    svg.innerHTML=`<g transform="translate(${ox} ${oy})"><g stroke-linecap="round" stroke-linejoin="round">
+    svg.innerHTML=`<g transform="translate(${x} ${y})"><g stroke-linecap="round" stroke-linejoin="round">
       <path stroke="#fff2b2" stroke-dasharray="2 7" stroke-width="2.5" opacity=".8"/>
       <g stroke-width="6"><path stroke="#542f26"/><path stroke="#ffcc76" stroke-width="3"/></g>
       <g stroke="#4e2726" stroke-width="2.6" fill="#ffb94b">
@@ -55,11 +55,15 @@ const MineView=(()=>{
       </g></g></g>`;
     const arm=svg.firstChild.firstChild,[guide,rope,claw]=arm.children;
     const winch=icon(12,'mn-winch');scene.append(svg,winch);
+    if(player!=null){
+      winch.remove();svg.classList.add('mn-reel-'+player);
+      rope.children[1].setAttribute('stroke',player?'#7bf4ff':'#ffac4e');
+    }
     return (angle,len,reach,closed,tool)=>{
       arm.setAttribute('transform',`rotate(${-angle})`);
       guide.setAttribute('d',reach?`M0 ${len+11}V${reach}`:'');
       claw.setAttribute('transform',`translate(0 ${len})`);
-      claw.setAttribute('fill',({0:'#56edb0',1:'#5edcef',5:'#fff16a'})[tool]||'#ffb94b');
+      claw.setAttribute('fill',({0:'#56edb0',1:'#5edcef',5:'#fff16a'})[tool]||(player?'#67efff':'#ffb94b'));
       for(const path of rope.children)path.setAttribute('d',`M0 0V${len-10}`);
       for(const i of [0,1])claw.children[i].setAttribute('transform',`rotate(${(i?1:-1)*(closed?22:-8)} 0 -8)`);
     };
@@ -140,7 +144,159 @@ const MineView=(()=>{
   function animating(g,previous){
     return !!(g.last && previous && g.last.id!==previous.casts && !matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
+  function targetStatus(g,p){
+    if(!g.world)return '';
+    const zone=Mine.world(g);
+    if(zone.id==='forest')return '我的伙伴 · '+zone.targets.map((k,i)=>Mine.label(g,k)+((g.friends?.[p]||0)&(1<<i)?' ✓':'')).join('　');
+    if(zone.id==='candy'&&g.flavor?.[p])return `上次：${Mine.label(g,g.flavor[p])} · 换口味 +${Math.min(3,g.sweets[p]+1)*70}`;
+    return '';
+  }
+  function drawSprint(ctx){
+    const {me,pad,names,move,sound,scorePanel}=ctx;
+    let g=ctx.g;
+    const zone=Mine.world(g),players=[0,1],other=1-me;
+    if(g.result){
+      pad.append(line('时间到 · 只计算已收回的宝物'),line(`两人共出钩 ${g.casts} 次`));return;
+    }
+    const head=el('div','mn-head'),clock=el('b','mn-clock'),bar=el('div','mn-track'),progress=el('i');
+    head.append(el('strong','',zone.name),clock,el('strong','','不限钩数'));bar.append(progress);
+    const board=el('div','mn-board mn-rush'),scene=button('',fire,'mn-scene');
+    scene.setAttribute('aria-label','按当前方向出钩');board.dataset.zone=zone.id;
+    if(zone.id!=='valley')scene.append(MineScenes.scene(zone.id,g.round));
+    scene.append(miner(0),miner(1));
+    const nodes=g.rocks.map(r=>{
+      const n=ore(g,r,false);scene.append(n);return n;
+    });
+    const reels=players.map(p=>{
+      const status=el('span','mn-state side-'+p),paint=rig(scene,Mine.port(p),p);
+      scene.append(status);return {paint,status,score:scorePanel.querySelector('.p'+p+' small')};
+    });
+    const countdown=el('strong','mn-count');scene.append(countdown);board.append(scene);pad.append(head,bar,board);
+    const info=el('div','mn-feedback','轻物先到，重物慢收。抓到汽水就能补充道具。');
+    const set=(n,t)=>{if(n.textContent!==t)n.textContent=t;};
+    if(g.phase==='ready'){
+      scene.disabled=true;clock.textContent=g.depth+' 秒';progress.style.width='100%';
+      reels.forEach(({paint,status},p)=>{paint(p?25:-25,40,82,false,-1);status.textContent=names[p];});
+      countdown.textContent='双方准备后倒数 3 秒';
+      pad.append(button(g.ready[me]?'等待搭档准备':'我准备好了',()=>move('ready'),'a-primary mn-ready',g.ready[me]),info,
+        line('每人自带一瓶闪电、一瓶冰雪。闪电可以解冻并加速，冰雪能让对手暂停回收。'));return;
+    }
+    const tools=el('div','mn-tools'),launch=button('出钩',fire,'mn-cast');
+    const items=['加速','冰冻'].map((title,i)=>{
+      const node=button('',()=>use(i),'mn-tool'),label=el('span','',title);
+      node.append(treasure(g,i+18),label);tools.append(node);return {node,label,title};
+    });
+    const tracker=line(targetStatus(g,me));
+    tools.append(launch);pad.append(tools,info,tracker,line('闪电：解冻，剩余回收时间减 65% · 冰雪：冻住对手 1.8 秒。每钩各限一次。'));
+    const book=el('details','mn-guide');book.append(el('summary','','宝物分数 · 回收速度'));
+    for(const k of new Set(g.rocks.map(r=>r.k))){
+      const row=el('div');row.append(treasure(g,k),el('strong','',Mine.label(g,k)+' '+ores[k][1]),
+        el('span','',`中距离约 ${(Mine.reelTime(k,200)/1000).toFixed(1)} 秒`));book.append(row);
+    }
+    pad.append(book);
+    let busy=false,stamp=0,angle=0,retry=0;
+    ctx.draft.refresh=next=>{
+      if(!pad.isConnected)return false;
+      g=next;set(tracker,targetStatus(g,me));return true;
+    };
+    async function send(data){
+      if(busy)return;
+      busy=true;try{await move(data);}finally{busy=false;}
+    }
+    function fire(){if(!launch.disabled)send(['cast',g.seq[me],angle,stamp]);}
+    function use(i){const h=g.hooks[i?other:me];if(h)send([i?'ice':'boost',g.seq[me],h.id]);}
+    function tag(text,x,y){
+      const n=el('span','mn-spark',text);place(n,Math.min(330,Math.max(70,x)),y);scene.append(n);setTimeout(()=>n.remove(),850);
+    }
+    function paintReel(p,now,tick){
+      const reel=reels[p],h=g.hooks[p],mine=p===me;
+      const {score}=Mine.balance(g,p,now),side=mine?'你':names[p];
+      set(reel.score,`${score} 分`);
+      if(h&&reel.id!==h.id){
+        reel.cargo?.remove();reel.id=h.id;reel.contact=false;reel.home=false;reel.frozen=false;
+        if(now<h.contact)sound.effect('slide');
+        if(h.rock){
+          reel.cargo=ore(g,h.rock,false);reel.cargo.classList.add('mn-cargo');scene.append(reel.cargo);
+        }
+      }
+      if(h&&now>=h.contact&&!reel.contact){
+        reel.contact=true;
+        if(now<h.end){
+          const k=h.rock?.k;
+          sound.effect(!h.rock?'empty':k>=20?'haul':k>=18?'reveal':k>=15?'orbit':k>=12?'splash':'haul');
+          if(!h.rock&&mine){
+            if(!document.hidden)navigator.vibrate?.([55,40,70]);
+            board.classList.add('mn-miss');setTimeout(()=>board.classList.remove('mn-miss'),350);
+          }
+          const what=h.rock?Mine.label(g,k):h.lost?'慢了一步':'空钩';
+          tag(what,h.x,h.y);set(info,[side,what,...h.events,h.rock?`收回得 ${h.points} 分`:''].filter(Boolean).join(' · '));
+        }
+      }
+      if(!h||now>=h.end){
+        if(h&&!reel.home){
+          reel.home=true;reel.cargo?.remove();reel.cargo=null;
+          if(h.rock&&now-h.end<350){
+            set(info,`${side}收回${Mine.label(g,h.rock.k)} · +${h.points} 分`);
+            sound.effect('coin');tag(`+${h.points}`+([18,19].includes(h.rock.k)?' · 道具 +1':''),Mine.port(p)[0],145);
+          }
+        }
+        const a=Mine.swing(g,tick+(p?1560:0));if(mine)angle=a;
+        reel.paint(a,37,87,false,-1);set(reel.status,mine?'我':'搭档');
+        reel.frozen=false;reel.status.classList.remove('icy','turbo');return;
+      }
+      const frozen=h.iced&&now<h.resume,fast=h.boosted&&!frozen;
+      if(frozen&&!reel.frozen){
+        sound.effect('lock');set(info,side+'被冻住了！'+(mine?'用闪电汽水解冻。':''));
+      }
+      if(reel.frozen&&!frozen){
+        sound.effect('reveal');set(info,side+(fast?'已解冻，正在加速回收':'已解冻，继续回收'));
+      }
+      reel.frozen=frozen;
+      reel.status.classList.toggle('icy',!!frozen);reel.status.classList.toggle('turbo',!!fast);
+      const fraction=Mine.progress(h,now),down=Math.min(1,(now-h.start)/(h.contact-h.start));
+      const len=37+(h.length-37)*(down-fraction);
+      reel.paint(h.angle,len,0,now>=h.contact,-1);
+      if(h.rock){
+        const [x,y]=Mine.port(p);place(reel.cargo,h.rock.x+(x-h.rock.x)*fraction,h.rock.y+(y+37-h.rock.y)*fraction);
+        reel.cargo.classList.toggle('icy',!!frozen);reel.cargo.classList.toggle('turbo',!!fast);
+      }
+      const left=((frozen?h.resume-now:h.end-now)/1000).toFixed(1);
+      set(reel.status,(frozen?'冰封 ':fast?'加速 ':now<h.contact?'出钩 ':h.rock?'回收 ':'空钩 ')+left+'s');
+    }
+    function frame(){
+      if(!pad.isConnected||pad.closest('[hidden]'))return;
+      const now=stamp=ctx.now(),tick=Mine.elapsed(g,now),left=g.endsAt-now,live=now>=g.resumeAt&&left>0;
+      set(clock,`${Math.min(g.depth,Math.max(0,left/1000)).toFixed(1)} 秒`);
+      clock.classList.toggle('urgent',left<=10000);progress.style.width=Math.max(0,Math.min(100,left/(10*g.depth)))+'%';
+      countdown.hidden=live;
+      if(!live)set(countdown,left<=0?'时间到 · 结算中':String(Math.ceil((g.resumeAt-now)/1000)));
+      if(left<=0){
+        scene.disabled=launch.disabled=true;for(const {node} of items)node.disabled=true;
+        if(now>g.endsAt+80+me*450&&now>retry){retry=now+1800;send('finish');}
+        requestAnimationFrame(frame);return;
+      }
+      g.rocks.forEach((r,i)=>{
+        const n=nodes[i];n.hidden=r.until>now;
+        if(n.hidden||!r.fly)return;
+        const pos=Mine.position(r,tick);place(n,pos.x,pos.y);n.classList.toggle('mn-left',pos.left&&(r.k<15||r.k>=20));
+        n.classList.toggle('mn-gate',r.k>=15&&r.k<=17&&Mine.inGate(pos));
+      });
+      for(const p of players)paintReel(p,now,tick);
+      const own=g.hooks[me],pulling=own&&own.end>now;
+      scene.disabled=launch.disabled=busy||!live||!!pulling;
+      set(launch,!live?'倒数中':pulling?reels[me].status.textContent:'出钩');
+      const {pack}=Mine.balance(g,me,now);
+      items.forEach(({node,label,title},i)=>{
+        const h=g.hooks[i?other:me];
+        node.disabled=busy||!live||!pack[i]||!h?.rock||now<h.contact||now>=h.end||!!(i?h.iced:h.boosted);
+        set(label,(!i&&reels[me].frozen?'解冻':title)+' ×'+pack[i]);
+      });
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
   function draw(ctx){
+    if(ctx.g.sprint)return drawSprint(ctx);
     const {g,previous,pad,move,playable,names,draft}=ctx;
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const last=g.last,replay=animating(g,previous);
@@ -185,8 +341,8 @@ const MineView=(()=>{
     function placeMovers(t){
       for(const {r,n} of movers){
         const pos=Mine.position(r,t);place(n,pos.x,pos.y);
-        n.classList.toggle('mn-left',pos.left&&r.k<15);
-        n.classList.toggle('mn-gate',r.k>=15&&Mine.inGate(pos));
+        n.classList.toggle('mn-left',pos.left&&(r.k<15||r.k>=20));
+        n.classList.toggle('mn-gate',r.k>=15&&r.k<=17&&Mine.inGate(pos));
       }
     }
     placeMovers(replay?g.motionAt:Mine.elapsed(g,ctx.now()));
@@ -255,6 +411,7 @@ const MineView=(()=>{
     if(g.chain[g.turn])perksHeld.push(g.chain[g.turn]+' 连击');
     if(perksHeld.length)pad.append(line(perksHeld.join(' · ')));
     if(g.world&&last)pad.append(line(zone.hint));
+    const tracker=targetStatus(g,ctx.me);if(tracker)pad.append(line(tracker));
     pad.append(journal(g));
     if(!replay){if(draft.shopping&&playable)openShop();else aim();return;}
     // Reconstruct the trip from the confirmed receipt, including the removed sprites.

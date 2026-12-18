@@ -98,12 +98,12 @@
 @keyframes mn-flash {from {transform:translateY(10px) scale(.6)}30% {transform:scale(1.12)}to {transform:translateY(-25px);opacity:0}}
 @media(prefers-reduced-motion:reduce){#pw-game .mn-board * ,#pw-game .mn-board *::after {animation:none}}
 /* Expedition picker and live playfield */
-#pw-game .mn-routes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+#pw-game .mn-routes {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}
 #pw-game .mn-routes button {display:grid;justify-items:center;gap:3px;color:#fffae4;background:linear-gradient(#ffc773 0%,#b16d42 63%,#622c3d);padding:6px 0 10px;border:2px solid transparent;border-radius:17px;text-shadow:0 1px 2px #4d2637;font-size:clamp(11px,3.2vw,14px)}
 #pw-game .mn-routes [data-zone=sea] {background:linear-gradient(#7ae9f4,#1b92b0 55%,#17477c)}
 #pw-game .mn-routes [data-zone=space] {background:radial-gradient(circle at 80% 18%,#ffe895 1px,transparent 2px) 0 0/28px 28px,linear-gradient(#34256d,#7665bf,#322960)}
 #pw-game .mn-routes [aria-pressed=true] {border-color:#fff3af;box-shadow:0 0 0 2px #e6a249}
-#pw-game .mn-routes .mn-icon {width:58px;filter:drop-shadow(0 3px 2px #361d4866)}
+#pw-game .mn-routes .mn-icon {width:min(90%,52px);filter:drop-shadow(0 3px 2px #361d4866)}
 #pw-game .mn-creature {background:none}
 .mn-creature svg {display:block;width:100%;height:100%}
 .mn-scene .mn-ore.mn-creature {z-index:1}
@@ -122,3 +122,26 @@
 @keyframes mn-star {from{opacity:.26}to{opacity:1}}
 @keyframes mn-bubble {0%,100%{opacity:0}50%{opacity:.63}100%{transform:translate(4px,-63px)}}
 @media(prefers-reduced-motion:reduce){.mn-board.mn-miss{animation:none}}
+
+/* Two concurrent reels. Keep the playfield visible even while firing is disabled. */
+.mn-rush .mn-state,.mn-rush .mn-count {z-index:6;white-space:nowrap;border:1px solid #fff9;color:#fff;padding:2px 6px;border-radius:24px;font-size:3.1cqw;top:14%;transform:translateX(-50%);box-shadow:0 2px 6px #24102a44}
+.mn-rush .side-0 {left:32.5%;background:#9f4418}
+.mn-rush .side-1 {left:67.5%;background:#17559b}
+.mn-rush .mn-count {top:46%;left:50%;font-size:5.1cqw;background:#482043ed;padding:10px 18px}
+#pw-game .mn-rush .mn-scene:disabled {opacity:1;filter:none}
+#pw-game .mn-rush .mn-ore[hidden] {display:none}
+#pw-game .mn-rush .mn-cargo {z-index:4}
+.mn-rush .mn-state.icy {background:#007598}
+.mn-rush .mn-state.turbo {background:#c24b18}
+.mn-rush .mn-ore.icy {background-color:#9eedffbd;border:2px solid #ddffff;border-radius:28%;box-shadow:0 0 12px #8ae6ff}
+.mn-rush .mn-ore.turbo {filter:drop-shadow(0 0 6px #fff593) brightness(1.4)}
+.mn-rush :is(.ore-18,.ore-19) {filter:drop-shadow(0 0 4px #fff6ba)}
+.mn-clock {font-size:18px;font-variant-numeric:tabular-nums}
+.mn-clock.urgent {color:#cc4739}
+#pw-game .mn-rush~.mn-tools .mn-cast {font-size:14px;font-variant-numeric:tabular-nums}
+#pw-game .mn-rush~.mn-tools .mn-cast:disabled {background:var(--tan);color:var(--p-ink);box-shadow:none}
+
+#pw-game .mn-routes button {font-size:clamp(10px,2.95vw,13px);letter-spacing:-.4px}
+#pw-game .mn-routes [data-zone=forest] {background:linear-gradient(#8ad680,#319073 60%,#184940)}
+#pw-game .mn-routes [data-zone=candy] {background:linear-gradient(#ffcaab,#ed82a9 53%,#9e447d)}
+.mn-rush {width:min(100%,max(232px,calc((100svh - 395px)*.8)))}

@@ -439,7 +439,62 @@ class ArcadeTest(unittest.TestCase):
         self.move([0,-1])
         self.assertEqual(self.g['last']['points'],295)
         self.move('ready');self.move('ready')
-        self.assertEqual({r['k'] for r in self.g['rocks'] if 'fly' in r},{10,11})
+        self.assertEqual({r['k'] for r in self.g['rocks'] if 'fly' in r},{20,21,22})
+
+    def test_mine_sprint_crossing_casts_and_deadline(self):
+        self.start(['mine',245,False,'forest'])
+        self.assertEqual([sum(r['k']==k for r in self.g['rocks']) for k in (18,19)],[2,2])
+        ready=self.command('move','ready')
+        self.call(0,ready);self.state=self.call(1,ready)
+        self.assertEqual(self.g['endsAt']-self.g['resumeAt'],45000)
+        self.call(0,self.command('move','finish'),400)
+        now=int(time.time()*1000)
+        self.fixture(resumeAt=now-1000,rocks=[dict(id=1,k=18,x=200,y=201)])
+        cmds=[self.command('move',['cast',0,angle,now]) for angle in (30,-30)]
+        with ThreadPoolExecutor(2) as pool:
+            list(pool.map(self.call,[0,1],cmds))
+        self.state=self.call(0)
+        caught=next(i for i,h in enumerate(self.g['hooks']) if h['rock'])
+        self.assertTrue(self.g['hooks'][1-caught]['lost'])
+        self.call(caught,cmds[caught],409)
+        hooks=self.g['hooks'];hooks[caught]['end']=now-1
+        self.fixture(hooks=hooks,endsAt=now)
+        self.move('finish',0)
+        self.assertEqual(self.g['score'][caught],40)
+        self.assertEqual(self.g['packs'][caught],[2,1])
+        self.finished(caught)
+
+    def test_mine_sprint_weights_ice_boost_and_late_delivery(self):
+        self.start(['mine',260,False,'candy'])
+        self.move('ready',0);self.move('ready',1)
+        now=int(time.time()*1000)
+        self.fixture(resumeAt=now-5000,rocks=[dict(id=p,k=k,x=130+140*p,y=320) for p,k in enumerate([1,3])])
+        self.move(['cast',0,0,now],0);self.move(['cast',0,0,now],1)
+        a,b=self.g['hooks']
+        self.assertGreater(a['end']-a['resume'],b['end']-b['resume'])
+        self.call(0,self.command('move',['cast',1,10,now]),400)
+        a.update(contact=now-200,resume=now-100)
+        self.fixture(hooks=[a,b]);self.move(['ice',1,a['id']],1)
+        frozen=self.g['hooks'][0]
+        self.assertEqual(frozen['end'],a['end']+1800)
+        self.assertEqual(self.g['packs'][1],[1,0])
+        self.call(1,self.command('move',['ice',2,a['id']]),400)
+        self.move(['boost',1,a['id']],0)
+        boosted=self.g['hooks'][0]
+        self.assertLess(boosted['end'],a['end'])
+        self.assertAlmostEqual(boosted['base'],frozen['base'])
+        self.assertEqual(self.g['packs'][0],[0,1])
+        self.fixture(endsAt=now-1)
+        self.move('finish',1);self.finished('tie')
+        self.assertEqual(self.g['score'],[0,0])
+
+    def test_mine_forest_collection_and_candy_streak(self):
+        self.start(['mine',103,False,'forest'])
+        for kinds,bonus in [([20,21,22],360),([23,24,25],140)]:
+            self.fixture(rocks=[dict(id=i,k=k,x=200,y=140+i*60) for i,k in enumerate(kinds)],left=[5,0],turn=0)
+            for _ in kinds:self.move([0,-1])
+            self.assertIn('+'+str(bonus),self.g['last']['events'][0])
+            self.move('ready');self.move('ready')
 
     def test_market_worlds_keep_separate_turns_and_decks(self):
         self.start('market')

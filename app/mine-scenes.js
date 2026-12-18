@@ -27,13 +27,46 @@ const MineScenes=(()=>{
     null,null,
     `<g transform="rotate(31 32 32)"><rect x="3" y="21" width="58" height="23" rx="3" fill="#629cfa"/><path stroke="#b5ffff" d="M13 23V42M50 23V42M4 32H59"/><rect x="22" y="12" width="20" height="39" rx="6" fill="#fff0be"/><circle cx="32" cy="35" r="5" fill="#d87493"/><path d="M24 52H40L32 60Z" fill="#ff9856"/></g>`
   ];
+  const forest={
+    0:'<path fill="#ec9757" d="M12 26H52Q56 47 32 58Q8 47 12 26Z"/><path fill="#805243" d="M6 28Q14 5 32 11L37 4L40 13Q54 13 58 28Z"/><path d="M20 35L22 43" stroke="#ffda91"/>',
+    1:'<path fill="#ec7b28" d="M15 13H49L46 20Q66 37 48 55H16Q-2 37 18 20Z"/><path fill="#ffce3b" d="M10 16Q5 9 16 8H48Q59 8 54 17Q52 20 48 19V37Q40 42 39 32V21Q32 26 25 20H14Z"/><path fill="#fff1ad" d="M21 32H35L41 42L35 51H21L15 42Z"/>',
+    2:'<path fill="#975b47" d="M10 15H54L53 43L61 52Q31 61 3 52L11 42Z"/><ellipse cx="32" cy="16" rx="23" ry="10" fill="#fbd198"/><ellipse cx="32" cy="16" rx="12" ry="5" fill="none" stroke="#c08151"/><path d="M19 30L16 47M43 39V49"/>',
+    5:'<rect x="21" y="21" width="22" height="36" rx="10" fill="#fff2cc"/><path d="M6 33Q5 7 32 5Q59 7 58 33Q32 41 6 33Z" fill="#ff6566"/><g fill="#fffadb" stroke="none"><circle cx="21" cy="21" r="5"/><circle cx="42" cy="16" r="6"/></g>',
+    8:`<path d="M29 27L48 59" stroke="#8eee6f" stroke-width="6"/>${repeat(4,i=>`<path transform="rotate(${i*90} 32 30)" fill="#76ec8c" d="M32 30Q7 12 22 5Q28 2 32 9Q36 2 42 5Q57 12 32 30Z"/>`)}`
+  };
+  const candy={
+    0:'<path d="M10 39Q9 10 32 9T54 39V48Q37 55 10 48Z" fill="#ff6f99"/><path stroke="#ffe7eb" stroke-width="6" d="M21 27L27 20"/>',
+    1:'<ellipse cx="32" cy="48" rx="29" ry="9" fill="#fff2ee"/><path fill="#ffd15d" d="M15 15H49L55 44Q34 54 9 44Z"/><path fill="#bf623e" d="M13 19Q9 7 32 7T51 19L45 25L37 21Q31 38 25 22Z"/>',
+    2:`<circle cx="32" cy="32" r="26" fill="#c78454"/>${repeat(6,i=>`<circle transform="rotate(${i*60} 32 32)" cx="32" cy="16" r="4" fill="#704142" stroke="none"/>`)}<circle fill="#704142" cx="32" cy="32" r="5"/>`,
+    5:'<path fill="#ffc780" d="M12 25H52L32 60Z"/><path fill="#a2ffee" d="M10 25C2 17 16 14 18 14Q31 -7 45 13Q63 21 52 29L44 28Q33 38 26 27Q9 37 10 25Z"/><circle cx="33" cy="6" r="5" fill="#ff4964"/>',
+    8:'<path stroke="#fff9e2" stroke-width="7" d="M32 31L47 59"/><circle cx="28" cy="24" r="21" fill="#ff6682"/><path stroke="#fff4c4" stroke-width="5" d="M26 24C38 19 39 39 24 36S9 12 26 10Q43 9 44 26" fill="none"/>'
+  };
+  const friends=[
+    `<g fill="#b7fff8" class="mn-tail"><ellipse cx="33" cy="20" rx="10" ry="16"/><ellipse cx="19" cy="19" rx="9" ry="15"/></g><circle cx="17" cy="37" r="14" fill="#fff55d"/><ellipse cx="37" cy="33" rx="19" ry="17" fill="#aae78a"/><path d="M42 18L49 9M35 16V8"/>`,
+    `<path fill="#db6d33" d="M25 52Q-3 52 4 19C15 -7 37 9 24 25Q15 32 17 20Q9 41 29 33Z"/><path fill="#ffac59" d="M21 25L20 9L32 16Q39 12 45 17L55 11L54 26Q66 48 43 52L28 51Q11 45 21 25Z"/><path d="M33 18L34 23M41 18V23"/>`,
+    `<path fill="#fff8ed" d="M19 24C4 -5 29 -5 31 19H38C43 -9 60 3 50 24Q68 50 36 51Q4 50 19 24Z"/><path d="M21 11L24 19M48 11L45 19" stroke="#ffa4aa"/>`,
+    `<path d="M17 22L2 12L4 34L2 50L18 42H48L62 51L60 32L62 14L48 22Z" fill="#ff869b"/><ellipse cx="33" cy="32" rx="20" ry="22" fill="#ff527b"/><path fill="#a9ed75" d="M21 11L32 13L39 5L41 13L50 16L35 21Z"/>`,
+    `<rect x="5" y="10" width="54" height="44" rx="19" fill="#55d8c7"/><circle fill="#fffbca" cx="35" cy="32" r="21"/><path stroke="#75dbc6" stroke-width="5" fill="none" d="M25 24Q41 12 48 30T25 44"/>`,
+    `<circle cx="32" cy="34" r="26" fill="#eb8d49"/><path fill="#ffd37e" d="M7 34Q6 6 32 6Q59 6 57 32L49 40Q40 52 33 42L21 47Q8 49 7 34Z"/><ellipse cx="32" cy="20" rx="9" ry="6" fill="#ac6047"/><path stroke="#f05287" d="M20 19L15 23M45 23L50 19"/>`
+  ];
   function treasure(id,k){
-    const art=(id==='sea'?sea:id==='space'?space:[])[k];
+    const art=({sea,space,forest,candy})[id]?.[k];
     if(art)return svg('0 0 64 64',`<g stroke="#50263a" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round">${art}</g>`);
   }
   function sprite(k){
+    if(k===18||k===19){
+      const ice=k===19;
+      return svg('0 0 64 64',`<g stroke="#53304d" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+        <path fill="#f9ffff" d="M24 9H40V21Q62 35 49 54Q46 59 32 59T15 54Q2 35 24 21Z"/>
+        <path fill="${ice?'#56baff':'#ff883e'}" d="M13 34Q25 29 32 34T51 34Q57 58 37 58H27Q7 58 13 34Z"/>
+        <rect x="21" y="4" width="22" height="11" rx="4" fill="${ice?'#87fffb':'#ffe867'}"/>
+        <path d="M18 31L23 26" stroke="#bee3ff"/>
+        ${ice?`<g stroke="#fff">${repeat(3,i=>`<path transform="rotate(${i*60} 32 40)" d="M32 27V53M29 29L32 32L35 29M29 51L32 48L35 51"/>`)}</g>`:
+        '<path fill="#fffd74" stroke="#904124" stroke-width="2" d="M33 22H42L35 35H45L25 55L29 42H20Z"/>'}</g>`);
+    }
     let art='';
-    if(k===10){
+    if(k>=20)art=friends[k-20];
+    else if(k===10){
       art=`<path fill="#925037" d="M7 41Q4 20 16 19C10 7 26 6 28 16L40 17C49 6 60 17 52 24Q65 46 46 51H20Z"/>
         <path fill="#ffdcac" d="M15 45C12 27 25 23 36 24Q56 23 55 41Q43 57 15 45Z"/>
         <path fill="#ffc248" d="M13 24Q14 8 31 8T51 25Q32 21 13 24Z"/><circle cx="35" cy="14" r="8" fill="#fffac7"/>
@@ -92,13 +125,37 @@ const MineScenes=(()=>{
       <path fill="#544c94" d="M0 458Q116 471 218 486T400 459V500H0Z"/>
       <path fill="#a680d0" d="M0 471L41 478 78 476 134 490 264 491 339 479 366 482 400 470V500H0Z"/>`;
   }
+  function woods(){
+    const tree=`<path d="M0 0H48Q2 217 39 465L0 500Z" fill="#482e46"/><path d="M9 45Q21 186 5 293M21 415L14 322" stroke="#835345" stroke-width="7" fill="none"/>
+      ${repeat(13,i=>`<ellipse cx="${i%3*12}" cy="${18+i*43}" rx="25" ry="14" transform="rotate(-27 ${i%3*12} ${18+i*43})" fill="${i%2?'#226654':'#378663'}"/>`)}`;
+    return `<circle cx="203" cy="33" r="20" fill="#ffffb7"/>
+      ${repeat(8,i=>`<path d="M${i*57} 0v490" stroke="#162841" opacity=".25" stroke-width="${i%3*8+9}"/>`)}
+      ${tree}<g transform="translate(400) scale(-1 1)">${tree}</g>
+      <path d="M12 54Q152 89 388 54L385 77Q253 106 11 78Z" fill="#a45b39" stroke="#482534" stroke-width="4"/>
+      <path stroke="#92d764" stroke-width="10" fill="none" d="M10 57Q152 89 391 58"/>
+      ${repeat(41,i=>`<circle class="mn-star" style="animation-delay:-${i*.13}s" cx="${i*127%400}" cy="${i*73%473}" r="${1+i%3}" fill="#efff8c"/>`)}
+      ${repeat(16,i=>`<circle cx="${i*28}" cy="${487+i%4*6}" r="27" fill="${i%2?'#488966':'#2b624c'}"/>`)}
+      ${repeat(9,i=>`<path transform="translate(${i*49} 500)" fill="#7abb6e" d="M0 0Q-17 -5 -15 -22Q2 -18 3 -6Q3 -17 20 -24Q20 -7 0 0"/>`)}`;
+  }
+  function sweets(){
+    const cloud='<path d="M0 31Q2 15 23 19Q38 -15 58 14Q83 7 86 29Q70 42 0 31Z" fill="#fff5f0"/>';
+    return `${repeat(9,i=>`<g opacity=".45" transform="translate(${i*157%400-45} ${i*53})">${cloud}</g>`)}
+      <path d="M-16 87Q27 7 95 85T224 88T422 25" fill="none" stroke="#ffc0aa" stroke-width="23"/>
+      <path d="M-16 87Q27 7 95 85T224 88T422 25" fill="none" stroke="#fff4db" stroke-width="10"/>
+      <rect x="52" y="60" width="296" height="33" rx="16" fill="#be6359" stroke="#853553" stroke-width="3"/>
+      ${repeat(13,i=>`<circle cx="${65+i*22}" cy="68" r="14" fill="#fff1d1"/>`)}
+      ${repeat(28,i=>`<path d="M${i*79%400} ${109+i*139%380}l${i%2?6:-6} 5" stroke="${['#ffee80','#ffa3bd','#a7ffff'][i%3]}" stroke-width="4" stroke-linecap="round" opacity=".62"/>`)}
+      ${repeat(7,i=>`<g transform="translate(${i*67-35} ${453+i%3*10}) scale(1.4)">${cloud}</g>`)}
+      ${repeat(2,i=>`<g transform="translate(${i?354:-12} 400)" stroke="#864259" stroke-width="3">${candy[8]}</g>`)}`;
+  }
   function scene(zone,round){
     const oceanMap=zone==='sea',night=round>=4,late=round>=7;
-    const colors=oceanMap?(late?['#ffc278','#ff808e','#278ca0','#163b72']:night?['#49479e','#ff98a7','#447cbe','#261556']:['#65dbff','#fff7cf','#16a9c4','#193a79']):
+    const colors=zone==='forest'?(night?['#37428b','#123335']:['#69c996','#112f3a']):
+      zone==='candy'?(night?['#ffb9ac','#6a4596']:['#ffaabd','#7656ad']):oceanMap?(late?['#ffc278','#ff808e','#278ca0','#163b72']:night?['#49479e','#ff98a7','#447cbe','#261556']:['#65dbff','#fff7cf','#16a9c4','#193a79']):
       late?['#251947','#892c87']:night?['#172554','#065478']:['#180f50','#513682'];
     const gradient=(id,from,to)=>`<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`;
     const art=svg('0 0 400 500',`<defs>${gradient('mn-sky',...colors)}${oceanMap?gradient('mn-water',...colors.slice(2)):''}</defs>
-      <rect width="400" height="${oceanMap?115:500}" fill="url(#mn-sky)"/>${oceanMap?ocean():sky()}`);
+      <rect width="400" height="${oceanMap?115:500}" fill="url(#mn-sky)"/>${({sea:ocean,space:sky,forest:woods,candy:sweets})[zone]()}`);
     art.classList.add('mn-backdrop');return art;
   }
   return {scene,sprite,treasure};

@@ -267,7 +267,7 @@ const Arcade = (() => {
   PastryRules.install(gameTools);
   CafeRules.install(gameTools);
   function engine(g){return g.kind==='market'?Market.forGame(g).game:g.plus?advanced[g.kind]:games[g.kind];}
-  const modes={mine:[3,5,8,103,105,108],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6,7,8],boxes:[3,4,5],
+  const modes={mine:[3,5,8,103,105,108,245,260,290],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6,7,8],boxes:[3,4,5],
     puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8,12],snacks:[1,3],auction:[6,9],four:[7,9]};
   const pools={
     prize:['今晚一起看的电影由你挑。','点播一首对方哼的歌。','下次见面的第一份甜点由你选。','收一条只夸你的语音。','给下一次视频约会选个主题。','获得一张睡前故事点播券。'],
@@ -380,7 +380,11 @@ const Arcade = (() => {
     // player's still-empty slot in the very same sealed round and match.
     const merge=op==='move' && g && g===s.game && !g.result && g.moves?.[p]===null && g.moves[1-p]!==null &&
       cmd.id===g.id && cmd.round===g.round && rev===s.rev-1;
-    check(rev===s.rev || merge,'局面刚更新，请确认后再试。');
+    // Reels have independent sequence numbers. Only a still-current action
+    // for this player can cross the opponent's update in the same sprint.
+    const racing=op==='move'&&g?.sprint&&!g.result&&cmd.round===g.round&&rev<s.rev&&
+      (g.phase==='ready'?v==='ready'&&!g.ready[p]:Array.isArray(v)&&v[1]===g.seq[p]);
+    check(rev===s.rev || merge || racing,'局面刚更新，请确认后再试。');
     switch (op) {
       case 'invite': {
         const [kind,mode,plus,world]=choiceFor(v),match=matches(s).find(m=>slot(m)===slot({kind,world})&&!m.result);

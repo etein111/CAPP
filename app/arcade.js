@@ -109,6 +109,7 @@ function mountArcade(token,onState) {
     if(view==='table' && g) {
       const changed=JSON.stringify(prev)!==JSON.stringify(g);
       if(!force && !changed)return;
+      if(!force&&g.sprint&&g.phase==='rush'&&prev?.id===g.id&&prev.phase==='rush'&&drafts.mine?.refresh?.(g))return;
       if(changed && !area.hidden && (!force||prev))sound.change(prev,g,offline?null:me);
     }
     if(view==='practice'&&oldState)return;
@@ -149,7 +150,11 @@ function mountArcade(token,onState) {
       receive(result);
       if(op==='card' && view==='book' && ['open','swap'].includes(v[1]))sound.effect('draw');
       return true;
-    }catch(e){showNotice(e.message);return false;}
+    }catch(e){
+      if(g?.sprint&&op==='move'&&v==='finish')refreshQueued=true;
+      else showNotice(e.message);
+      return false;
+    }
     finally{
       pending=false;area.removeAttribute('aria-busy');
       if(status?.isConnected)status.textContent=oldText;
@@ -248,6 +253,7 @@ function mountArcade(token,onState) {
     const bar=el('div','a-bar');bar.append(button('‹ 游乐场',()=>go('lobby'),'a-plain'),el('h3','',title));return bar;
   }
   function modeHint(kind,n) {
+    if(kind==='mine'&&n>200)return `两人同时出钩，${n%100} 秒内不限次数，拉回才得分。轻物快、重物慢。抢到同一件宝物时，先到服务器的钩爪拿走它。闪电汽水让剩余回收时间缩短 65%，还能解冻；冰雪汽水冻住对手的回收 1.8 秒。每钩各限一次，场内可补充。`;
     if(kind==='mine')return n>100?'共用一片矿脉，挖完全部层数比总分。心晶让自己下一钩翻倍。':'每层合计达标才能继续。心晶把下一钩的双倍分送给搭档。';
     if(kind==='market')return `${n} 天 · 每人 ${n} 回合，可随时回到大厅，稍后续玩。`;
     if(kind==='cafe')return `经营 ${n} 天 · 每店 60 枚起步 · 每晚自动结账`;
@@ -261,6 +267,7 @@ function mountArcade(token,onState) {
   const chatInvite=document.getElementById('chat-invite');
   let inviteKey='',dismissed='',wantInvite=location.hash==='#invite';
   function modeLabel(kind,n){
+    if(kind==='mine'&&n>200)return `限时抢挖 · ${n%100} 秒`;
     if(kind==='mine')return `${n>100?'竞赛':'合作'} · ${n%100} 层`;
     return kind==='memory'?PastryRules.dimensions(n).join('×'):`${n} ${modeUnit(kind)}`;
   }
@@ -351,9 +358,10 @@ function mountArcade(token,onState) {
         begin:()=>act('start',[kind,selectedMode,false,selectedWorld],offline?Number(pair.me==='dog'):me)}));return;
     }
     const pane=el('div','a-pad a-intro');
-    pane.append(art(kind),el('h2','',name),line(`${cat} · ${time} 分钟 · ✦ ${Arcade.bonuses[kind]} 星星`));
+    pane.append(art(kind),el('h2','',name),line(kind==='mine'?`双人探险 · 合作或竞赛 · ✦ ${Arcade.bonuses[kind]} 星星`:`${cat} · ${time} 分钟 · ✦ ${Arcade.bonuses[kind]} 星星`));
     if(Advanced.info[kind])pane.append(controls(['经典','进阶'],plus?'进阶':'经典',value=>{plus=value==='进阶';render();}));
-    pane.append(el('p','',plus?Advanced.info[kind][1]:rule));
+    const rush=kind==='mine'&&selectedMode>200;
+    if(kind!=='mine')pane.append(el('p','',plus?Advanced.info[kind][1]:rule));
     if(plus)pane.append(challenge(kind));
     const match=selectedGame(s);
     if(match && !match.result) {
@@ -362,16 +370,25 @@ function mountArcade(token,onState) {
     }
     const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
     if(kind==='mine'){
-      const race=selectedMode>100;
+      const race=selectedMode>100,types=['合作闯关','淘金竞赛'];
+      if(!offline)types.push('限时抢挖');
+      const type=rush?2:race?1:0;
+      pane.append(controls(types,types[type],v=>{
+        const i=types.indexOf(v);
+        if(i!==type){selectedMode=i===2?260:(rush?3:selectedMode%100)+100*i;render();}
+      }));
       const routes=el('div','mn-routes');
       for(const w of Mine.worlds){
         const b=button('',()=>{mineWorld=w.id;render();});b.dataset.zone=w.id;
         b.setAttribute('aria-pressed',String(w.id===mineWorld));
         b.append(MineView.badge(w),el('strong','',w.name));routes.append(b);
       }
-      pane.append(el('strong','','选择起点 · 每层换一个世界'),routes,line(Mine.world({world:mineWorld},1).hint));
-      pane.append(controls(['合作闯关','淘金竞赛'],race?'淘金竞赛':'合作闯关',v=>{selectedMode=selectedMode%100+(v==='合作闯关'?0:100);render();}),
-        controls(modes.filter(n=>n<100).map(n=>n+' 层'),selectedMode%100+' 层',v=>{selectedMode=parseInt(v)+(race?100:0);render();}));
+      pane.append(el('strong','',rush?'选择赛场 · 双人实时竞速':'选择起点 · 每层换一个世界'),routes,
+        line(rush&&mineWorld==='valley'?'追金翼虫，或赌一把重宝箱，汽水抓回来就能用。':Mine.world({world:mineWorld},1).hint));
+      const unit=rush?' 秒':' 层';
+      pane.append(controls(modes.filter(n=>Math.floor(n/100)===type).map(n=>n%100+unit),selectedMode%100+unit,
+        v=>{selectedMode=parseInt(v)+100*type;render();}));
+      if(offline)pane.append(line('两台手机联网后还能玩限时抢挖。'));
     }else {
       const labels=modes.map(n=>modeLabel(kind,n));
       pane.append(controls(labels,modeLabel(kind,selectedMode),label=>{selectedMode=modes[labels.indexOf(label)];render();}));
@@ -379,6 +396,9 @@ function mountArcade(token,onState) {
     const hint=plus&&!['memory','cafe','code'].includes(kind)?Advanced.info[kind][0]:modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
     pane.append(button('邀请一起玩',()=>offer(kind,selectedMode,plus),'a-primary'));
     pane.append(button(offline?'同屏开一局':'直接开局',()=>act('start',kind==='mine'?[kind,selectedMode,plus,mineWorld]:[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-plain'));
+    if(kind==='mine'&&!rush){
+      const more=el('details','a-rules');more.append(el('summary','','每层各 10 钩 · 玩法说明'),el('p','',rule));pane.append(more);
+    }
     if(match)pane.append(button('查看上一局',()=>resume(match),'a-plain'));
     pane.append(line(cat==='合作'&&!(kind==='mine'&&selectedMode>100)?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
     area.append(back('玩法'),pane);
@@ -391,6 +411,7 @@ function mountArcade(token,onState) {
   }
   function turnText(g) {
     if(g.result)return outcome(g.result.winner);
+    if(g.sprint)return g.phase==='ready'?(g.ready[me]?'已准备，等搭档':'准备好再开赛'):'限时抢挖 · '+(me?'蓝钩':'橙钩')+'是你';
     if(g.turn===null){
       if(offline)return `请${names[g.ready[g.first]?1-g.first:g.first]}秘密选择`;
       return g.ready[me]?'已锁定，等对方选好':'请锁定你的选择';
@@ -407,11 +428,12 @@ function mountArcade(token,onState) {
       if(g.kind==='four')detail=p?'薄荷棋':'杏桃棋';
       if(g.kind==='snacks')detail=g.boost[p]?'可拿 4 块':'已用加量';
       if(g.kind==='market')detail=`现金 ${g.cash[p]}\n净值 ${g.score[p]}${g.surge?.[p]?' · 租+50%':''}`;
-      if(g.kind==='mine')detail=`${g.score[p]} 分 · ${g.phase==='dig'?`余 ${g.left[p]} 钩${g.double[p]?(g.round===6?' ×3':' ×2'):''}`:`${g.coins[p]} 币`}`;
+      if(g.sprint)detail=g.phase==='ready'?(g.ready[p]?'已准备':'未准备'):detail;
+      else if(g.kind==='mine')detail=`${g.score[p]} 分 · ${g.phase==='dig'?`余 ${g.left[p]} 钩${g.double[p]?(g.round===6?' ×3':' ×2'):''}`:`${g.coins[p]} 币`}`;
       if(g.kind==='sketch')detail=g.drawer===p?'画手':'猜手';
       if(g.kind==='quiz')detail=`默契 ${g.score[0]} / ${g.count}`;
       if(g.kind==='puzzle'||g.kind==='code')detail=g.first===p?'先手':'后手';
-      if(g.turn===null && !g.result)detail+=' · '+(g.ready[p]?'已选':'思考中');
+      if(!g.sprint&&g.turn===null && !g.result)detail+=' · '+(g.ready[p]?'已选':'思考中');
       copy.append(el('strong','',names[p]+(!offline&&p===me?' · 我':'')),el('small','',detail));
       side.append(g.kind==='mine'?MineView.miner(p):pet(p),copy);panel.append(side);
       if(!g.result && (g.turn===p || g.turn===null&&!g.ready[p]))side.classList.add('active');
@@ -436,6 +458,7 @@ function mountArcade(token,onState) {
       area.append(alert);return;
     }
     const rule=el('details','a-rules');rule.append(el('summary','',g.plus?'进阶规则':'玩法说明'),el('p','',g.plus?Advanced.info[g.kind][1]:[rules,modeHint(g.kind,g.days??g.mode)].join(' ')));
+    if(g.sprint)rule.querySelector('p').textContent=modeHint('mine',g.mode);
     if(g.kind==='cafe'&&!g.bakery)rule.querySelector('p').textContent=g.plus?
       '旧版对局：每天选一种菜单、产量、售价与投资，熟客与热卖客优先。升级后次日起每份多赚 1 枚。':
       '旧版对局：每份成本 2 枚，每天报价 3～5 枚。散客先买低价，同价轮流。当天剩货清空，累计净利润高者胜。';

@@ -266,12 +266,13 @@ function mountArcadeAudio(area) {
       case 'boxes':effect('brush');if(scored)effect('pair',.07);break;
       case 'market':delay=market(prev,g,reduce);break;
       case 'mine':
+        if(g.sprint){if(g.phase==='rush'&&prev.phase==='ready')effect('start');break;}
         if(g.last && prev.casts!==g.casts){
           const {down,total}=Mine.timing(g.last);
           delay=reduce?0:total/1000;
           const k=g.last.taken[0]?.k;
           if(!reduce)effect('slide');
-          effect(k==null?'empty':k>=15?'orbit':k>=12?'splash':'haul',reduce?0:down/1000);
+          effect(k==null?'empty':k>=20?'haul':k>=15?'orbit':k>=12?'splash':'haul',reduce?0:down/1000);
           if(g.last.points)effect(g.last.points>=250?'pair':'coin',reduce ? .28 : delay);
         }else effect(g.phase!==prev.phase?'start':g.turn===prev.turn?'coin':'lock');
         break;
