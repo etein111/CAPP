@@ -76,10 +76,10 @@ const CompanionArt=(()=>{
       const out=c.createImageData(288,288),pixels=new Uint32Array(out.data.buffer),grid=new Int16Array(1256);
       let lastStill;
       playing.set(node,t=>{
-        const holder=node.closest('.cp-follower,.cp-scene');if(!holder)return;
+        const holder=node.closest('.cp-follower,.cp-scene,.cp-practice');if(!holder)return;
         const still=reduced.matches||!!holder.closest('.is-still');
         const drag=node.closest('.cp-stroking');
-        const act=drag?'pet':holder.dataset.action||(holder.classList.contains('cp-moving')?'walk':holder.classList.contains('cp-drowsy')?'nap':'');
+        const act=drag?'pet':holder.dataset.action||(holder.classList.contains('cp-moving')?'walk':holder.dataset.idle||(holder.classList.contains('cp-drowsy')?'nap':''));
         const closed=['nap','pet','bath','brush','snuggle'].includes(act);
         if(still&&lastStill===closed)return;
         lastStill=still?closed:null;
@@ -113,5 +113,13 @@ const CompanionArt=(()=>{
       bath:oval(28,39,18,18,'#a0dbe6',3)+oval(48,24,10,10,'#d9f2fa',3)+oval(21,11,6,6,cream,3)+oval(21,34,4,5,cream),fish};
     return svg(shapes[name],'0 0 64 64');
   }
-  return {animal,icon,supplies:['can','play','bath','nap','fish']};
+  function dress(node,pet){
+    node.querySelector('.cp-scarf')?.remove();
+    if(pet?.style>=0){
+      const scarf=document.createElement('span');scarf.className='cp-scarf';
+      scarf.style.setProperty('--ribbon',PetLife.ribbons[pet.style]);scarf.textContent=['♥','★','✿','◆','❄','✦'][pet.style];node.append(scarf);
+    }
+    return node;
+  }
+  return {animal,icon,dress,supplies:['can','play','bath','nap','fish']};
 })();
