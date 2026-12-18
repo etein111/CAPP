@@ -235,7 +235,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention,rename
 function mountCalicoMarket({token,area,sound,active,enter,back,render}){
   const {el,button,line,row}=Tables;
   let pair,room,rooms,previous,pending=false,again=false,timer,confirm=false,error='',selected=false;
-  let world='island',days=12,level='smart',local={};
+  let world='island',days=Market.startDays[0],level='smart',local={};
   const here=()=>active()&&!area.hidden;
   const current=()=>rooms?.[room]?.game;
   const name=role=>role==='bot'?calicoName(pair):pair[role].name;
@@ -322,7 +322,7 @@ function mountCalicoMarket({token,area,sound,active,enter,back,render}){
       b.append(marketModel(Market.forGame({world:w.id}).map.find(t=>t.kind==='shop'),3),el('b','',w.name));maps.append(b);
     }
     pane.append(maps,line(Market.forGame({world}).world.feature));
-    select('天数',[12,24,40].map(n=>[n,n+' 天']),days,k=>days=k);
+    select('天数',Market.startDays.map(n=>[n,n+' 天']),days,k=>days=k);
     select('难度',[['easy','悠闲'+name('bot')],['smart','精明店长']],level,k=>level=k);
     pane.append(line(room==='pair'?'发起者先走，另一位加入后开局。三家各自经营，按净资产比高低。':`你先走。${name('bot')}也要掷骰、交租、经营店铺，按净资产比高低。`),
       button(room==='pair'?'邀请'+name(pair.me==='cat'?'dog':'cat')+'加入':`和${name('bot')}开一局`,()=>load('start'),'a-primary'));

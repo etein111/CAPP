@@ -286,12 +286,13 @@ function mountArcade(token,onState) {
   function showInvite(card){
     const role=Number(pair.me==='dog'),mine=card.from===role;
     const {kind,mode,plus,status}=card,name=inviteName(card);
+    const duration=kind==='market'&&card.match?Arcade.matches(s).find(m=>m.id===card.match)?.days??mode:mode;
     const titles={draft:`邀请${names[1-role]}一起玩`,pending:mine?`等${names[1-role]}回应…`:`${names[card.from]}邀请你`,
       accepted:'约好啦，一起玩吧！',declined:'这次先不玩啦',cancelled:'邀请已取消'};
     const title=el('h3','',titles[status]);title.id='invite-title';
     const band=el('div','invite-band');band.append(pet(card.from),el('span','','♥'),pet(1-card.from));
     const detail=el('div','invite-game');
-    detail.append(el('strong','',name),line(`${card.match&&status!=='accepted'?'继续本局 · ':''}${plus?'进阶':'经典'} · ${modeLabel(kind,mode)} · 约 ${catalog[kind][3]} 分钟`));
+    detail.append(el('strong','',name),line(`${card.match&&status!=='accepted'?'继续本局 · ':''}${plus?'进阶':'经典'} · ${modeLabel(kind,duration)} · 约 ${catalog[kind][3]} 分钟`));
     inviteDialog.replaceChildren(band,title,detail);
     const hint=el('p','invite-hint');hint.setAttribute('role','status');inviteDialog.append(hint);
     const action=(title,op,value,primary=false)=>button(title,async()=>{
@@ -447,10 +448,11 @@ function mountArcade(token,onState) {
     const header=back(title);area.append(header);
     if(g.kind==='market'){
       const world=Market.forGame(g).world;
-      header.querySelector('h3').replaceChildren(button(`${world.name} · 地图 ▾`,()=>{selectedMode=g.mode;go('intro');},'mw-switch'),
+      header.querySelector('h3').replaceChildren(button(`${world.name} · 地图 ▾`,()=>{selectedMode=Market.baseDays(g.mode);go('intro');},'mw-switch'),
         el('small','m-day',`第 ${Math.ceil(g.step/2)} / ${g.days} 天`));
     }
-    if(!g.result)header.append(button('邀请',()=>offer(g.kind,g.mode,!!g.plus,g.id),'a-plain'));
+    const nextMode=g.kind==='market'?Market.baseDays(g.mode):g.mode;
+    if(!g.result)header.append(button('邀请',()=>offer(g.kind,nextMode,!!g.plus,g.id),'a-plain'));
     if(!g.result)header.append(button('结束',()=>{confirmLeave=!confirmLeave;render();},'a-plain'));
     if(confirmLeave&&!g.result) {
       const alert=el('div','a-warning');alert.append(line('结束后双方都无法继续本局，不结算奖惩。回游乐场可以保留进度。'),
@@ -479,7 +481,7 @@ function mountArcade(token,onState) {
       const prize=g.result.continuation?'续营排名 · 首次奖励已发':`小窝 +${g.result.stars} ✦`+(g.result.coins?` · 惊喜币 +${g.result.coins}`:'');
       result.append(el('small','',`第 ${g.id} 局 · ${prize}`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why));
       if(renew)result.append(marketContinuation(g,names,n=>act('extend',n)));
-      const again=row(button(renew?'重新开局（覆盖本局）':'再来一局',()=>act('start',market||g.kind==='mine'?[g.kind,g.mode,false,g.world??(market?'island':'valley')]:[g.kind,g.mode,!!g.plus]),'a-plain'));
+      const again=row(button(renew?'重新开局（覆盖本局）':'再来一局',()=>act('start',market||g.kind==='mine'?[g.kind,nextMode,false,g.world??(market?'island':'valley')]:[g.kind,g.mode,!!g.plus]),'a-plain'));
       if(!g.result.continuation)again.append(button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary'));
       result.append(again);
       if(g.result.supply!=null)result.prepend(el('strong','',`宠物背包 · ${Companions.goods[g.result.supply][0]} +1`));

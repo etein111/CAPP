@@ -6,7 +6,7 @@ const code=['market-worlds.js','market.js','calico-games.js'].map(f=>readFileSyn
 let seed=19;
 const rng=Object.create(Math);rng.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);
 const {Market,CalicoGames:C}=vm.runInNewContext(code+';({Market,CalicoGames})',{Math:rng});
-function start(room='pair',world='island',level='smart',days=12){
+function start(room='pair',world='island',level='smart',days=40){
   const g=C.act(null,'cat',room,{op:'start',rev:0,world,level,days});
   if(g.waiting)C.act(g,'dog',room,{op:'join'});
   return g;
@@ -31,10 +31,10 @@ test('third player resolves partner cards, grants, insolvency and final standing
 });
 test('complete every world at both difficulties in both modes without peeking at the deck',()=>{
   const phases=new Set();
-  for(const {id} of Market.worlds)for(const room of ['cat','pair'])for(const level of ['easy','smart'])for(const days of [12,24,40]){
+  for(const {id} of Market.worlds)for(const room of ['cat','pair'])for(const level of ['easy','smart'])for(const days of [40,80,100]){
     const g=start(room,id,level,days),board=Market.forGame(g);
     for(let k=0;!g.result;k++){
-      assert.ok(k<1200);assert.ok(g.players[g.turn]);
+      assert.ok(k<days*g.players.length*7);assert.ok(g.players[g.turn]);
       if(g.players[g.turn]==='bot')phases.add(g.phase);
       const t=board.map[g.pos[g.actor]],p=g.turn;
       const choices={roll:'roll',walk:g.dice[0]+g.dice[1],buy:g.cash[p]>=t.price&&k%2?'buy':'auction',auction:'pass',station:'cash',rest:'end',offer:'no',draw:['draw',0],letter:['resolve',0]};
@@ -47,7 +47,7 @@ test('complete every world at both difficulties in both modes without peeking at
       if(g.phase==='draw')assert.ok(!('deck' in C.view(g)));
     }
     assert.ok(g.result.winner==='tie'||g.players[g.result.winner]);
-    if(!g.result.why.includes('清算'))assert.equal(g.step,g.players.length*days);
+    if(g.result.closed!=='bankrupt')assert.equal(g.step,g.players.length*days);
   }
   for(const phase of ['roll','walk','auction','draw','letter','buy','station','debt'])assert.ok(phases.has(phase),phase);
 });

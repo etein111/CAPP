@@ -267,7 +267,7 @@ const Arcade = (() => {
   PastryRules.install(gameTools);
   CafeRules.install(gameTools);
   function engine(g){return g.kind==='market'?Market.forGame(g).game:g.plus?advanced[g.kind]:games[g.kind];}
-  const modes={mine:[3,5,8,103,105,108,245,260,290],market:[24,12,40],gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6,7,8],boxes:[3,4,5],
+  const modes={mine:[3,5,8,103,105,108,245,260,290],market:Market.startDays,gomoku:[13,15,19],reversi:[6,8],memory:[4,5,6,7,8],boxes:[3,4,5],
     puzzle:[3,4,5],sketch:[2,4,6],code:[3,4,5],quiz:[5,9,11],rps:[3,5,9],cafe:[5,8,12],snacks:[1,3],auction:[6,9],four:[7,9]};
   const pools={
     prize:['今晚一起看的电影由你挑。','点播一首对方哼的歌。','下次见面的第一份甜点由你选。','收一条只夸你的语音。','给下一次视频约会选个主题。','获得一张睡前故事点播券。'],
@@ -388,7 +388,7 @@ const Arcade = (() => {
     switch (op) {
       case 'invite': {
         const [kind,mode,plus,world]=choiceFor(v),match=matches(s).find(m=>slot(m)===slot({kind,world})&&!m.result);
-        check(!match||match.mode===mode&&!!match.plus===plus,'请从正在玩的对局邀请对方。');
+        check(!match||(kind==='market'?Market.baseDays(match.mode):match.mode)===mode&&!!match.plus===plus,'请从正在玩的对局邀请对方。');
         check(s.invite?.status!=='pending'||s.invite.from===p,'先回应对方的邀请吧。');
         s.invite={id:s.rev+1,from:p,kind,mode,plus,world,match:match?.id||null,status:'pending'};
         break;
