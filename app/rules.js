@@ -359,8 +359,8 @@ const Arcade = (() => {
     check(typeof plus==='boolean'&&(!plus||Object.hasOwn(advanced,kind)));
     check(typeof kind==='string' && Object.prototype.hasOwnProperty.call(games,kind));
     check(mode===undefined || modes[kind].includes(mode));
-    check(world===undefined || (kind==='market' && Market.worlds.some(w=>w.id===world)),'地图不存在。');
-    return [kind,mode??modes[kind][0],plus,kind==='market'?(world??'island'):undefined];
+    check(world===undefined || (kind==='market' && Market.worlds.some(w=>w.id===world)) || (kind==='mine' && Mine.worlds.some(w=>w.id===world)),'地图不存在。');
+    return [kind,mode??modes[kind][0],plus,kind==='market'?(world??'island'):kind==='mine'?(world??'valley'):undefined];
   }
   function start(s,p,choice) {
     const [kind,mode,plus,world]=choiceFor(choice);
@@ -368,7 +368,7 @@ const Arcade = (() => {
     check(!previous || previous.result,'这款游戏已有进行中的对局，请直接继续。');
     const first=previous?1-previous.first:p;
     const g={id:++s.serial,kind,mode:mode??modes[kind][0],first,turn:first,notes:[],score:[0,0],result:null};
-    if(kind==='market')g.world=world??'island';
+    if(world)g.world=world;
     if(replayable.includes(kind))g.record=[];
     if(plus)g.plus=true;
     engine(g).init(g);foreground(s,g);

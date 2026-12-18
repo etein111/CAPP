@@ -27,7 +27,7 @@ POSES = {
     'cat': tuple('cat-' + s for s in ('work', 'game', *DAILY)) + SHARED_POSES,
     'dog': tuple('samoyed-' + s for s in ('calligraphy', 'school', *DAILY)) + SHARED_POSES,
 }
-FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','stickers.js','screenshot-stickers.js','stickers.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
+FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-scenes.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','stickers.js','screenshot-stickers.js','stickers.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
 FILES['/releases.js']=APP/'releases.js'
@@ -101,6 +101,7 @@ class Handler(BaseHTTPRequestHandler):
                 '/api/calico','/api/calico/game'):
             changed(self.server)
         self.send_response(code);self.send_header('Content-Type',mime)
+        if self.path=='/api/play':self.send_header('X-Play-Time',str(time.time_ns()//1_000_000))
         if code!=304:self.send_header('Content-Length',str(len(body)))
         if cookie:self.send_header('Set-Cookie',cookie)
         if etag:self.send_header('ETag',etag)
@@ -320,7 +321,7 @@ class Handler(BaseHTTPRequestHandler):
         if write and new_action and 'position' not in data:
             notifications.notify(self.server,me,'status',action)
         self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,
-                                   'chat':summary,'readReleases':read,**pair}).encode())
+                                   'chat':summary,'readReleases':read,'mineAim':self.server.mine_aim,**pair}).encode())
     def log_message(self,*args):pass
 
 def changed(server):
@@ -334,6 +335,7 @@ def create(host,port,dbfile,*,managed=False):
     server=AppServer((host,port),Handler);server.db=dbfile
     server.push_slots=threading.BoundedSemaphore(3)
     server.activities={pose.split('-')[1] for poses in POSES.values() for pose in poses}
+    server.mine_aim=None
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()

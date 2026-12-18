@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import sqlite3
 import tempfile
+import time
 import threading
 import unittest
 
@@ -285,8 +286,8 @@ class ArcadeTest(unittest.TestCase):
         for stage in range(1, 4):
             self.assertEqual(self.g['round'], stage)
             self.assertEqual(self.call(1)['game'], self.g)
-            self.fixture(rocks=[dict(id=i, k=3, x=200, y=160+60*i) for i in range(5)])
-            for _ in range(5):
+            self.fixture(rocks=[dict(id=i, k=3, x=200, y=135+45*i) for i in range(8)])
+            for _ in range(8):
                 self.move([0, -1])
             if stage < 3:
                 self.move('ready')
@@ -329,7 +330,7 @@ class ArcadeTest(unittest.TestCase):
         self.move(3)
         self.move('ready')
         self.assertEqual(self.g['turn'], 1)
-        self.assertEqual(self.g['left'], [5, 6])
+        self.assertEqual(self.g['left'], [10, 11])
         self.assertEqual(self.g['gear'][1][2:], [1, 0, 0])
         self.assertEqual(self.g['gear'][0][3], 1)
         self.fixture(rocks=[dict(id=0, k=1, x=200, y=330)])
@@ -338,7 +339,7 @@ class ArcadeTest(unittest.TestCase):
         self.move('ready')
         self.move('ready')
         self.fixture(rocks=[dict(id=0, k=1, x=200, y=330)])
-        for _ in range(10):
+        for _ in range(20):
             self.move([72, -1])
         self.finished(1)
 
@@ -352,7 +353,7 @@ class ArcadeTest(unittest.TestCase):
         self.move(['buy',5])
         self.call(0,purchase,409)
         self.call(0,self.command('move',['buy',5]),400)
-        self.assertEqual((self.g['coins'],self.g['turn'],self.g['left']),([2,5],0,[5,5]))
+        self.assertEqual((self.g['coins'],self.g['turn'],self.g['left']),([2,5],0,[10,10]))
         self.assertEqual(self.call(1)['game'],self.g)
         self.move([0,5])
         self.assertEqual((self.g['gear'][0][5],self.g['last']['points']),(0,200))
@@ -365,7 +366,7 @@ class ArcadeTest(unittest.TestCase):
 
     def test_mine_rebound_and_auto_unlock_on_last_hook(self):
         self.start('mine')
-        self.fixture(left=[1,0],double=[True,False],chain=[2,0],coins=[6,5],
+        self.fixture(left=[1,0],double=[True,False],chain=[2,0],coins=[6,5],gain=[0,600],score=[0,600],
                      rocks=[dict(id=0,k=6,x=200,y=300)])
         self.move(['buy',7])
         self.move([0,-1])
@@ -377,7 +378,7 @@ class ArcadeTest(unittest.TestCase):
         self.move([0,-1])
         self.assertTrue(self.g['key'])
         self.assertEqual(self.g['gear'][0][6],0)
-        self.assertEqual(self.g['score'],[920,0])
+        self.assertEqual(self.g['score'],[920,600])
         self.assertEqual(self.g['phase'],'camp')
 
     def test_mine_race_private_orders_and_extension_limit(self):
@@ -385,7 +386,7 @@ class ArcadeTest(unittest.TestCase):
         self.fixture(coins=[24,5],rocks=[dict(id=i,k=k,x=200,y=160+60*i)
                                         for i,k in enumerate([0,1,1,3,3])])
         self.move(['buy',4])
-        self.assertEqual(self.g['left'],[6,5])
+        self.assertEqual(self.g['left'],[11,10])
         self.call(0,self.command('move',['buy',4]),400)
         self.move(['buy',8])
         self.call(0,self.command('move',['buy',8]),400)
@@ -395,7 +396,7 @@ class ArcadeTest(unittest.TestCase):
         self.assertEqual(self.g['last']['points'],370)
         self.assertEqual(self.g['coins'],[18,9])
         self.move('ready');self.move(4);self.move('ready')
-        self.assertEqual(self.g['left'],[6,5])
+        self.assertEqual(self.g['left'],[11,10])
         self.move([72,-1])
         self.call(0,self.command('move',['buy',4]),400)
         self.assertEqual(self.call(1)['game'],self.g)
@@ -403,10 +404,42 @@ class ArcadeTest(unittest.TestCase):
     def test_mine_out_of_hooks(self):
         self.start('mine')
         self.fixture(rocks=[dict(id=0, k=1, x=200, y=330)])
-        for _ in range(10):
+        for _ in range(20):
             self.move([72, -1])
         self.finished('miss')
         self.assertEqual(self.g['result']['stars'], 2)
+
+    def test_mine_moving_catch_uses_tap_time_and_shared_aim(self):
+        self.start(['mine',3,False,'sea'])
+        self.assertEqual(self.g['left'],[10,10])
+        self.assertEqual({r['k'] for r in self.g['rocks'] if 'fly' in r},{12,13,14})
+        cue=dict(self.command('mineAim',32),casts=0)
+        self.call(1,cue,409)
+        self.call(0,dict(cue,v=73),400)
+        self.call(0,cue)
+        self.assertEqual(self.call(1)['rev'],self.state['rev'])
+        at=int(time.time()*1000)-1200
+        fish=dict(id=1,k=12,x=200,y=202,fly=dict(speed=.001,phase=0,rx=150,ry=18,orbit=False))
+        self.fixture(rocks=[fish,dict(id=2,k=0,x=200,y=360)],resumeAt=at,fishing=[1,0])
+        self.call(0,self.command('move',[0,-1,at-6000]),400)
+        self.move([0,-1,at])
+        self.assertEqual(self.g['last']['taken'][0]['x'],200)
+        self.assertEqual(self.g['last']['points'],260)
+        self.assertEqual([r['id'] for r in self.g['rocks']],[2])
+        self.assertEqual(self.call(1)['game'],self.g)
+        self.call(0,cue,409)
+
+    def test_mine_route_invitation_and_star_gate(self):
+        self.call(0,self.command('start',['mine',3,False,'invalid']),400)
+        self.send('invite',['mine',103,False,'space'])
+        self.send('accept',self.state['invite']['id'],1)
+        self.assertEqual(self.g['world'],'space')
+        self.assertEqual({r['k'] for r in self.g['rocks'] if 'fly' in r},{15,16,17})
+        self.fixture(rocks=[dict(id=0,k=15,x=205,y=200)])
+        self.move([0,-1])
+        self.assertEqual(self.g['last']['points'],295)
+        self.move('ready');self.move('ready')
+        self.assertEqual({r['k'] for r in self.g['rocks'] if 'fly' in r},{10,11})
 
     def test_market_worlds_keep_separate_turns_and_decks(self):
         self.start('market')

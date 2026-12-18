@@ -214,6 +214,10 @@ function mountArcadeAudio(area) {
       case 'tick':tap(0,697,.11);break;
       case 'dial':tap(0,280,.18);rustle(.022,2250,.052,.16);tap(.04,610,.12);break;
       case 'magic':bells([784,988,1175,1568],.055);break;
+      case 'haul':tap(0,550,.28);bells([784,1175,1568],.07);break;
+      case 'splash':tone(0,340,.18,.24,1080);tone(.09,630,.16,.19,1570);bells([880,1319],.12);break;
+      case 'orbit':tone(0,415,.26,.21,1661);bells([659,988,1319,1976],.065);break;
+      case 'empty':rustle(0,310,.13,.4);tone(0,320,.19,.28,128);tone(.13,190,.23,.21,84);break;
       case 'miss':tone(0,390,.15,.13,285);tone(.13,294,.16,.11,196);break;
       case 'scan':tone(0,440,.27,.09,1175);tone(.27,1175,.16,.08,880);break;
       case 'cook':rustle(0,1300,.22,.16);tap(.15,444,.14);bells([659,988],.19);break;
@@ -265,8 +269,10 @@ function mountArcadeAudio(area) {
         if(g.last && prev.casts!==g.casts){
           const {down,total}=Mine.timing(g.last);
           delay=reduce?0:total/1000;
-          effect('slide');effect('lock',reduce?0:down/1000);
-          if(g.last.points)effect(g.last.points>=250?'pair':'coin',delay);
+          const k=g.last.taken[0]?.k;
+          if(!reduce)effect('slide');
+          effect(k==null?'empty':k>=15?'orbit':k>=12?'splash':'haul',reduce?0:down/1000);
+          if(g.last.points)effect(g.last.points>=250?'pair':'coin',reduce ? .28 : delay);
         }else effect(g.phase!==prev.phase?'start':g.turn===prev.turn?'coin':'lock');
         break;
       case 'memory':

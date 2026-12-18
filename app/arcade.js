@@ -8,7 +8,19 @@ function mountArcade(token,onState) {
   let selectedKind,selectedMode,s,raw,pair,me,names,view='lobby',category='全部',handoff=false,confirmLeave=false;
   let pending=false,reading=false,refreshQueued=false,focusTable=false,cardSection='约定',lastRole;
   const drafts={};
-  let plus=false,selectedWorld='island';
+  let plus=false,selectedWorld='island',mineWorld='valley',mineOffset=0;
+  let clockSample=0,clockRtt=Infinity,aimSending=false,nextAim=null;
+  async function shareAim(g,angle){
+    nextAim={op:'mineAim',id:g.id,casts:g.casts,rev:s.rev,v:angle};
+    if(aimSending)return;
+    aimSending=true;
+    // Only the newest slider release matters while an earlier one is in flight.
+    while(nextAim){
+      const cue=nextAim;nextAim=null;
+      await request(cue).catch(()=>{});
+    }
+    aimSending=false;
+  }
   const newTables={memory:PastryView,code:LockView,cafe:CafeView};
   function drawGame(ctx){
     const table=newTables[ctx.g.kind];
@@ -45,8 +57,17 @@ function mountArcade(token,onState) {
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),10000);
     try {
+      const sent=Date.now();
       const res=await fetch('/api/play',{method:cmd?'POST':'GET',headers,cache:'no-store',
         signal:controller.signal,body:cmd?JSON.stringify(cmd):undefined});
+      if(res.headers.has('X-Play-Time')&&res.ok){
+        const received=Date.now(),rtt=received-sent;
+        // Don't let a slow request jump both the hook and the moving targets.
+        if(rtt>=0&&(rtt<=clockRtt||received-clockSample>30000||received<clockSample)){
+          mineOffset=Math.round(Number(res.headers.get('X-Play-Time'))-(sent+received)/2);
+          clockSample=received;clockRtt=rtt;
+        }
+      }
       if(res.status===204)return null;
       if(res.status===503)throw Error('双人游乐场尚未启动，请使用小窝的 Python 3.11 虚拟环境。');
       if(!res.ok) {
@@ -160,6 +181,7 @@ function mountArcade(token,onState) {
   function resume(g) {
     selectedKind=g.kind;
     if(g.kind==='market')selectedWorld=g.world??'island';
+    if(g.kind==='mine')mineWorld=g.world??'valley';
     if(offline){
       // Shared-phone views must be rebuilt for this game's next player.
       s=localView();
@@ -239,6 +261,7 @@ function mountArcade(token,onState) {
   const chatInvite=document.getElementById('chat-invite');
   let inviteKey='',dismissed='',wantInvite=location.hash==='#invite';
   function modeLabel(kind,n){
+    if(kind==='mine')return `${n>100?'竞赛':'合作'} · ${n%100} 层`;
     return kind==='memory'?PastryRules.dimensions(n).join('×'):`${n} ${modeUnit(kind)}`;
   }
   function modeUnit(kind){
@@ -252,7 +275,7 @@ function mountArcade(token,onState) {
     dismissed=inviteKey;inviteNote.hidden=chatInvite.hidden=true;
     tab.click();resume(match);
   }
-  const inviteName=card=>catalog[card.kind][0]+(card.kind==='market'?' · '+Market.forGame(card).world.name:'');
+  const inviteName=card=>catalog[card.kind][0]+(card.kind==='market'?' · '+Market.forGame(card).world.name:card.kind==='mine'?' · '+Mine.world(card,1).name:'');
   function showInvite(card){
     const role=Number(pair.me==='dog'),mine=card.from===role;
     const {kind,mode,plus,status}=card,name=inviteName(card);
@@ -276,7 +299,7 @@ function mountArcade(token,onState) {
     const close=button(status==='pending'?'稍后再看':'关闭',()=>inviteDialog.close());
     if(status==='draft'){
       if(s.invite?.status==='pending')hint.textContent='发送后会替换上一份邀请。';
-      inviteDialog.append(action('发送邀请','invite',kind==='market'?[kind,mode,plus,card.world]:[kind,mode,plus],true),close);
+      inviteDialog.append(action('发送邀请','invite',card.world?[kind,mode,plus,card.world]:[kind,mode,plus],true),close);
     }else if(status==='pending'){
       if(offline)hint.textContent='本机体验：关闭后切换视角即可回应。';
       if(mine)inviteDialog.append(close,action('取消邀请','cancelInvite',card.id));
@@ -289,8 +312,8 @@ function mountArcade(token,onState) {
     if(!inviteDialog.open)inviteDialog.showModal();
   }
   function offer(kind,mode,plus,match=null){
-    const from=Number(pair.me==='dog'),card=s.invite,world=kind==='market'?selectedWorld:undefined;
-    if(card?.status==='pending'&&(card.from!==from||card.kind===kind&&card.mode===mode&&card.plus===plus&&(kind!=='market'||(card.world??'island')===world)))showInvite(card);
+    const from=Number(pair.me==='dog'),card=s.invite,world=kind==='market'?selectedWorld:kind==='mine'?mineWorld:undefined;
+    if(card?.status==='pending'&&(card.from!==from||card.kind===kind&&card.mode===mode&&card.plus===plus&&(!world||card.world===world)))showInvite(card);
     else showInvite({kind,mode,plus,world,from,match,status:'draft'});
   }
   function updateInvite(){
@@ -340,6 +363,13 @@ function mountArcade(token,onState) {
     const modes=[...Arcade.modes[kind]].sort((a,b)=>a-b);
     if(kind==='mine'){
       const race=selectedMode>100;
+      const routes=el('div','mn-routes');
+      for(const w of Mine.worlds){
+        const b=button('',()=>{mineWorld=w.id;render();});b.dataset.zone=w.id;
+        b.setAttribute('aria-pressed',String(w.id===mineWorld));
+        b.append(MineView.badge(w),el('strong','',w.name));routes.append(b);
+      }
+      pane.append(el('strong','','选择起点 · 每层换一个世界'),routes,line(Mine.world({world:mineWorld},1).hint));
       pane.append(controls(['合作闯关','淘金竞赛'],race?'淘金竞赛':'合作闯关',v=>{selectedMode=selectedMode%100+(v==='合作闯关'?0:100);render();}),
         controls(modes.filter(n=>n<100).map(n=>n+' 层'),selectedMode%100+' 层',v=>{selectedMode=parseInt(v)+(race?100:0);render();}));
     }else {
@@ -348,7 +378,7 @@ function mountArcade(token,onState) {
     }
     const hint=plus&&!['memory','cafe','code'].includes(kind)?Advanced.info[kind][0]:modeHint(kind,selectedMode);if(hint)pane.append(line(hint));
     pane.append(button('邀请一起玩',()=>offer(kind,selectedMode,plus),'a-primary'));
-    pane.append(button(offline?'同屏开一局':'直接开局',()=>act('start',[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-plain'));
+    pane.append(button(offline?'同屏开一局':'直接开局',()=>act('start',kind==='mine'?[kind,selectedMode,plus,mineWorld]:[kind,selectedMode,plus],offline?Number(pair.me==='dog'):me),'a-plain'));
     if(match)pane.append(button('查看上一局',()=>resume(match),'a-plain'));
     pane.append(line(cat==='合作'&&!(kind==='mine'&&selectedMode>100)?'成功抽双人约定。没过关也有 2 颗鼓励星。':'赢家抽奖励，另一位抽趣味惩罚。平局抽双人约定。'));
     area.append(back('玩法'),pane);
@@ -426,7 +456,7 @@ function mountArcade(token,onState) {
       const prize=g.result.continuation?'续营排名 · 首次奖励已发':`小窝 +${g.result.stars} ✦`+(g.result.coins?` · 惊喜币 +${g.result.coins}`:'');
       result.append(el('small','',`第 ${g.id} 局 · ${prize}`),el('h2','',outcome(g.result.winner)),el('div','',g.result.why));
       if(renew)result.append(marketContinuation(g,names,n=>act('extend',n)));
-      const again=row(button(renew?'重新开局（覆盖本局）':'再来一局',()=>act('start',market?[g.kind,g.mode,false,g.world??'island']:[g.kind,g.mode,!!g.plus]),'a-plain'));
+      const again=row(button(renew?'重新开局（覆盖本局）':'再来一局',()=>act('start',market||g.kind==='mine'?[g.kind,g.mode,false,g.world??(market?'island':'valley')]:[g.kind,g.mode,!!g.plus]),'a-plain'));
       if(!g.result.continuation)again.append(button('去拆奖惩卡',()=>{cardSection='约定';go('book');},'a-primary'));
       result.append(again);
       if(g.result.supply!=null)result.prepend(el('strong','',`宠物背包 · ${Companions.goods[g.result.supply][0]} +1`));
@@ -440,6 +470,11 @@ function mountArcade(token,onState) {
     const key=`${g.id}/${me}/${g.round||0}/${g.phase||''}/${g.turn}/${g.tries?.length||0}/${g.guesses?.length||0}`;
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
     const context={g,previous,pad,scorePanel:score,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound,offline};
+    if(g.kind==='mine'){
+      context.now=()=>Date.now()+mineOffset;
+      context.peerAngle=()=>pair.mineAim?.id===g.id&&pair.mineAim.casts===g.casts?pair.mineAim.angle:null;
+      if(!offline&&playable)context.shareAngle=angle=>shareAim(g,angle);
+    }
     if(casting||touring)context.onLand=()=>{
       if(g.result){render();return;}
       score.replaceWith(meeting(g));status.textContent=turnText(g);
