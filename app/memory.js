@@ -10,7 +10,17 @@ function mountMemory({token,store,avatar,pair,row}) {
   const tint=['rose','sage','gold','blue','lilac'];
   const plain=()=>({marks:{},likes:{},diaries:{},notes:{},pending:0,processed:0});
   let journal='日记',selectedDay='',question='',answer;
-  let fulfilled=[];
+  let fulfilled=[],petRows=[],petKey='';
+  window.addEventListener('pet-journal',({detail:c})=>{
+    const cards=c.cards.filter(x=>x.pinned),key=JSON.stringify([cards,c.pets.map(x=>x?.name)]);
+    if(key===petKey)return;petKey=key;
+    petRows=cards.map(x=>{
+      const names=(x.ids||[x.id]).map(i=>c.pets[i].name);
+      const row=entry({id:'paw-'+x.serial,sender:x.p?'dog':'cat',sentAt:x.at,text:x.text},null,'star');
+      return {...row,topics:['宠物',...names,x.kind],mood:'',event:names.join('和')+' · '+x.kind,milestone:true,petCard:x};
+    });
+    if(dialog.open&&!busy&&!sample&&!page&&tab!==4)render(true);
+  });
   window.addEventListener('life-journal',e=>{
     fulfilled=e.detail.slice().sort((a,b)=>b.done-a.done);
     if(dialog.open&&!busy&&!sample&&tab===3&&!page&&filter==='心愿')render(true);
@@ -204,10 +214,13 @@ function mountMemory({token,store,avatar,pair,row}) {
     function add(){
       more.remove();
       for(const r of items.slice(count,count+16)){
-        const b=button('',()=>context(r.id),'mem-result');
+        const b=button('',()=>{
+          if(!r.petCard)return context(r.id);
+          dialog.close();window.dispatchEvent(new CustomEvent('open-pet-card',{detail:r.petCard}));
+        },'mem-result');
         const body=el('div');
         const marker=r.star?'★ ':r.ai?'✦ ':'';
-        body.append(el('small','',`${marker}${name(r)} · ${date(r.sentAt)} ${time(r.sentAt)}${r.confirmed?' · 已确认喜好':''}${r.mood?' · '+r.mood:''}`));
+        body.append(el('small','',`${marker}${r.petCard?r.event:name(r)} · ${date(r.sentAt)} ${time(r.sentAt)}${r.confirmed?' · 已确认喜好':''}${r.mood?' · '+r.mood:''}`));
         if(eventMode&&r.event)body.append(el('strong','',r.event));
         if(!eventMode||r.event!==r.text){
           const text=el('span');writeMessage(text,(r.hasImage?'▧ 照片  ':'')+r.text.slice(0,102));body.append(text);
@@ -338,6 +351,7 @@ function mountMemory({token,store,avatar,pair,row}) {
   }
   function showTimeline(parent,model,rows){
     const groups={'特别的事':model.events,'收藏':rows.filter(r=>r.star),'照片':rows.filter(r=>r.hasImage),'全部':rows};
+    if(!sample&&(petRows.length||filter==='宠物'))groups.宠物=rows.filter(x=>x.petCard);
     if(!sample&&(fulfilled.length||filter==='心愿'))groups.心愿=fulfilled.filter(w=>
       (!days||w.done>=Date.now()-days*86400000)&&[w.title,w.detail,w.reflection].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
     tabs(parent,Object.keys(groups).map(k=>[k,k]),filter,k=>{filter=k;render(true);});
@@ -426,7 +440,7 @@ function mountMemory({token,store,avatar,pair,row}) {
     lookup();
   }
   function view(){
-    if(!indexed.length&&!(tab===3&&fulfilled.length)){
+    if(!indexed.length&&!petRows.length&&!(tab===3&&fulfilled.length)){
       const empty=el('section','mem-empty');
       empty.append(image('cat'),el('i','','✦'),image('dog'));
       main.append(empty,el('h3','',messages.length?'记忆暂时收起来了':'你们的第一颗星，等一句话'),
@@ -452,7 +466,11 @@ function mountMemory({token,store,avatar,pair,row}) {
     const content=el('div');main.append(content);
     function refresh(){
       const key=search.trim().toLowerCase(),cutoff=Date.now()-days*86400000;
-      const pool=tab<2?layers[scope]:indexed;
+      let pool=tab<2?layers[scope]:indexed;
+      if(!sample&&petRows.length&&tab!==2){
+        const pets=petRows.filter(r=>tab===3||scope!=='recent'||r.sentAt>=Date.now()-7*86400000);
+        pool=[...pool,...pets.map(x=>({...x,topics:x.topics.filter(t=>!muted.has(t))}))].sort((a,b)=>b.sentAt-a.sentAt);
+      }
       const rows=pool.filter(r=>(period.hidden||!days||r.sentAt>=cutoff)&&(!key||[r.text,r.event,r.mood,name(r),...r.topics].join(' ').toLowerCase().includes(key)));
       content.replaceChildren();
       if(!pool.length&&tab<2){
@@ -463,7 +481,7 @@ function mountMemory({token,store,avatar,pair,row}) {
       const model=build(rows,pair(),focus,expanded&&tab===0?64:14);
       if(focus&&!model.sources.get(focus)?.length)focus='';
       const count=el('div','mem-count');
-      count.append(el('span','',`${rows.length} 条对话`),el('span','',`${model.ranked.length} 个话题`),el('span','',`${model.events.length} 件特别的事`));
+      count.append(el('span','',`${rows.length} 条${rows.some(x=>x.petCard)?'记忆':'对话'}`),el('span','',`${model.ranked.length} 个话题`),el('span','',`${model.events.length} 件特别的事`));
       content.append(count);
       [showGraph,showCloud,showMoods,showTimeline][tab](content,model,rows);
     }

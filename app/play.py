@@ -4,6 +4,8 @@ from pathlib import Path
 import sqlite3
 import notifications
 import chat
+import pet_journal
+import memory
 
 try:
     import quickjs
@@ -26,6 +28,7 @@ function handlePlay(raw, role, action, talk) {
 
 
 def init(db):
+    pet_journal.init(db)
     db.execute('CREATE TABLE IF NOT EXISTS arcade (id INTEGER PRIMARY KEY CHECK(id=1), '
                'revision INTEGER NOT NULL, state TEXT NOT NULL)')
     db.execute("INSERT OR IGNORE INTO arcade VALUES(1,0,'')")
@@ -47,15 +50,28 @@ def request(handler, write):
     if not quickjs:
         return handler.reply(503, b'{"error":"engine"}')
     action = ''
+    letter = False
+    media = story = None
     if write:
         try:
             size = int(handler.headers.get('Content-Length', '0'))
-            if not 1 <= size <= 180_000:
+            if not 1 <= size <= 1_300_000:
                 return handler.reply(413)
             data = json.loads(handler.rfile.read(size))
             if not isinstance(data, dict) or type(data.get('rev')) is not int:
                 raise ValueError
+            v = data.get('v') if data.get('op') == 'companion' else None
+            if isinstance(v,list) and v:
+                letter = v[0]=='letter'
+                if letter and len(v)>4 and v[4] is not None:
+                    media = pet_journal.attachment(v,data['rev'])
+                if v[0]=='saveDay' and len(v)==3 and v[2]=='ai':
+                    story=pet_journal.diary(handler.server,data)
+            if size>180_000 and not media:
+                return handler.reply(413)
             action = json.dumps(data, allow_nan=False)
+        except memory.Problem as e:
+            return handler.reply(e.status,json.dumps({'error':e.text}).encode())
         except (ValueError, RecursionError):
             return handler.reply(400)
     with sqlite3.connect(handler.server.db) as db:
@@ -85,6 +101,14 @@ def request(handler, write):
         else:
             body, code = reply['view'], 200
             if write:
+                if letter:
+                    pet_journal.persist(db,media,reply['raw'])
+                if story:
+                    saved=json.loads(reply['raw'])
+                    for state in (saved,body):
+                        state['companions']['cards'][0].update(text=story,ai=True)
+                        state['companions']['log'][0]['text']='AI 爪印日记收好啦'
+                    reply['raw']=json.dumps(saved,ensure_ascii=False)
                 db.execute('UPDATE arcade SET revision=?,state=? WHERE id=1',
                            (body['rev'], reply['raw']))
     if write and code==200 and data.get('op')=='invite':

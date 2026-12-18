@@ -34,7 +34,7 @@ FILES['/releases.js']=APP/'releases.js'
 FILES['/markdown-it.js']=APP/'markdown-it.js'
 for f in ('calico.js','calico-games.js','calico.css','together.js','duet.js','station.js','station-view.js','station.css','station.webp','treasures.webp','bubble-stamps.svg',
           'memory.css','memory.js','memory-graph.js','memory-index.js',
-          'companions.js','companion-art.js','companion-crayon.webp','companion-room.js','companion-view.js','companions.css',
+          'companions.js','companion-art.js','companion-crayon.webp','companion-room.js','companion-view.js','pet-studio.js','pet-training.js','companions.css',
           'pastry-rules.js','pastry-view.js','pastry.css','lock-view.js','lock.css',
           'cafe-rules.js','cafe-scene.js','cafe-scene.css','cafe-view.js','cafe.css',
           'extensions.js','advanced.js','arcade-teatime.webp',
@@ -148,6 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith('/api/stickers'):return stickers.request(self,False)
         if path in ('/api/calico','/api/calico/game'):return calico.request(self,False)
         if path=='/api/memory':return memory.request(self,False)
+        if path.startswith('/api/pet-media/'):return play.pet_journal.read(self)
         if path=='/api/play':return play.request(self,False)
         if path=='/api/status':return self.status(False)
         if path.startswith('/api/messages'):return self.messages(False)
@@ -344,6 +345,7 @@ def create(host,port,dbfile,*,managed=False):
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()
+    server.pet_diary_lock=threading.Lock()
     server.calico_lock=threading.Lock()
     server.calico_running=False
     server.sticker_importer=stickers.Importer()

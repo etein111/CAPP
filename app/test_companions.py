@@ -97,3 +97,89 @@ class CompanionTest(unittest.TestCase):
         released=self.act('lead',1,[3,32,78],role='dog')['companions']
         self.assertEqual(released['walk'],[False,False])
         self.assertEqual(released['pets'][1]['stay']['point'],[3,32,78])
+
+    def test_shared_trips_relay_and_once_only_rewards(self):
+        self.act('adopt',0,'米糕');self.act('adopt',1,'糯米')
+        self.act('invitePet',0,0)
+        self.act('joinPet',0,0,expect=400)
+        self.act('explore',0,0,None,False,expect=400)
+        duo=self.act('joinPet',0,0,role='dog')['companions']
+        self.assertTrue(duo['cards'][0]['family'])
+        self.assertEqual(duo['bag'][2],3)
+        self.act('joinPet',0,0,role='dog',expect=400)
+        self.act('invitePet',0,1,expect=400)
+        self.act('pairPets',0,1,0)
+        self.act('pairPets',1,0,0,expect=400)
+        self.act('explore',0,0,1,False,expect=400)
+        self.act('pairPets',1,0,2)
+        c=self.act('explore',0,0,1,True)['companions']
+        trip=c['pets'][0]['trip'];key=trip['serial']
+        self.assertEqual(trip,c['pets'][1]['trip'])
+        self.act('detour',1,key,1,role='dog')
+        self.act('detour',0,key,0,expect=400)
+        self.act('feed',0,expect=400)
+        self.act('collect',1,key,expect=400)
+        with sqlite3.connect(self.path) as db:
+            state=json.loads(db.execute('select state from arcade').fetchone()[0])
+            for pet in state['companions']['pets'][:2]:
+                self.assertEqual(pet['trip']['choice'],1)
+                pet['trip']['end']-=60001
+            db.execute('update arcade set state=?',(json.dumps(state),))
+        got=self.act('collect',1,key,role='dog')['companions']
+        self.assertGreaterEqual(sum(got['bag']),sum(c['bag'])+2)
+        self.assertEqual(got['cards'][0]['ids'],[0,1])
+        for pet in got['pets'][:2]:
+            self.assertNotIn('trip',pet);self.assertEqual(pet['destinations'],[0])
+        self.act('collect',0,key,expect=400)
+        self.assertTrue(self.act('pin',0,got['cards'][0]['serial'])['companions']['cards'][0]['pinned'])
+
+    def test_postbox_attachment_auth_and_diary_privacy(self):
+        import base64, http.client, io
+        from unittest.mock import patch
+        from PIL import Image
+        def get(role,serial,status):
+            conn=http.client.HTTPConnection(*self.app.server_address,timeout=3)
+            try:
+                conn.request('GET','/api/pet-media/'+str(serial),headers={'Authorization':'Bearer '+self.app.tokens.get(role,'no')})
+                res=conn.getresponse();self.assertEqual(res.status,status);return res.read()
+            finally:
+                conn.close()
+        self.act('adopt',2,'幼崽')
+        data=io.BytesIO();Image.new('RGB',(800,640)).save(data,format='JPEG')
+        src='data:'+'image/jpeg;base64,'+base64.b64encode(data.getvalue()).decode()
+        self.act('letter',2,'秘密',1,'photo:1',expect=400)
+        self.act('letter',2,'秘密',1,'data:audio/webm;base64,AA==',expect=400)
+        sent=self.act('letter',2,'秘密',1,src)
+        rev=sent['rev'];msg=sent['companions']['post'][0]
+        self.assertEqual(msg['media'],'photo:'+str(rev))
+        get('invalid',rev,401);get('dog',rev,404)
+        self.assertEqual(Image.open(io.BytesIO(get('cat',rev,200))).size,(480,384))
+        self.assertNotIn('text',self.call('dog','/api/play')['companions']['post'][0])
+        self.act('openLetter',2,msg['serial'],expect=400)
+        opened=self.act('openLetter',2,msg['serial'],role='dog')['companions']
+        self.assertEqual(opened['bag'][1],2);get('dog',rev,200)
+        self.act('openLetter',2,msg['serial'],role='dog',expect=400)
+        clip=bytes.fromhex('1a45dfa3')+b'test'
+        voice=self.act('letter',2,'',None,'data:audio/webm;base64,'+base64.b64encode(clip).decode(),role='dog')
+        self.assertEqual(get('dog',voice['rev'],200),clip)
+        with patch('memory.api_key',return_value='mock'),patch('memory.complete',return_value={'text':'我送了封信。'}) as complete:
+            saved=self.act('saveDay',2,'ai')['companions']['cards'][0]
+            self.assertTrue(saved['ai']);self.assertEqual(saved['text'],'我送了封信。')
+            self.assertNotIn('秘密',repr(complete.call_args));self.assertNotIn('base64',repr(complete.call_args))
+            self.act('saveDay',2,'ai',expect=400);complete.assert_called_once()
+        self.act('adopt',3,'棉花');self.act('pet',3)
+        with patch('memory.api_key',return_value=''):
+            self.assertIn('我是棉花',self.act('saveDay',3,'ai')['companions']['cards'][0]['text'])
+
+    def test_training_gear_and_loot(self):
+        self.act('adopt',0,'米糕')
+        self.act('train',0,8,[0,1],expect=400)
+        self.act('perform',0,8,expect=400)
+        for role in ['cat','dog']:
+            c=self.act('train',0,8,[0,1]*4,role=role)['companions'];self.assertEqual(c['pets'][0]['skills'][8],1)
+        self.act('perform',0,8)
+        a=self.act('decorate',0,0,1);b=self.act('decorate',0,0,2)
+        self.assertEqual(a['stars'],b['stars'])
+        self.act('refill',0);self.act('refill',0,expect=400)
+        self.act('wear',0,5,expect=400)
+        c=self.act('surprise',0)['companions'];self.assertIn(c['pets'][0]['style'],c['styles'])

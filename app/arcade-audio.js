@@ -55,8 +55,9 @@ function mountArcadeAudio(area) {
   }
 
   // iOS requires creation/resume inside the tap, before the first network await.
+  const inNursery=()=>!!document.getElementById('cp-home')?.open&&!document.hidden&&!away;
   function activate() {
-    if(!visible())return;
+    if(!visible()&&!inNursery())return;
     if(Context&&(volume('effects')||volume('music'))) {
       try {
         if(ctx?.state==='closed'){
@@ -153,6 +154,7 @@ function mountArcadeAudio(area) {
     visibility();
   }
   function recover(){
+    if(inNursery()&&ctx?.state!=='running'){activate();return}
     if(visible()&&(ctx?.state!=='running'||failed||(!playing&&!loading)))activate();
   }
   document.addEventListener('click',recover,true);
@@ -164,7 +166,7 @@ function mountArcadeAudio(area) {
 
   // Short pitched transients plus filtered noise for physical contact and paper.
   function effect(type,delay=0,count=1) {
-    if(!visible()||!volume('effects')||ctx?.state!=='running'||!fx)return;
+    if(!(visible()||inNursery())||!volume('effects')||ctx?.state!=='running'||!fx)return;
     const t=ctx.currentTime+delay;
     function sound(src,node,offset,length,level) {
       const gain=ctx.createGain(),start=t+offset;

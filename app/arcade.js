@@ -55,7 +55,7 @@ function mountArcade(token,onState) {
     if(!cmd && s)headers['X-Play-Revision']=String(s.rev);
     if(cmd)headers['Content-Type']='application/json';
     const controller=new AbortController();
-    const timeout=setTimeout(()=>controller.abort(),10000);
+    const timeout=setTimeout(()=>controller.abort(),cmd?.op==='companion'&&cmd.v[0]==='saveDay'?60000:10000);
     try {
       const sent=Date.now();
       const res=await fetch('/api/play',{method:cmd?'POST':'GET',headers,cache:'no-store',
