@@ -7,7 +7,7 @@ function meadowStage(api){
   const meter=el('div','wo-meter'),caption=el('span'),counter=el('b'),bar=el('progress');bar.max=1;
   const view=el('div','wo-view');view.append(canvas);meter.append(caption,counter,bar);root.append(view,meter);root.hidden=true;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let full,sample,scene,index,current,raf,stamp=0,prize,background;
+  let meadow,soil,full,sample,scene,index,current,raf,stamp=0,prize,background;
   function sprite(src,x,y,size,rot=0,flip=false,scale=1,opacity=1){
     if(!src)return;c.save();c.globalAlpha=opacity;c.translate(x,y);c.rotate(rot);c.scale(flip?-1:1,scale);
     c.drawImage(src,-size/2,-size,size,size);c.restore();
@@ -20,6 +20,12 @@ function meadowStage(api){
     }c.fill();
   }
   function cover(k){
+    if(full&&scene==='farm'){
+      c.drawImage(meadow??=WorldArt.farmView(),0,0);
+      const tint={night:'#25296066',dusk:'#ff934333',rain:'#36467744',snow:'#ffffff52'}[api.sky()];
+      if(tint){c.fillStyle=tint;c.fillRect(0,0,800,520);}
+      return;
+    }
     const src=k<4?images.outdoors:images.workshops;
     if(!src){
       c.fillStyle=['#c5e298','#c5e298','#bbdf95','#95d6df','#ffdfa8','#eec592','#f7eba7','#ffc9b7'][k];
@@ -80,11 +86,11 @@ function meadowStage(api){
       actor(89,369,171);
       w.plots.forEach((f,i)=>{
         const x=264+i%3*208,y=i<3?279:466,ready=f&&f.ready<=now;
-        oval(x,y-18,88,15,'#39220a4a');sprite(model('bed'),x,y,206);
+        c.drawImage(soil??=WorldArt.tilled(),x-92,y-128,184,126);
         if(!f)return;
         const growth=Math.min(1,(now-f.at)/(f.ready-f.at));
-        for(const dx of [-38,38])sprite(item(ready?H.crops[f.crop][0]:'幼苗'),x+dx,y-72,ready?99:58+growth*30,.06*Math.sin(t/450+i));
-        if(ready)shine(x,y-161,13+bob);
+        for(const dx of [-38,38])sprite(item(ready?H.crops[f.crop][0]:'幼苗'),x+dx,y-31,ready?99:58+growth*30,.06*Math.sin(t/450+i));
+        if(ready)shine(x,y-122,13+bob);
         else if(f.water!==null)sprite(item('水壶'),x+64,y-44,55);
       });
     }else if(scene==='wood'){

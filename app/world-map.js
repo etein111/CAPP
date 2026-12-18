@@ -201,7 +201,7 @@ const LittleMap=(()=>{
     const grove=[];
     for(let i=0;i<54;i++)grove.push([i%27*84+(i<27?0:38),i<27?140+i%3*18:219+i%4*10,142+i%4*12,i%4===0?1:2]);
     for(const x of [23,657,1430,2140])for(let i=0;i<8;i++)if(i!==3&&i!==4&&!((x===657||x===23)&&i>=5&&i<=6))grove.push([x+(i%2)*20,294+i*94,114+i%3*17,i%3]);
-    for(const x of [232,469,711,807,1264,1340,1530,1960,2060])grove.push([x,980+Math.sin(x)*21,125,Math.floor(x/23)%3]);
+    for(const x of [232,1264,1340,1530,1960,2060])grove.push([x,980+Math.sin(x)*21,125,Math.floor(x/23)%3]);
     const visible=(x,y,size)=>px(x+size/2)>-2&&px(x-size/2)<w+2&&py(y)>-2&&py(y-size)<h+2;
     function frame(t){
       if(disposed)return;
@@ -228,7 +228,7 @@ const LittleMap=(()=>{
         const behind=actors.some(a=>(a.p===me||peerKey)&&Math.abs(a.xy[0]-x)<size*.55&&a.xy[1]<y&&a.xy[1]>y-size);
         add(snow?detail(7):i===2?model('oak'):detail(i===1?8:9),x,y,size,size*1.06,y,false,behind ? .38 : 1);
       }
-      for(const [x,y] of [[880,496],[1190,490],[1382,845],[1527,407],[1875,392],[1970,662],[102,924],[547,920],[914,1100]])if(visible(x,y,107))add(detail(y>1050?11:x%2?4:10),x,y,107,88);
+      for(const [x,y] of [[880,496],[1190,490],[1382,845],[1527,407],[1875,392],[1970,662],[102,899],[547,899],[914,1100]])if(visible(x,y,107))add(detail(y>1050?11:x%2?4:10),x,y,107,88);
       for(const x of [271,638,1447,1846,2036])if(visible(x,1139,104))add(detail(11),x,1135+Math.sin(t/750+x)*4,94,88,1);
       for(const x of [665,1420,1675,1910])for(const y of [538,693])if(visible(x,y,91))add(detail(5),x,y,80,91);
       for(const x of [883,1278])add(detail(6),x,574,86,78,574,x===883);
@@ -250,10 +250,10 @@ const LittleMap=(()=>{
       }
       plots.forEach(([x,y],i)=>{
         if(!visible(x,y,160))return;
-        const f=world.plots[i];add(model('bed'),x,y,154,116,1);
+        const f=world.plots[i];add(cached('tilled',WorldArt.tilled),x,y,154,116,1);
         if(f){
           const mature=f.ready<=now,stage=mature?3:now-f.at>(f.ready-f.at)/2?2:1;
-          for(const n of [-1,0,1])add(item(mature?Homestead.crops[f.crop][0]:'幼苗'),x+n*40,y-60+Math.sin(t/500+i+n)*2,stage*12+19,stage*12+19,2);
+          for(const n of [-1,0,1])add(item(mature?Homestead.crops[f.crop][0]:'幼苗'),x+n*40,y-42+Math.sin(t/500+i+n)*2,stage*12+25,stage*12+25,2);
           if(!overview&&z>.37)pin('plot'+i,mature?'收获':f.water===null?'浇水':Math.ceil((f.ready-now)/1000)+'s',x,y-93,'grow',()=>field(i));
         }
       });
