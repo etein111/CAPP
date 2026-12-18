@@ -12,6 +12,8 @@ from urllib.parse import urlsplit
 
 import chat
 import deployment
+import memory_context
+import morning
 
 MODEL = 'deepseek-flash'
 MOODS = ('开心', '期待', '想念', '安心', '疲惫', '难过', '紧张', '生气')
@@ -30,6 +32,8 @@ class Problem(Exception):
 
 
 def init(db):
+    memory_context.init(db)
+    morning.init(db)
     db.execute('''CREATE TABLE IF NOT EXISTS memory_marks (
         id INTEGER PRIMARY KEY REFERENCES messages(id),
         mark TEXT NOT NULL CHECK(mark IN ('star','hide')))''')
@@ -180,7 +184,8 @@ def organize(db, server, automatic=False):
 
 
 def snapshot(db):
-    return dict(ready=bool(api_key()), pending=db.execute('SELECT count(*) '+PENDING).fetchone()[0],
+    return dict(ready=bool(api_key()), access=memory_context.access(db), papers=morning.archive(db),
+                pending=db.execute('SELECT count(*) '+PENDING).fetchone()[0],
                 auto=[r[0] for r in db.execute('SELECT role FROM memory_auto')],
                 likes=dict(db.execute('SELECT id,selected FROM memory_likes')),
                 diaries={d:dict(text=b,ids=json.loads(s)) for d,b,s in db.execute(
@@ -196,6 +201,14 @@ def enabled(db):
 
 
 def change(db, server, cmd, role):
+    if cmd in ({'op':'connect'},{'op':'disconnect'}):
+        with db:
+            if cmd['op']=='connect':
+                db.execute('INSERT OR IGNORE INTO memory_access VALUES(?)',(role,))
+            else:
+                db.execute('DELETE FROM memory_access WHERE role=?',(role,))
+                memory_context.invalidate(db)
+        return 0
     if cmd in ({'op':'enable'},{'op':'pause'}):
         with db:
             if cmd['op']=='enable':
@@ -213,6 +226,9 @@ def change(db, server, cmd, role):
                 db.execute('DELETE FROM memory_notes')
                 db.execute('DELETE FROM memory_diaries')
                 db.execute('DELETE FROM memory_auto')
+                db.execute('DELETE FROM memory_access')
+                db.execute('DELETE FROM morning_papers')
+                memory_context.invalidate(db)
         finally:
             server.memory_lock.release()
         return 0
@@ -233,7 +249,7 @@ def change(db, server, cmd, role):
             if cmd['op']=='hide':
                 db.execute('DELETE FROM memory_notes WHERE id=?',(i,))
                 db.execute('DELETE FROM memory_likes WHERE id=?',(i,))
-                db.execute('DELETE FROM memory_diaries WHERE EXISTS (SELECT 1 FROM json_each(sources) WHERE value=?)',(i,))
+                chat.forget_source(db,i)
     return 0
 
 
@@ -284,14 +300,18 @@ def compose(db,server,cmd,automatic=False):
         since=enabled(db) if automatic else 0
         if since is None:
             return
-        items=excerpts(db,cmd,since)
+        def evidence():
+            return morning.select(db,cmd['day'],since,filler_only) if automatic else excerpts(db,cmd,since)
+        items=evidence()
+        if automatic and not items:return
         if not items:
             raise Problem('去掉简单应答后，还没有可写进日记的文字。' if diary else '没有可供整理的文字。',400)
         key=api_key()
         if not key:
             raise Problem('还没有连接 DeepSeek。',503)
         try:
-            output=complete(key,{'question':question,'messages':items},STORY)
+            output=complete(key,{'day':cmd['day'],'messages':items},morning.PROMPT) if automatic else complete(
+                key,{'question':question,'messages':items},STORY)
             text,ids=output['text'],output['ids']
             allowed={m['id'] for m in items}
             if (not isinstance(text,str) or len(text)>300 or not isinstance(ids,list) or
@@ -300,18 +320,21 @@ def compose(db,server,cmd,automatic=False):
                 raise ValueError
             text=' '.join(text.split())
             text.encode()
+            if automatic:paper=morning.edition(output,items,text,ids,MOODS)
         except (ValueError,KeyError,TypeError,IndexError,RecursionError) as e:
             raise Problem('找不到有原话支持的回答，试试更具体的关键词。') from e
         except (OSError,http.client.HTTPException) as e:
             raise Problem('DeepSeek 暂时无法连接，仍可查看原话。') from e
         with db:
             db.execute('BEGIN IMMEDIATE')
-            if (automatic and enabled(db)!=since) or items!=excerpts(db,cmd,since):
+            if (automatic and enabled(db)!=since) or items!=evidence():
                 raise Problem('记忆有变化，请刷新后再试。',409)
             if diary:
                 # Invalidate on removal of ANY input, not just explicit citations.
-                db.execute('INSERT OR REPLACE INTO memory_diaries VALUES(?,?,?)',
-                           (cmd['day'],text,json.dumps([m['id'] for m in items])))
+                sources=json.dumps([m['id'] for m in items])
+                if automatic:morning.save(db,cmd['day'],paper,sources,since)
+                policy='IGNORE' if automatic else 'REPLACE'
+                db.execute(f'INSERT OR {policy} INTO memory_diaries VALUES(?,?,?)',(cmd['day'],text,sources))
         return dict(text=text,ids=ids)
     finally:
         server.memory_lock.release()
@@ -323,12 +346,14 @@ def hourly(server,changed):
             since=enabled(db)
             if since is None or not api_key():
                 return
-            if organize(db,server,automatic=True):
-                changed(server)
+            try:
+                if organize(db,server,automatic=True):changed(server)
+            except Problem:
+                print('本轮标注未完成，继续检查晨报。',flush=True)
             yesterday=(datetime.now(ZONE).date()-timedelta(days=1)).isoformat()
             cmd=dict(op='diary',day=yesterday)
-            if (not db.execute('SELECT 1 FROM memory_diaries WHERE day=?',(yesterday,)).fetchone()
-                    and excerpts(db,cmd,since) and compose(db,server,cmd,automatic=True)):
+            if (not db.execute('SELECT 1 FROM morning_papers WHERE day=?',(yesterday,)).fetchone()
+                    and compose(db,server,cmd,automatic=True)):
                 changed(server)
     except (Problem,sqlite3.Error,ValueError):
         print('记忆本轮未整理完成，下一轮会再检查。',flush=True)

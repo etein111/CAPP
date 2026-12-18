@@ -126,7 +126,7 @@ function mountMemory({token,store,avatar,pair,row}) {
       data=next;index();busy=false;answer=null;
       if(op==='hide'){page='';focus='';current=null;}
       if(op==='organize'||op==='clear')focus='';
-      render();notice.textContent=({hide:'已移出记忆，原消息还在。',star:'已收藏到时光轴。',reset:'记忆已更新。',clear:'已清除 AI 整理结果。',organize:`本次整理了 ${data.added} 条消息。`})[op]||'已保存。';
+      render();notice.textContent=({hide:'已移出记忆，关联小报已更新，原消息还在。',star:'已收藏到时光轴。',reset:'记忆已更新。',clear:'已清除 AI 整理结果。',organize:`本次整理了 ${data.added} 条消息。`})[op]||'已保存。';
     }catch(e){if(epoch===owner){busy=false;notice.textContent=token?e.message:'本机存储不可用，暂时没能保存。';}}
   }
   function context(id){
@@ -159,7 +159,7 @@ function mountMemory({token,store,avatar,pair,row}) {
       else {
         card.append(button(mark==='star'?'★ 取消收藏':'☆ 收藏到时光轴',()=>update(mark==='star'?'reset':'star',m.id),'mem-action'));
         if(m.text)card.append(button(data.likes[m.id]?'从喜好档案移除':'记到喜好档案',()=>update(data.likes[m.id]?'dismiss':'like',m.id),'mem-chip'));
-        destructive(card,'移出记忆','将从图谱、词云、心情和时光轴移除这条消息，并删除它的 AI 标注。原聊天会保留。',()=>update('hide',m.id));
+        destructive(card,'移出记忆','将从图谱、词云、心情和时光轴移除这条消息，并删除它的 AI 标注、关联日记和小报。原聊天会保留。',()=>update('hide',m.id));
       }
     }
     main.append(card);
@@ -171,7 +171,94 @@ function mountMemory({token,store,avatar,pair,row}) {
     }
     main.append(thread);
   }
+  let paperDay='';
+  function bell(){
+    const b=q('[data-morning-bell]');if(!b)return;
+    const sub=window.morningAlert;
+    b.disabled=!sub||sub.busy;
+    b.textContent=sub?(sub.enabled?'已开启早安提醒 · 关闭':'开启这台手机的早安提醒'):'从 iPhone 主屏幕打开可订阅提醒';
+    b.setAttribute('aria-pressed',String(!!sub?.enabled));
+    b.onclick=()=>sub?.toggle();
+  }
+  window.addEventListener('morning-alert',bell);
+  function deliveryOptions(card){
+    if(!token||sample)return;
+    const mine=data.auto.includes(pair().me);
+    card.append(el('p','mem-quiet',`自动整理 · ${data.auto.length}/2 人开启。双方同意后，DeepSeek 每小时整理新文字，次日把昨天的对话、心情和特别的事编成小报。只处理共同开启之后的文字。`));
+    if(data.ready||mine)card.append(button(mine?'暂停自动整理':'我同意自动整理',()=>update(mine?'pause':'enable'),'mem-chip'));
+    const b=button('',null,'mem-action');b.dataset.morningBell='';card.append(b);
+    card.append(el('small','','北京时间早上 8:00 开始推送。锁屏不显示正文，没有可整理的对话就不打扰。'));
+  }
+  function paper(){
+    const archive=data.papers||{},days=Object.keys(archive).sort().reverse();
+    if(!days.includes(paperDay))paperDay=days[0]||'';
+    const demo=!paperDay||sample;
+    const iso=new Date(Date.now()+8*3600000-86400000).toISOString().slice(0,10);
+    const day=demo?iso:paperDay;
+    const story=demo?{title:'把周末装进一张车票',text:'午休时，一张去见你的车票终于买好了。你们聊起车站旁的火锅店，还约好吃完去江边散步。夜里，有人悄悄把这次见面写进了练字的纸里。',quote:1,
+      moods:{cat:{mood:'开心'},dog:{mood:'期待'}},events:[{text:'买好了周末见面的车票'},{text:'约好一起吃火锅、沿江散步'}],
+      games:[{game:'五子棋',result:'dog',at:'20:38'},{game:'你画我猜',result:'team',at:'19:12'}]}:archive[day];
+    const tools=el('div','mp-tools');
+    tools.append(button('‹  回记忆',()=>{page='';render();}));
+    if(!demo){
+      const select=el('select');select.setAttribute('aria-label','选择小报日期');
+      for(const d of days)select.add(new Option(d,d));
+      select.value=day;select.onchange=()=>{paperDay=select.value;render();};tools.append(select);
+    }else tools.append(el('strong','','示例刊 · 虚构对话'));
+    main.append(tools);
+    if(demo&&token&&!sample)main.append(el('p','mem-quiet',data.auto.length===2?'第一份小报还在等你们的故事，先看看样刊。':'两人开启自动整理后，明早来收你们的第一份小报。'));
+    const sheet=el('article','mp-paper');main.append(sheet);
+    const mast=el('div','mp-mast');
+    const date=new Date(day+'T00:00Z');
+    mast.append(el('span','','✦  小窝早报'),el('time','',`${day.replaceAll('-',' . ')}  周${'日一二三四五六'[date.getUTCDay()]}`));
+    sheet.append(mast);
+    const cover=el('div','mp-cover');
+    const pose=(role,act)=>{const pet=el('img');pet.alt='';pet.src=`light/${pair()[role].pose.split('-')[0]}-${act}.webp`;return pet;};
+    cover.append(pose('cat','eat'),el('div','mp-sun','☀'),pose('dog','drowsy'));
+    sheet.append(cover,el('h2','',story.title),el('p','mp-story',story.text));
+    const cited=(id,cls,text)=>!demo&&id?button(text,()=>context(id),cls):el('div',cls,text);
+    function section(title){sheet.append(el('h4','',title));}
+    const mood=el('div','mp-mood');
+    for(const role of ['cat','dog']){
+      const info=story.moods[role],card=cited(info?.id,role,'');
+      card.append(image(role),el('small','',pair()[role].name),el('strong','',info?.mood||'留白'));
+      mood.append(card);
+    }
+    if(Object.keys(story.moods).length){section('心情气象站');sheet.append(mood);}
+    if(story.events.length){
+      section('特别的事');
+      for(const e of story.events)sheet.append(cited(e.id,'mp-event','✦  '+e.text));
+    }
+    const quote=demo?{text:'练了整整一页，写得最好的是你的名字。',sender:'dog'}:indexed.find(r=>r.id===story.quote);
+    if(quote){
+      const strip=cited(quote.id,'mp-quote','');
+      strip.append(el('b','','“'),el('span','',quote.text),el('small','','— '+name(quote)));sheet.append(strip);
+    }
+    if(story.games.length){
+      section(`双人赛场  ·  最近 ${story.games.length} 局`);
+      for(const game of story.games){
+        const line=el('div','mp-match');
+        const outcome=['cat','dog'].includes(game.result)?pair()[game.result].name+' 胜':game.result;
+        line.append(el('time','',game.at.slice(-5)),el('span','',game.game),el('strong','',outcome));sheet.append(line);
+      }
+    }
+    if(!demo){
+      const trail=el('details','mp-links');trail.append(el('summary','','翻看原话 · '+story.ids.length));
+      results(trail,indexed.filter(r=>story.ids.includes(r.id)).reverse());sheet.append(trail);
+    }
+    sheet.append(el('div','mp-end',demo?'✦  小窝样刊  ✦':'✦  两个人的故事 · DeepSeek 整理  ✦'));
+    if(token&&!sample){const panel=el('section','mem-card');main.append(panel);deliveryOptions(panel);bell();}
+  }
+  function paperLink(){
+    const b=button('',()=>{page='morning';render();},'mp-link');
+    const latest=Object.keys(data.papers||{}).sort().at(-1);
+    const caption=!sample&&latest?`${latest.slice(5)} · ${data.papers[latest].title}`:'先翻翻样刊，看看明早会收到什么';
+    const copy=el('div');copy.append(el('strong','','早安小报'),el('span','',caption));
+    const art=el('img');art.src='light/'+pair().dog.pose.split('-')[0]+'-drowsy.webp';art.alt='';
+    b.append(art,copy,el('b','','›'));main.append(b);
+  }
   function settings(){
+    paperLink();
     const card=el('section','mem-card');
     card.append(el('strong','','DeepSeek Flash'),el('p','mem-quiet',token?'手动整理、生成日记或提问时，将对应文字、表情、消息编号、角色和问题交给 DeepSeek。照片和草稿不发送。日记和标注两人共享。':'本机体验只在这个浏览器里整理，不会把对话传给 AI。使用双人专属链接后可连接 DeepSeek。'));
     if(token){
@@ -179,12 +266,13 @@ function mountMemory({token,store,avatar,pair,row}) {
       if(!data.ready)card.append(el('p','mem-quiet','小窝还没连接 DeepSeek。现在显示的是本地提取的内容。'));
       else if(data.batch)card.append(button(`整理最新 ${data.batch} 条`,()=>update('organize'),'mem-action'));
       else card.append(el('p','mem-quiet','没有待整理的文字。'));
-      const mine=data.auto.includes(pair().me);
-      card.append(el('p','mem-quiet',`自动整理 · ${data.auto.length}/2 人开启。双方同意后，每小时检查新文字，每批最多 48 条，次日写日记。只处理开启后的消息。`));
-      if(data.ready||mine)card.append(button(mine?'暂停自动整理':'我同意自动整理',()=>update(mine?'pause':'enable'),'mem-chip'));
-      if(data.processed||Object.keys(data.diaries).length)destructive(card,'清除 AI 结果','清除两个人的 AI 标注和日记并暂停自动整理。保留原聊天和收藏。',()=>update('clear'));
+      const linked=data.access.includes(pair().me);
+      card.append(el('h3','','助手的记忆'),el('p','mem-quiet',`已连接 ${data.access.length}/2 人。双方连接后，普通 @ 问答会把近 7 天聊天、历史收藏、喜好、重要事件和常聊话题的相关原话，以及最多 5 局相关战绩交给 DeepSeek。可随时断开。联网搜索和识图不带这些记忆。`));
+      card.append(button(linked?'断开我的记忆连接':'同意连接聊天记忆',()=>update(linked?'disconnect':'connect'),'mem-action'));
+      card.append(el('h3','','早安小报'));deliveryOptions(card);
+      if(data.processed||Object.keys(data.diaries).length||Object.keys(data.papers).length)destructive(card,'清除 AI 结果','清除两个人的 AI 标注、日记和小报，断开助手记忆并暂停自动整理。保留原聊天和收藏。',()=>update('clear'));
     }
-    main.append(card);
+    main.append(card);bell();
     const hidden=messages.filter(m=>data.marks[m.id]==='hide').reverse();
     const manage=el('section','mem-card');
     manage.append(el('strong','',`已移出记忆 · ${hidden.length}`),el('p','mem-quiet','移出的消息仍在聊天里，不再参与整理。点原句可以恢复。'));
@@ -426,6 +514,7 @@ function mountMemory({token,store,avatar,pair,row}) {
     lookup();
   }
   function view(){
+    if(!tab)paperLink();
     if(!indexed.length&&!(tab===3&&fulfilled.length)){
       const empty=el('section','mem-empty');
       empty.append(image('cat'),el('i','','✦'),image('dog'));
@@ -437,7 +526,7 @@ function mountMemory({token,store,avatar,pair,row}) {
     }
     if(sample)main.append(button('示例对话 · 退出示例',()=>{sample=false;reset();index();render();},'mem-sample'));
     tabs(main,labels.map((s,i)=>[i,s]),tab,i=>{tab=i;focus='';render();},'mem-tabs');
-    if(tab===4)return notebook();
+    if(tab===4){paperLink();return notebook();}
     if(tab<2){
       tabs(main,[['all','全部记忆'],['recent','短期 · 7 天'],['lasting','长期记忆']],scope,k=>{
         scope=k;focus='';days=0;expanded=false;render();
@@ -474,9 +563,9 @@ function mountMemory({token,store,avatar,pair,row}) {
   function render(keep=false){
     const y=scroll.scrollTop;notice.textContent='';main.replaceChildren();
     q('[data-back]').setAttribute('aria-label',page||focus||sample?'返回':'返回聊天');
-    q('#mem-title').textContent=page==='source'?'那一刻的对话':page==='settings'?'整理记忆':'我们的记忆';
+    q('#mem-title').textContent=page==='source'?'那一刻的对话':page==='settings'?'整理记忆':page==='morning'?'早安小报':'我们的记忆';
     q('[data-manage]').hidden=!!page||sample;
-    if(page==='source')sourceView();else if(page==='settings')settings();else view();
+    if(page==='source')sourceView();else if(page==='settings')settings();else if(page==='morning')paper();else view();
     scroll.scrollTop=keep?y:0;
   }
   q('[data-manage]').onclick=()=>{if(!busy){page='settings';render();}};
@@ -484,7 +573,7 @@ function mountMemory({token,store,avatar,pair,row}) {
   dialog.oncancel=e=>{e.preventDefault();back();};
   dialog.onclose=()=>{epoch++;busy=false;main.replaceChildren();notice.textContent='';};
   return {
-    open(id){sample=false;reset();dialog.showModal();load(id);},
+    open(id,target=''){sample=false;reset();page=target;paperDay='';if(!dialog.open)dialog.showModal();load(id);},
     invalidate(ids){
       if(!token)for(const key of [localKey,localKey+'.likes']){
         try{const obj=JSON.parse(localStorage.getItem(key))||{};for(const id of ids)delete obj[id];localStorage.setItem(key,JSON.stringify(obj));}catch{}

@@ -28,7 +28,7 @@ async function phoneTools(token){
     document.addEventListener('visibilitychange',version);
   }
   if(!token)return;
-  let pending=['#chat','#status'].includes(location.hash)?location.hash.slice(1):'';
+  let pending=['#chat','#status','#morning'].includes(location.hash)?location.hash.slice(1):'';
   function openAlert(){
     if(!pending)return;
     if(pending==='status'){
@@ -42,14 +42,17 @@ async function phoneTools(token){
     const b=document.getElementById('chat-open');
     if(b.disabled)return;
     if(document.querySelector('dialog[open]')&&!document.getElementById('chat').open)return;
+    const paper=pending==='morning';
+    if(paper&&document.querySelector('dialog[open]:not(#chat):not(#memory)'))return;
     pending=false;
-    if(location.hash==='#chat')history.replaceState(null,'',location.pathname+location.search);
+    if(location.hash==='#chat'||location.hash==='#morning')history.replaceState(null,'',location.pathname+location.search);
     if(!document.querySelector('dialog[open]'))b.click();
+    if(paper)window.dispatchEvent(new Event('open-morning'));
   }
   window.addEventListener('capp-ready',openAlert);
   document.addEventListener('close',openAlert,true);
   navigator.serviceWorker?.addEventListener('message',e=>{
-    if(e.data==='open-chat'||e.data==='open-status'){pending=e.data.slice(5);openAlert();}
+    if(e.data==='open-chat'||e.data==='open-status'||e.data==='open-morning'){pending=e.data.slice(5);openAlert();}
   });
   if(location.protocol!=='https:'||!('PushManager' in window)||!('Notification' in window)||!navigator.serviceWorker){
     status.textContent='消息和状态提醒：请用 iOS 16.4 或更新版，从主屏幕打开 HTTPS 小窝。';return;
@@ -75,6 +78,8 @@ async function phoneTools(token){
     const result=dialog.querySelector('[data-result]'),grid=dialog.querySelector('.alert-grid');
     bell.onclick=()=>btn.click();
     function update(){
+      window.morningAlert={enabled:!!alerts.morning,busy,toggle:()=>change({morning:!alerts.morning})};
+      window.dispatchEvent(new Event('morning-alert'));
       for(const b of [bell,btn,opt]){b.hidden=false;b.disabled=busy;}
       btn.textContent=alerts.messages?'关闭消息提醒':'开启消息提醒';
       bell.setAttribute('aria-label',btn.textContent);
@@ -90,7 +95,7 @@ async function phoneTools(token){
       const next={...alerts,...options};
       const editing=Object.hasOwn(options,'actions');
       try{
-        if(!next.messages&&!next.actions.length){
+        if(!next.messages&&!next.actions.length&&!next.morning){
           if(sub){
             await api({op:'unsubscribe',subscription:sub.toJSON()});
             await sub.unsubscribe();sub=null;
@@ -107,7 +112,9 @@ async function phoneTools(token){
           sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
           try{await register(next);}catch(e){await sub.unsubscribe();sub=null;throw e;}
         }
-        if(editing){
+        if(Object.hasOwn(options,'morning')){
+          status.textContent=alerts.morning?'已开启这台手机的早安小报提醒。':'已关闭这台手机的早安小报提醒。';
+        }else if(editing){
           status.textContent=alerts.actions.length?`已开启 ${alerts.actions.length} 项状态提醒。`:'已关闭这台手机的状态提醒。';
           dialog.close();
         }else if(alerts.messages){
@@ -116,6 +123,10 @@ async function phoneTools(token){
       }catch{status.textContent='暂时没有设置成功，请稍后再试。';}
       finally{
         busy=false;update();
+        if(Object.hasOwn(options,'morning')&&document.getElementById('memory').open){
+          document.querySelector('#memory [data-alert]').textContent=status.textContent;
+          return;
+        }
         if(dialog.open)result.textContent=status.textContent;
         if(document.getElementById('chat').open){
           const hint=document.querySelector('[data-chat-error]');hint.textContent=status.textContent;

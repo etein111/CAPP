@@ -825,6 +825,8 @@ function mountChat(token) {
   const memory=mountMemory({token,store,avatar:petAvatar,pair:()=>pair,row:item=>row(item,true)});
   q('#memory').addEventListener('close',markRead);
   q('[data-memory]').onclick=()=>memory.open();
+  window.addEventListener('open-morning',()=>memory.open(null,'morning'));
+  window.addEventListener('open-memory-settings',()=>memory.open(null,'settings'));
   open.onclick=quick.onclick=()=>{
     if(chat.open)return;
     q('[data-close]').setAttribute('aria-label',document.querySelector('#pw-game').hidden?'关闭聊天':'返回游戏');
