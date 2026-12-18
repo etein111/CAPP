@@ -254,7 +254,7 @@ function mountArcadeAudio(area) {
     else if(!count&&prev.rollNo===g.rollNo&&!motion.event&&!motion.entries.length)effect('lock');
     return landing;
   }
-  function change(prev,g,player) {
+  function change(prev,g,player,lead=0) {
     if(prev?.id!==g.id){effect('start');return;}
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const scored=g.score.some((n,i)=>n>prev.score[i]);
@@ -271,10 +271,10 @@ function mountArcadeAudio(area) {
         if(g.sprint){if(g.phase==='rush'&&prev.phase==='ready')effect('start');break;}
         if(g.last && prev.casts!==g.casts){
           const {down,total}=Mine.timing(g.last);
-          delay=reduce?0:total/1000;
+          delay=reduce?0:(total-lead)/1000;
           const k=g.last.taken[0]?.k;
-          if(!reduce)effect('slide');
-          effect(k==null?'empty':k>=20?'haul':k>=15?'orbit':k>=12?'splash':'haul',reduce?0:down/1000);
+          if(!reduce&&!lead)effect('slide');
+          effect(k==null?'empty':k>=20?'haul':k>=15?'orbit':k>=12?'splash':'haul',reduce?0:Math.max(0,down-lead)/1000);
           if(g.last.points)effect(g.last.points>=250?'pair':'coin',reduce ? .28 : delay);
         }else effect(g.phase!==prev.phase?'start':g.turn===prev.turn?'coin':'lock');
         break;
