@@ -44,10 +44,18 @@ def local_time(ms):
     return datetime.fromtimestamp(ms/1000,ZONE).strftime('%Y-%m-%d %H:%M')
 
 
+def game_kinds(question):
+    return {kind for kind,aliases in GAMES.items() if re.search(aliases,question)}
+
+
 def results(db, question='', *, day='', before=None):
-    kinds={kind for kind,aliases in GAMES.items() if re.search(aliases,question)}
+    kinds=game_kinds(question)
     if not (day or kinds or re.search('战绩|游戏|玩了|输|赢|胜负|胜率|对局|通关|平局|哪局|几局|上局|上一局|几场|比分|比赛',question)):
         return []
+    return recorded_results(db,kinds,day=day,before=before,limit=5)
+
+
+def recorded_results(db,kinds,*,limit,day='',before=None):
     # Never fetch the game itself, sealed bids, letters, drawings or the all-time totals.
     rows=db.execute("""SELECT json_extract(j.value,'$.kind'),json_extract(j.value,'$.winner'),
                     json_extract(j.value,'$.at'),json_extract(j.value,'$.stars')
@@ -60,8 +68,58 @@ def results(db, question='', *, day='', before=None):
         when=local_time(stamp) if stamp else ''  # pre-upgrade matches have no date
         if day and (not when or when[:10]!=day):continue
         out.append(dict(game=GAMES[kind].split('|')[0],result=OUTCOMES[winner],at=when,stars=stars))
-        if len(out)==5:break
+        if len(out)>=min(limit,5):break
     return out
+
+
+# Match only a direct request for our shared scoreboard. A compound question,
+# a date, outside competition or a request for analysis belongs to normal chat.
+LAST = re.compile(r'上一?[次局把场盘轮]|最近(?:一[次局把场盘轮])?|刚才|刚刚|最后一[次局把场盘轮]')
+COUNT = re.compile(r'(?:最近|近|上)([1-5一二两三四五])[局把场盘]')
+PAIR = r'(?:我们(?:俩|两个)?|咱们|我俩|我[和跟](?:他|她|对方)|[他她]和我|小窝)'
+OUTCOME = re.compile(
+    r'(?:到底)?(?:是?谁(?:赢|输|获胜|胜出|赢得胜利)(?:了|的)?|(?:赢|输|获胜|胜出)了?的是谁|'
+    r'(?:赢家|胜者|获胜者|输家)是?谁|谁胜谁负|是?(?:我|他|她|我们|对方)(?:赢|输|通关)了?吗|'
+    r'(?:战绩|结果|赛果|胜负|输赢)(?:如何|怎么样|是什么)?)(?:啊|呀|呢|吗|嘛)?')
+
+
+def score_query(text):
+    if len(text)>80:return
+    q=re.sub(r'[\s，,。！？!?、：:「」《》~～]','',text)
+    q=re.sub(r'^(?:请问|请|能不能|可以)?(?:帮我|给我)?(?:查一下|查查|看看|告诉我|查看|还记得|你还记得)?','',q)
+    kinds=game_kinds(q)
+    if len(kinds)>1:return
+    if kinds:q=re.sub(GAMES[next(iter(kinds))],'游戏',q,count=1)
+    count=COUNT.search(q)
+    if not (count or LAST.search(q) or '游戏' in q):return
+    if not re.search(r'游戏|对局|战绩|[局盘把]|谁赢|谁输|谁获胜|谁胜出|赢家|赢的是谁',q):return
+    n=int(count[1].translate(str.maketrans('一二两三四五','122345'))) if count else 1
+    q=(COUNT if count else LAST).sub('',q,count=1)
+    q=re.sub(PAIR,'',q,count=1)
+    q=re.sub(r'^(?:一起)?(?:玩|打|下)?了?的?(?:是什么|什么)?(?:[那一][局场把盘])?','',q)
+    q=re.sub(r'(?:小游戏|游戏|对局)的?','',q,count=1)
+    if OUTCOME.fullmatch(q):return kinds,n
+
+
+def score_reply(db,sender,kinds,count):
+    # Called in the message write transaction: later matches cannot change the answer.
+    games=recorded_results(db,kinds,limit=count)
+    if not games:
+        title='「'+GAMES[next(iter(kinds))].split('|')[0]+'」' if kinds else '双人游戏'
+        return {'text':f'约定簿里还没有{title}的结算记录。进行中或提前结束的对局不计入战绩。'}
+    names=dict(db.execute('SELECT role,name FROM pets'))
+    def line(game):
+        result=game['result']
+        if result in names:
+            winner=names[result]
+            if names['cat']==names['dog']:
+                winner+='（提问者）' if result==sender else '（另一位）'
+            outcome=winner+'赢了'
+        else:
+            outcome={'平局':'双方打平了','合作通关':'两人一起通关了','合作未过关':'这次合作没能通关'}[result]
+        return f"「{game['game']}」{outcome}。"+(f"（{game['at']}）" if game['at'] else '')
+    if count==1:return {'text':'上一局'+line(games[0]),'evidence':{'games':1}}
+    return {'text':'\n'.join(line(game) for game in games),'evidence':{'games':len(games)}}
 
 
 SOURCE = '''SELECT m.id,m.sender,m.sent_at,m.body,n.note,k.mark,l.selected FROM messages m

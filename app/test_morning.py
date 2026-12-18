@@ -70,6 +70,52 @@ class MorningTest(unittest.TestCase):
             self.command('disconnect','dog')
             self.assertNotIn('memory',ask(9,'战绩怎么样'))
 
+    def test_shared_ledger_answers_real_game_without_model_or_memory_grants(self):
+        self.call('cat','/api/status',dict(name='芝麻',pose='pig-work'))
+        self.call('dog','/api/status',dict(name='米粒',pose='tusong-idle'))
+        def ask(i,role,text,web=False):
+            self.call(role,data=dict(self.draft(i,'@三花 '+text),webSearch=web))
+            return self.response(i)
+        with patch('memory.complete',return_value={'text':'不涉及游戏'}) as model:
+            self.assertIn('没有',ask(1,'cat','上次游戏谁赢了？')['text'])
+            game=self.call('dog','/api/play',dict(rev=0,op='start',v=['gomoku',13]))
+            for move in [0,13,1,14,2,15,3,16,4]:
+                g=game['game']
+                game=self.call(['cat','dog'][g['turn']],'/api/play',dict(rev=game['rev'],op='move',id=g['id'],v=move))
+            self.assertEqual(game['history'][0]['winner'],1)
+            game=self.call('cat','/api/play',dict(rev=game['rev'],op='start',v=['gomoku',13]))
+            self.assertIsNone(game['game']['result'])
+            result=ask(2,'cat','上次游戏谁赢了')
+            self.assertIn('五子棋',result['text']);self.assertIn('米粒赢了',result['text'])
+            self.assertEqual(result,self.call('cat')['items'][-1]['calico'])
+            self.assertEqual(result['text'],ask(3,'dog','我和她上一局是谁赢的？',True)['text'])
+            model.assert_not_called()
+            ask(4,'cat','上次世界杯谁赢了',True)
+            self.assertEqual(model.call_count,1)
+            self.assertEqual(model.call_args.args[1]['history'],[])
+            self.assertNotIn('米粒',str(model.call_args))
+
+    def test_ledger_filters_by_game_caps_results_and_handles_legacy_and_team_play(self):
+        self.command('connect');self.command('connect','dog')
+        history=[dict(kind=k,winner=w,stars=99,why='私密') for k,w in [
+            ('sketch','team'),('market','tie'),('quiz','miss'),('gomoku',0),('market',1),('mine',0)]]
+        with sqlite3.connect(self.path) as db:
+            db.execute('UPDATE arcade SET state=?',(json.dumps(dict(history=history)),))
+        with patch('memory.complete') as model:
+            def ask(i,text):
+                self.call('dog',data=self.draft(i,'@三花 '+text))
+                return self.response(i)
+            self.assertIn('一起通关',ask(1,'我们最近玩的一局游戏谁赢了')['text'])
+            self.assertIn('双方打平',ask(2,'上次大富翁谁赢了')['text'])
+            self.assertIn('没能通关',ask(3,'上次心有灵犀谁赢了')['text'])
+            self.assertIn('土松赢了',ask(4,'上次五子棋谁赢了')['text'])
+            self.assertIn('没有「黑白棋」',ask(5,'上次黑白棋谁赢了')['text'])
+            reply=ask(6,'最近五局战绩')
+            self.assertEqual(reply['evidence'],{'games':5})
+            self.assertEqual(len(reply['text'].splitlines()),5)
+            for x in ['私密','99','淘金队','1970']:self.assertNotIn(x,reply['text'])
+            model.assert_not_called()
+
     def prepare(self):
         self.call('cat',data=self.draft(1,'授权前'))
         for role in ['cat','dog']:self.command('enable',role)

@@ -135,9 +135,9 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention,rename
   function reply(r){
     const wrap=el('div','cc-reply'),card=el('div');wrap.dataset.calico=r.id;wrap.dataset.stamp=r.stamp;
     const vision=r.kind==='vision'||r.kind==='vision_web';
-    const pose=vision?'work':({task:'chores',search:'work'}[r.kind]||'idle');
+    const pose=vision?'work':({task:'chores',search:'work',record:'game'}[r.kind]||'idle');
     wrap.append(calicoArt(pose),card);
-    const label=vision?'识图':r.kind==='task'?'任务':'助手';
+    const label=vision?'识图':r.kind==='task'?'任务':r.kind==='record'?'约定簿战绩':'助手';
     const webLabel={searched:'已联网',unused:'未使用搜索',failed:'搜索失败'}[r.webStatus];
     const status=webLabel?(vision?'识图 · ':'')+webLabel:r.links?.length?'联网搜索':label;
     card.append(named(el('strong'),'',' · '+status));
@@ -150,7 +150,8 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention,rename
       const used=[recent&&`近期 ${recent} 条`,lasting&&`长期 ${lasting} 条`,games&&`战绩 ${games} 局`].filter(Boolean);
       if(used.length)card.append(el('small','cc-evidence','参考了 '+used.join(' · ')));
     }
-    if(!r.steps&&!r.failed)article(card,r);
+    if(r.kind==='record')card.append(el('p','',r.text));
+    else if(!r.steps&&!r.failed)article(card,r);
     else{const text=el('p');writeMessage(text,r.text);card.append(text);}
     if(r.steps){
       wrap.classList.add('cc-task');
@@ -225,7 +226,7 @@ function mountCalico({token,log,nearEnd,bottom,markRead,clearWarm,mention,rename
       dialog.close();window.dispatchEvent(new Event('open-memory-settings'));
     });
     settings.className='cc-memory';
-    body.append(hero,tools,settings,named(el('p','cc-note'),'可以接着最近 4 次 @',' 的文字问答追问。双方连接后，普通问答会参考近期对话、长期记忆和相关战绩。联网搜索和识图不附加这些记忆。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
+    body.append(hero,tools,settings,named(el('p','cc-note'),'可以接着最近 4 次 @',' 的文字问答追问。问「上次游戏谁赢了」会直接查约定簿。双方连接后，普通问答会参考近期对话、长期记忆和相关战绩。联网搜索和识图不附加这些记忆。'),el('h3','','一起做的事'),el('div','cc-tasks','正在翻找清单…'));
     if(!dialog.open)dialog.showModal();body.scrollTop=0;tasks(null,target);
   }
   opener.hidden=!token;opener.onclick=()=>show();
