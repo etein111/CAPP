@@ -436,7 +436,7 @@ function mountLife(home,gifts,save,markReleases){
     const detail=card(row(home.itemArt(item),heading(name)));
     if(own(state,item)){
       detail.append(note(where<0?'可以自由摆放、移动或翻转。':'现在在'+places[where]+'，可移动到其他房间。'),
-        btn('去装修',()=>{dialog.close();home.decorate(item)},true));
+        btn('去装修',()=>{dialog.close();q('#wo')?.close();home.decorate(item)},true));
     }else if(cost===null)detail.append(note('这是惊喜站的扭蛋限定家具。'));
     else detail.append(btn(available<min?`两只达到 Lv.${min} 解锁`:
       state.stars<cost?`还差 ${cost-state.stars} 颗星`:`用 ${cost} 颗星兑换`,()=>act(['buy',item]),true,available<min||state.stars<cost));

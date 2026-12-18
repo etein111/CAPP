@@ -34,9 +34,14 @@ function localSession(){
     try{readReleases=releaseNotes.map(n=>n.version).filter(v=>localStorage.getItem(readKey(v))==='1')}catch{}
     let duet;
     try{duet=JSON.parse(localStorage.getItem(statusKey+'.duet'))}catch{}
-    return {...localPair(),me,readReleases,duet,duetAge:duet?Math.max(0,Date.now()-duet.at):0};
+    const trails={};
+    for(const role of ['cat','dog'])try{trails[role]=JSON.parse(localStorage.getItem(statusKey+'.trail.'+role));}catch{}
+    return {...localPair(),me,trails,readReleases,duet,duetAge:duet?Math.max(0,Date.now()-duet.at):0};
   };
   return {canSwitch:true, listen(fn){ render=fn;fn(snapshot()); window.addEventListener('storage',e=>{if(e.key?.startsWith(statusKey))render(snapshot())}) },
+    async trail(point){
+      localStorage.setItem(statusKey+'.trail.'+me,JSON.stringify(point&&[...point,Date.now()]));
+    },
     async markReleases(versions){
       for(const v of versions)localStorage.setItem(readKey(v),'1');
       render(snapshot());
@@ -87,6 +92,14 @@ function pairedSession(token){
       (event==='visibilitychange'?document:window).addEventListener(event,()=>{cursor='';watch();});
     }
   },
+    async trail(point){
+      const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5000);
+      try{
+        const res=await fetch('/api/trail',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+          body:JSON.stringify(point),signal:ctrl.signal,keepalive:point===null});
+        if(!res.ok)throw Error(String(res.status));
+      }finally{clearTimeout(timer)}
+    },
     async markReleases(versions){
       const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
       try{
