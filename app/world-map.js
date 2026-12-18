@@ -42,6 +42,28 @@ const LittleMap=(()=>{
     for(let k=end;k!=null&&k!==root&&prev.has(k);k=prev.get(k))points.unshift(grid.get(k));
     return points.length?points:[grid.get(root)];
   }
+  function route(a,to){
+    if(!a.steps.length)a.stride=0;
+    a.steps=path(a.xy,to);
+    a.remaining=a.steps.reduce((sum,pt,i)=>sum+dist(i?a.steps[i-1]:a.xy,pt),0);
+  }
+  function advance(a,dt){
+    if(!a.steps.length)return;
+    // Ease from a run into a walk by distance, regardless of grid diagonals
+    // or refresh rate. Keep a nonzero final speed so arrival always fires.
+    const pace=clamp((a.remaining-235)/330,0,1);
+    const speed=(.31+.33*pace*pace*(3-2*pace))*(.45+.55*Math.min(1,a.remaining/46));
+    let span=dt*speed;
+    const moved=Math.min(a.remaining,span);
+    a.stride+=moved;
+    a.remaining-=moved;
+    while(a.steps.length&&span>0){
+      const pt=a.steps[0],n=dist(a.xy,pt);
+      if(Math.abs(a.xy[0]-pt[0])>.1)a.flip=pt[0]<a.xy[0];
+      if(n<=span){a.xy=a.steps.shift();span-=n;}
+      else{a.xy=a.xy.map((v,i)=>v+(pt[i]-v)*span/n);break;}
+    }
+  }
   let pending;
   function load(){
     if(!pending)pending=new Promise(resolve=>{
@@ -51,7 +73,8 @@ const LittleMap=(()=>{
     });return pending;
   }
   function renderer(root,P){
-    const ratio=Math.min(2,devicePixelRatio||1),canvas=()=>document.createElement('canvas');
+    const canvas=()=>document.createElement('canvas');
+    let ratio=Math.min(2,devicePixelRatio||1),samples=0,misses=0;
     let surface=canvas(),renderer,stage,context,w,h;
     try{
       if(P&&P.utils.isWebGLSupported()){
@@ -62,7 +85,22 @@ const LittleMap=(()=>{
     if(!renderer)context=surface.getContext('2d');
     surface.dataset.engine=renderer?'webgl':'canvas';root.prepend(surface);
     const pool=[],textures=new Map();let used=0;
-    function start(width,height){
+    function start(width,height,elapsed){
+      // Measure only consecutive motion frames. Ignore idle throttling, pauses
+      // and steady 30 Hz low-power mode. Lower the backing scale at most once
+      // per outing so the GPU never reallocates at every start and stop.
+      if(!elapsed||elapsed>100){samples=misses=0;}
+      else if(ratio>1.5){
+        samples++;
+        if(elapsed>23)misses++;
+        if(samples===24){
+          if(misses>=6&&misses<samples){
+            ratio=1.5;w=0;
+            if(renderer)renderer.resolution=ratio;
+          }
+          samples=misses=0;
+        }
+      }
       if(w!==width||h!==height){
         w=width;h=height;
         if(renderer)renderer.resize(w,h);else{surface.width=w*ratio;surface.height=h*ratio;context.scale(ratio,ratio);}
@@ -96,7 +134,8 @@ const LittleMap=(()=>{
     const cache=new Map(),pins=new Map(),fingers=new Map();
     let render,preparing=true,preload;
     function cached(key,draw){if(!cache.has(key))cache.set(key,draw());return cache.get(key);}
-    const ground=(x,y,snow)=>cached(`land${x}/${y}/${snow}`,()=>WorldArt.terrain(x,y,snow));
+    const tileKey=(x,y,snow)=>`land${x}/${y}/${snow}`;
+    const ground=(x,y,snow)=>cached(tileKey(x,y,snow),()=>WorldArt.terrain(x,y,snow));
     // Prepare one courtyard tile per frame while the larger atlases download.
     // A fast cache hit goes straight to drawing; never wait for a warm-up.
     const engine=load().then(P=>{
@@ -120,8 +159,10 @@ const LittleMap=(()=>{
     if(!root.isConnected){render?.dispose();return;}
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let me=api.me,cam=[1080,600],follow=true,overview=false,zoom=1,w,h,z,ox,oy,travel,raf,stamp=0,disposed=false,artKey='',peerKey='',target=null;
+    let settling=false,viewChanged=true,wasMoving=false;
     const roles=['cat','dog'],actors=roles.map((role,p)=>({xy:[p?1140:1020,600],steps:[],p,role,until:0}));
     const {model,animal,item,detail}=Meadow;
+    const signs=document.createElement('div');signs.className='wo-signs';root.append(signs);
     const emoji=s=>cached(s,()=>WorldArt.symbol(s));
     const house=i=>cached('house'+i,()=>WorldArt.shop(sheet,i));
     const px=x=>x*z+ox,py=y=>y*z+oy;
@@ -130,10 +171,12 @@ const LittleMap=(()=>{
       if(!n){
         n=document.createElement(action?'button':'span');n.className='wo-pin '+cls;n.dataset.spot=id;
         if(action){n.type='button';n.onclick=action;}
-        root.append(n);pins.set(id,n);
+        (cls==='person'?root:signs).append(n);pins.set(id,n);
       }
       if(n.hidden)n.hidden=false;n.used=true;if(n.textContent!==text)n.textContent=text;
-      const transform=`translate(${Math.round(px(x))}px,${Math.round(py(y))}px) translate(-50%,-50%)`;
+      // All stationary shop signs pan in one compositor layer.
+      const dx=cls==='person'?px(x):x*z,dy=cls==='person'?py(y):y*z;
+      const transform=`translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) translate(-50%,-50%)`;
       if(n.position!==transform)n.style.transform=n.position=transform;
     }
     function dress(){
@@ -148,7 +191,7 @@ const LittleMap=(()=>{
       });
     }
     function move(point,arrival){
-      overview=false;follow=true;const a=actors[me];a.until=0;a.steps=path(a.xy,point);
+      overview=false;follow=true;const a=actors[me];a.until=0;route(a,point);
       travel=arrival;target=a.steps.at(-1);api.publish([...target,0]);
     }
     function visit(key,i){
@@ -173,26 +216,26 @@ const LittleMap=(()=>{
     function update(dt){
       const other=actors[1-me],trail=active(other.p);
       if(trail&&peerKey!==trail.join(':')){
-        if(!peerKey||dist(other.xy,trail)>920){other.xy=trail.slice(0,2);other.steps=[];}
-        else other.steps=path(other.xy,trail);
+        if(!peerKey){other.xy=trail.slice(0,2);other.steps=[];}
+        else if(dist(other.steps.at(-1)||other.xy,trail)>.1)route(other,trail);
         peerKey=trail.join(':');other.gesture=trail[2];other.until=trail[3]+duration(trail[2]);
-      }else if(!trail)peerKey='';
-      for(const a of actors){
-        let span=still?Infinity:dt*(a.steps.length>20 ? .64 : .31);
-        while(a.steps.length&&span>0){
-          const pt=a.steps[0],n=dist(a.xy,pt);
-          if(Math.abs(a.xy[0]-pt[0])>.1)a.flip=pt[0]<a.xy[0];
-          if(n<=span){a.xy=a.steps.shift();span-=n;}
-          else{a.xy=a.xy.map((v,i)=>v+(pt[i]-v)*span/n);span=0;}
-        }
-      }
+      }else if(!trail&&peerKey){peerKey='';other.steps=[];}
+      for(const a of actors)advance(a,still?Infinity:dt);
       const own=actors[me];
       if(!root.inert&&!own.steps.length&&target){target=null;const done=travel;travel=null;done?.();}
+      const previous=cam,oldZoom=z;
       if(follow)cam=own.xy.slice();
+      settling=false;
       if(overview){cam=[1080,720];z=Math.min(w/2160,h/1440);}
       else{
         z=Math.max(w/2160,h/1440,Math.min(w/640,h/760)*zoom);
         cam[0]=clamp(cam[0],w/z/2,2160-w/z/2);cam[1]=clamp(cam[1],h/z/2,1440-h/z/2);
+        if(follow&&!still&&z===oldZoom&&!root.inert&&dist(previous,cam)>.3){
+          // A short time-based follow smooths grid corners without changing
+          // the actual path, touch coordinates or arrival time.
+          const lag=Math.exp(-dt/62);
+          cam=cam.map((v,i)=>v+(previous[i]-v)*lag);settling=true;
+        }
       }
       ox=w/2-cam[0]*z;oy=h/2-cam[1]*z;
       const free=api.freeHeight();
@@ -206,20 +249,41 @@ const LittleMap=(()=>{
     function frame(t){
       if(disposed)return;
       raf=requestAnimationFrame(frame);
-      if(api.inside()||document.hidden||t-stamp<(root.inert?60:31)||api.covered())return;
+      if(api.inside()||document.hidden||api.covered()){stamp=0;return;}
+      // Follow the display clock during movement, including the other player.
+      // Only throttle the idle map and scenery behind an open sheet.
+      const moving=viewChanged||settling||actors.some(a=>a.steps.length);
+      if(stamp&&t-stamp<(root.inert?60:moving?0:31))return;
       w=root.clientWidth;h=root.clientHeight;if(!w||!h)return;
+      const elapsed=stamp&&wasMoving&&moving&&!root.inert?t-stamp:0;
+      wasMoving=moving&&!root.inert;
+      viewChanged=false;
       const now=api.now(),world=api.state(),sky=api.sky(),snow=sky==='snow';
-      update(Math.min(100,t-stamp));stamp=t;dress();if(disposed)return;
+      update(stamp?Math.min(65,t-stamp):16);stamp=t;dress();if(disposed)return;
       if(still)t=0;
-      render.start(w,h);const draw=[],built=n=>Homestead.has(world,n);
+      const pan=`translate3d(${ox.toFixed(2)}px,${oy.toFixed(2)}px,0)`;
+      if(signs.position!==pan)signs.style.transform=signs.position=pan;
+      render.start(w,h,elapsed);const draw=[],built=n=>Homestead.has(world,n);
       for(const n of pins.values())n.used=false;
       function add(src,x,y,width,height=width,depth=y,flip=false,alpha=1){
         if(visible(x,y,Math.max(width,height)))draw.push({depth,args:[src,px(x),py(y),width*z,height*z,flip,alpha]});
       }
       if(py(0)>0)render.sprite(cached('sky',()=>WorldArt.horizon(false)),w/2,py(0)+1,w,py(0)+1);
       if(py(1440)<h)render.sprite(cached('ocean',()=>WorldArt.horizon(true)),w/2,h,w,h-py(1440)+1);
+      // Look a few steps ahead. A new column can expose three tiles in
+      // the same frame, so prepare at most one just outside the leading edge.
+      const ahead=follow&&!overview&&actors[me].steps[0];
+      const lookX=ahead?110*Math.sign(ahead[0]-cam[0]):0;
+      const lookY=ahead?110*Math.sign(ahead[1]-cam[1]):0;
+      let prepared=false;
       for(let x=0;x<2160;x+=540)for(let y=0;y<1440;y+=480){
-        if(px(x)>w||py(y)>h||px(x+540)<0||py(y+480)<0)continue;
+        const left=px(x),top=py(y),right=px(x+540),bottom=py(y+480);
+        if(left>w||top>h||right<0||bottom<0){
+          if(ahead&&!prepared&&left<w+lookX&&right>lookX&&top<h+lookY&&bottom>lookY&&!cache.has(tileKey(x,y,snow))){
+            render.warm(ground(x,y,snow));prepared=true;
+          }
+          continue;
+        }
         const tile=ground(x,y,snow);
         render.sprite(tile,px(x+270),py(y+480),540*z+1,480*z+1);
       }
@@ -270,14 +334,15 @@ const LittleMap=(()=>{
         add(animal(i%4?3:i%8?4:5),x,y,62+Math.sin(t/180+i)*4,53,1,Math.cos(t/1670+i*4)>0,.84);
       }
       if(target)add(emoji('📍'),target[0],target[1]-7,43,43,3);
+      const apart=peerKey?dist(actors[0].xy,actors[1].xy):Infinity;
       for(const a of actors){
         if(a.p!==me&&!peerKey)continue;
         const [x,y]=a.xy,walking=a.steps.length>0;
         if(a.animate&&visible(x,y,145)&&t-(a.last??0)>82){a.animate(t);render.refresh(a.art);a.last=t;}
-        const near=peerKey&&dist(actors[0].xy,actors[1].xy)<145;
         const greeting=a.until>now&&a.gesture;
-        const bounce=walking?Math.abs(Math.sin(t/87))*10:greeting?Math.abs(Math.sin(t/147))*(greeting>=10?5:12):Math.sin(t/480)*2;
-        const offset=near&&dist(actors[0].xy,actors[1].xy)<70?(a.p?37:-37):0;
+        const stride=walking?(1-Math.cos(a.stride*Math.PI/48))*.5*Math.min(1,a.remaining/35):0;
+        const bounce=greeting?Math.abs(Math.sin(t/147))*(greeting>=10?5:12):Math.sin(t/480)*2+stride*10;
+        const offset=(a.p?1:-1)*Math.max(0,(74-apart)/2);
         if(greeting===5&&built('双人秋千')&&dist(a.xy,[1100,895])<80){
           const lift=Math.sin((still?0:now)/290)*11;
           add(a.art,1100+(a.p?32:-32),821-lift,82,82,850,a.p===1);
@@ -285,7 +350,7 @@ const LittleMap=(()=>{
           continue;
         }
         add(cached('shadow',()=>WorldArt.paper(100,25,(b,o)=>o(50,13,48,11,'#63442747'))),x+offset,y+6,88,20,y-1);
-        add(a.art,x+offset,y+8-bounce,122,122,y,a.flip);
+        add(a.art,x+offset,y+8-bounce,122-stride*2,122+stride*2,y,a.flip);
         const cue=Meadow.cue(greeting);
         if(cue){
           const d=still?0:Math.abs(Math.sin(t/145));
@@ -318,7 +383,7 @@ const LittleMap=(()=>{
       if(at[1]>WorldArt.coast(at[0]))return api.preview('fish');
       move(at);
     }
-    function scale(n){overview=false;zoom=clamp(zoom*n,.75,1.7);}
+    function scale(n){viewChanged=true;overview=false;zoom=clamp(zoom*n,.75,1.7);}
     let down,dragged=false;
     root.onpointerdown=e=>{
       if(e.target.closest('button'))return;
@@ -331,7 +396,7 @@ const LittleMap=(()=>{
       if(!dragged&&dist(pt,down)<6)return;
       dragged=true;
       if(fingers.size===2){scale(dist(...fingers.values())/Math.max(1,dist(...before)));return;}
-      if(!overview){follow=false;cam=cam.map((v,i)=>v-(pt[i]-last[i])/z);}
+      if(!overview){viewChanged=true;follow=false;cam=cam.map((v,i)=>v-(pt[i]-last[i])/z);}
     };
     root.onpointercancel=e=>{fingers.delete(e.pointerId);dragged=true;};
     root.onpointerup=e=>{
@@ -341,7 +406,7 @@ const LittleMap=(()=>{
     root.onwheel=e=>{e.preventDefault();scale(e.deltaY<0?1.1:.9);};
     raf=requestAnimationFrame(frame);
     api.publish([...actors[me].xy,0]);
-    return {visit,meet,go,wave,scale,overview(){overview=!overview;follow=true;},center(){follow=true;overview=false;zoom=1;},
+    return {visit,meet,go,wave,scale,overview(){viewChanged=true;overview=!overview;follow=true;},center(){viewChanged=true;follow=true;overview=false;zoom=1;},
       house,art(){return actors[me].art;},cancelArrival(){travel=null;},
       pulse(){const a=actors[me];api.publish([...(a.steps.at(-1)||a.xy).map(Math.round),a.until>api.now()?a.gesture:0]);},
       dispose(){disposed=true;cancelAnimationFrame(raf);render.dispose();cache.clear();}};
