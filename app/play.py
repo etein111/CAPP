@@ -113,4 +113,11 @@ def request(handler, write):
                            (body['rev'], reply['raw']))
     if write and code==200 and data.get('op')=='invite':
         notifications.notify(handler.server,who,'invite')
-    handler.reply(code, json.dumps(body, separators=(',', ':')).encode())
+    # Both miners see the same board. Never relay the surrounding player's
+    # view (hands, unopened mail, private guesses, etc.) to a peer.
+    frame = None
+    if write and code == 200 and data.get('op') == 'move':
+        game = body.get('game')
+        if game and game['kind'] == 'mine' and not game.get('result'):
+            frame = {'rev': body['rev'], 'game': game}
+    handler.reply(code, json.dumps(body, separators=(',', ':')).encode(), mine=frame)

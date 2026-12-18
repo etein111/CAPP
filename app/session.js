@@ -62,21 +62,26 @@ function pairedSession(token){
     if(document.hidden)return;
     const ctrl=watcher=new AbortController();
     const expiry=setTimeout(()=>ctrl.abort(),29000);
-    let delay=0;
+    let delay=0,boardOnly=false;
     try{
       const response=await fetch('/api/changes',{cache:'no-store',signal:ctrl.signal,
-        headers:{Authorization:'Bearer '+token,'X-Cursor':cursor}});
+        headers:{Authorization:'Bearer '+token,'X-Cursor':cursor,'X-Mine-Updates':'1'}});
       if(!response.ok)throw Error();
       const next=await response.json();
       if(watcher!==ctrl)return;
       checkRelease(next.version);
+      // Only skip status if this exact change follows the last seen cursor.
+      // A gap could hide a chat message, role update or move in another game.
+      if(current&&next.mine&&next.mine.previous===cursor){
+        boardOnly=!window.dispatchEvent(new CustomEvent('mine-frame',{detail:next.mine,cancelable:true}));
+      }
       cursor=next.cursor;
     }catch{
       delay=3200;
     }finally{
       clearTimeout(expiry);
       if(watcher===ctrl&&!document.hidden){
-        await refresh();
+        if(!boardOnly)await refresh();
         if(watcher===ctrl)timer=setTimeout(watch,delay);
       }
     }

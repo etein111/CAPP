@@ -273,6 +273,30 @@ class ArcadeTest(unittest.TestCase):
             db.execute('UPDATE arcade SET state=?', (json.dumps(raw),))
         self.state = self.call(0)
 
+    def test_mine_push_only_shares_current_board_and_detects_gaps(self):
+        def changes(opt_in=True):
+            client = http.client.HTTPConnection(*self.app.server_address, timeout=3)
+            headers = {'Authorization': 'Bearer ' + self.app.tokens['dog']}
+            if opt_in:
+                headers['X-Mine-Updates'] = '1'
+            try:
+                client.request('GET', '/api/changes', headers=headers)
+                return json.loads(client.getresponse().read())
+            finally:
+                client.close()
+        self.start('sketch')
+        self.start(['mine', 103, False, 'sea'])
+        before = changes()
+        self.move([0, -1])
+        frame = changes()['mine']
+        self.assertEqual(frame, dict(rev=self.state['rev'], previous=before['cursor'],
+                                     game=self.call(1)['game']))
+        self.assertNotIn('mine', changes(False))
+        self.move([0, -1])
+        self.assertNotEqual(changes()['mine']['previous'], before['cursor'])
+        self.start('memory')
+        self.assertNotIn('mine', changes())
+
     def test_mine_cast_validation_and_coop(self):
         self.start(['mine', 3])
         first = self.command('move', [0, -1])

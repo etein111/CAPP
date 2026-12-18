@@ -98,7 +98,14 @@ function mountArcade(token,onState) {
       confirmLeave=false;
     }
     const oldState=s;
-    s=state;onState(s);updateInvite();
+    let lead=0;
+    s=state;
+    // An ordinary shot cannot change home, wardrobe or pet journals. Only
+    // skip their redraw on a contiguous move, never across a revision gap.
+    const mineMove=!force&&g?.kind==='mine'&&g.id===prev?.id&&!g.result&&state.rev===oldState.rev+1&&
+      (g.casts!==prev.casts||g.sprint&&g.seq.some((n,p)=>n!==prev.seq[p]));
+    if(!mineMove)onState(s);
+    updateInvite();
     tab.classList.toggle('has-turn',area.hidden && hasTurn());
     if(!force&&oldState&&view==='intro'&&selectedKind==='market'){
       const atlasKey=state=>JSON.stringify(Arcade.matches(state).filter(g=>g.kind==='market')
@@ -110,10 +117,13 @@ function mountArcade(token,onState) {
       const changed=JSON.stringify(prev)!==JSON.stringify(g);
       if(!force && !changed)return;
       if(!force&&g.sprint&&g.phase==='rush'&&prev?.id===g.id&&prev.phase==='rush'&&drafts.mine?.refresh?.(g))return;
-      if(changed && !area.hidden && (!force||prev))sound.change(prev,g,offline?null:me);
+      if(!force&&g.kind==='mine'&&prev?.id===g.id&&g.last?.id===prev.casts+1){
+        lead=drafts.mine?.lead?.(g.last)||0;
+      }
+      if(changed && !area.hidden && (!force||prev))sound.change(prev,g,offline?null:me,lead);
     }
     if(view==='practice'&&oldState)return;
-    if(!area.hidden)render(prev?.id===g?.id && !force ? prev : null);
+    if(!area.hidden)render(prev?.id===g?.id && !force ? prev : null,lead);
   }
   async function sync() {
     if(offline || !pair || document.hidden)return;
@@ -441,7 +451,7 @@ function mountArcade(token,onState) {
     }
     return panel;
   }
-  function table(previous) {
+  function table(previous,lead) {
     const g=selectedGame(s);
     if(!g){view='lobby';lobby();return;}
     const [title,,,,rules]=catalog[g.kind];
@@ -496,6 +506,7 @@ function mountArcade(token,onState) {
     if(drafts[g.kind]?.key!==key)drafts[g.kind]={key};
     const context={g,previous,pad,scorePanel:score,move:v=>act('move',v),playable,me,names,draft:drafts[g.kind],sound,offline};
     if(g.kind==='mine'){
+      context.lead=lead;
       context.now=()=>Date.now()+mineOffset;
       context.peerAngle=()=>pair.mineAim?.id===g.id&&pair.mineAim.casts===g.casts?pair.mineAim.angle:null;
       if(!offline&&playable)context.shareAngle=angle=>shareAim(g,angle);
@@ -584,7 +595,7 @@ function mountArcade(token,onState) {
       }
     }
   }
-  function render(previous) {
+  function render(previous,lead=0) {
     if(area.hidden)return;
     sound.select(view==='practice'?'market':view==='table'||view==='intro'?selectedKind:'lobby');
     const old=area.querySelector('input:focus');
@@ -593,7 +604,7 @@ function mountArcade(token,onState) {
     if(!s) {area.append(button('重新连接游乐场',sync,'a-primary'));return;}
     const match=selectedGame(s);
     area.dataset.match=`${match?.id}/${match?.tries?.length}/${match?.guesses?.length}`;
-    ({lobby,book,table,intro,practice:companionTable.draw})[view](previous);
+    ({lobby,book,table,intro,practice:companionTable.draw})[view](previous,lead);
     root.classList.toggle('at-table',view==='table'||view==='practice');
     if(field && field.key===area.dataset.match) {
       const input=[...area.querySelectorAll('input')].find(n=>n.getAttribute('aria-label')===field.label);
@@ -623,6 +634,20 @@ function mountArcade(token,onState) {
     if(offline && e.key===storeKey && pair) {raw=restore();receive(localView(),true);}
   });
   if(!offline) {
+    window.addEventListener('mine-frame',event=>{
+      const {game,rev}=event.detail;
+      if(view!=='table'||area.hidden||selectedKind!=='mine'||s?.game?.id!==game.id||s.game.result)return;
+      if(rev===s.rev){event.preventDefault();return;}
+      if(rev!==s.rev+1)return;
+      if(pending){
+        // The POST response owns this confirmation. A competing write is
+        // covered by its response or by the normal full refresh on failure.
+        if(game.sprint?game.seq[me]>s.game.seq[me]:s.game.turn===me)event.preventDefault();
+        return;
+      }
+      receive({...s,rev,game});
+      event.preventDefault();
+    });
     setInterval(()=>{if(!area.hidden && s && Arcade.matches(s).some(g=>!g.result))sync();},15000);
     document.addEventListener('visibilitychange',sync);
   }
