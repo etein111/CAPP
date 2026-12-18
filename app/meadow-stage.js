@@ -7,7 +7,7 @@ function meadowStage(api){
   const meter=el('div','wo-meter'),caption=el('span'),counter=el('b'),bar=el('progress');bar.max=1;
   const view=el('div','wo-view');view.append(canvas);meter.append(caption,counter,bar);root.append(view,meter);root.hidden=true;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let meadow,full,sample,scene,index,current,raf,stamp=0,prize,background;
+  let meadow,full,sample,scene,index,current,raf,nextPaint=0,prize,background;
   function sprite(src,x,y,size,rot=0,flip=false,scale=1,opacity=1){
     if(!src)return;c.save();c.globalAlpha=opacity;c.translate(x,y);c.rotate(rot);c.scale(flip?-1:1,scale);
     c.drawImage(src,-size/2,-size,size,size);c.restore();
@@ -19,7 +19,26 @@ function meadowStage(api){
       const a=i*Math.PI/4,r=i%2?size*.31:size;c.lineTo(x+r*Math.cos(a),y+r*1.25*Math.sin(a));
     }c.fill();
   }
-  function cover(k){
+  // Keep a single background per open stage, including its weather and shade.
+  // The decoded sheet may arrive after the first paint, so track its identity.
+  const baseLayer=document.createElement('canvas');baseLayer.width=800;
+  let baseScene,baseSheet,baseSky;
+  function paintBase(sky){
+    const sheet=scene==='farm'?null:images[Meadow.backdrop(background)];
+    if(baseScene!==scene||baseSheet!==sheet||baseSky!==sky||baseLayer.height!==canvas.height){
+      baseLayer.height=canvas.height;
+      const b=baseLayer.getContext('2d');
+      cover(b,background,sky);
+      if(full){
+        const shade=b.createLinearGradient(0,260,0,canvas.height);
+        shade.addColorStop(0,'#55321600');shade.addColorStop(1,'#44251147');
+        b.fillStyle=shade;b.fillRect(0,260,800,canvas.height-260);
+      }
+      baseScene=scene;baseSheet=sheet;baseSky=sky;
+    }
+    c.drawImage(baseLayer,0,0);
+  }
+  function cover(c,k,sky){
     if(k>=8){
       const src=images[Meadow.backdrop(k)],town=k>=12,n=town?3:2,i=town?k-12:k-8;
       const h=canvas.height;
@@ -29,7 +48,7 @@ function meadowStage(api){
         c.drawImage(src,i%n*sw+7,Math.floor(i/n)*sh+(sh-cut)*(full ? .5 : .72),sw-14,cut,0,0,800,h);
       }
       if(!town){
-        const tint={night:'#24275278',dusk:'#ffa04b30',rain:'#39576a4d',snow:'#ffffff52'}[api.sky()];
+        const tint={night:'#24275278',dusk:'#ffa04b30',rain:'#39576a4d',snow:'#ffffff52'}[sky];
         if(tint){c.fillStyle=tint;c.fillRect(0,0,800,h);}
       }
       return;
@@ -37,7 +56,7 @@ function meadowStage(api){
     if(scene==='farm'){
       c.drawImage(meadow??=WorldArt.farmView(),0,0,800,canvas.height);
       if(!full)c.drawImage(meadow,0,0,800,130,0,0,800,76);
-      const tint={night:'#25296066',dusk:'#ff934333',rain:'#36467744',snow:'#ffffff52'}[api.sky()];
+      const tint={night:'#25296066',dusk:'#ff934333',rain:'#36467744',snow:'#ffffff52'}[sky];
       if(tint){c.fillStyle=tint;c.fillRect(0,0,800,520);}
       return;
     }
@@ -50,7 +69,7 @@ function meadowStage(api){
     const y=cut[k%4],h=cut[k%4+1]-y-5,w=h*800/canvas.height;
     c.drawImage(src,k===3?(full?260:0):(src.width-w)/2,y,w,h,0,0,800,canvas.height);
     if(![4,5].includes(k)){
-      const filter={night:'#33336866',dusk:'#ff9d6130',rain:'#30446140',snow:'#defffb38'}[api.sky()];
+      const filter={night:'#33336866',dusk:'#ff9d6130',rain:'#30446140',snow:'#defffb38'}[sky];
       if(filter){c.fillStyle=filter;c.fillRect(0,0,800,canvas.height);}
     }
   }
@@ -177,19 +196,19 @@ function meadowStage(api){
   function frame(clock){
     if(root.hidden||!root.isConnected)return;
     raf=requestAnimationFrame(frame);
-    if(document.hidden||clock-stamp<(reduce?95:39)||api.covered())return;stamp=clock;
+    // Use a running deadline, not a fixed delay from the previous paint:
+    // at 60 Hz a 39 ms delay used to skip two frames instead of one.
+    const interval=reduce?100:1000/30;
+    if(document.hidden||clock+1<nextPaint||api.covered())return;
+    nextPaint=(clock-nextPaint>interval/2?clock:nextPaint)+interval;
     const t=reduce?0:clock,now=api.now(),w=api.world(),j=current;
     const p=j?Math.min(1,Math.max(0,(clock-j.start)/j.ms)):0;
     const beat=reduce?0:Math.sin(p*6*Math.PI),lift=Math.abs(beat);
-    const hero=api.hero(),bob=Math.sin(t/370)*3;
-    c.setTransform(1,0,0,1,0,0);cover(background);
-    if(full){
-      const shade=c.createLinearGradient(0,260,0,canvas.height);
-      shade.addColorStop(0,'#55321600');shade.addColorStop(1,'#44251147');c.fillStyle=shade;c.fillRect(0,260,800,canvas.height-260);
-      if(scene!=='farm'&&background<8){
-        const zoom=scene==='pen'?1:scene==='fish'?1.04:1.26;
-        c.translate(400*(1-zoom),canvas.height-280*zoom-28);c.scale(zoom,zoom);
-      }
+    const hero=api.hero(),bob=Math.sin(t/370)*3,sky=api.sky();
+    c.setTransform(1,0,0,1,0,0);paintBase(sky);
+    if(full&&scene!=='farm'&&background<8){
+      const zoom=scene==='pen'?1:scene==='fish'?1.04:1.26;
+      c.translate(400*(1-zoom),canvas.height-280*zoom-28);c.scale(zoom,zoom);
     }
     // Keep atmospheric motion behind the work and away from the controls.
     for(let n=0;n<12;n++){
@@ -197,8 +216,8 @@ function meadowStage(api){
       if(background===3)oval(x,117+y*.74,5+Math.sin(a)*4,1.4,'#fffdddab');
       else if(background===7)oval(x,y,5,2+Math.cos(a),'#ffd6dccf');
       else if(background===4||background===5)oval(x,y,2,2,'#fffce698');
-      else if(api.sky()==='rain')stroke(x,(y+t/6)%275,x+4,(y+t/6)%275-12,'#ddedffd1',2);
-      else if(api.sky()==='snow')oval(x,(y+t/27)%275,3.6,3.6,'#fffeffdf');
+      else if(sky==='rain')stroke(x,(y+t/6)%275,x+4,(y+t/6)%275-12,'#ddedffd1',2);
+      else if(sky==='snow')oval(x,(y+t/27)%275,3.6,3.6,'#fffeffdf');
       else oval(x,y,2.5+Math.sin(a),2.5+Math.sin(a),'#fffac8ac');
     }
     function actor(x,y,size,lean=0,flip=false){
@@ -218,7 +237,7 @@ function meadowStage(api){
       actor(89,369,171);
       w.plots.forEach((f,i)=>{
         const x=264+i%3*208,y=i<3?279:466,ready=f&&f.ready<=now;
-        c.drawImage(WorldArt.soil(f,api.sky()==='snow'),x-92,y-128,184,126);
+        c.drawImage(WorldArt.soil(f,sky==='snow'),x-92,y-128,184,126);
         if(!f)return;
         const growth=Math.min(1,(now-f.at)/(f.ready-f.at));
         for(const dx of [-38,38])sprite(WorldArt.crop(f.crop,ready?3:growth>.5?2:1),x+dx,y-31,ready?99:58+growth*30,.06*Math.sin(t/450+i));
@@ -356,13 +375,15 @@ function meadowStage(api){
     }else if(!meter.hidden)meter.hidden=true;
   }
   function set(k,i,detail=false,product){
+    const same=scene===k&&index===i&&full===detail&&!root.hidden;
     full=detail;sample=product;
     const height=detail?520:280;
     if(canvas.height!==height)canvas.height=height;
     if(scene!==k||index!==i)prize=null;
     scene=k;index=i;background=landscapes[k]??(LittleMap.places.some(p=>p[0]===k)?7:undefined);root.hidden=background===undefined;
-    if(!root.hidden)Meadow.sheet(Meadow.backdrop(background)).catch(()=>{});
-    cancelAnimationFrame(raf);stamp=-1000;if(!root.hidden)frame(performance.now());
+    if(same)return;
+    if(!root.hidden&&k!=='farm')Meadow.sheet(Meadow.backdrop(background)).catch(()=>{});
+    cancelAnimationFrame(raf);nextPaint=0;if(!root.hidden)frame(performance.now());
   }
   return {root,view,set,start(j){current=j;prize=null;},finish(img){current=null;if(img)prize={img,at:performance.now()};},
     dispose(){cancelAnimationFrame(raf);current=prize=null;}};

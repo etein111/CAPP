@@ -170,9 +170,9 @@ const WorldArt=(()=>{
     },1.5);
   }
   function symbol(s){return paper(96,96,b=>{b.font='72px "Apple Color Emoji","Noto Color Emoji",sans-serif';b.textAlign='center';b.textBaseline='middle';b.fillText(s,48,53);});}
-  function shop(image,index){return paper(180,192,(b,o)=>{
-    const side=image.naturalWidth/5;o(90,176,82,13,'#426e483b');
-    b.drawImage(image,index%5*side,Math.floor(index/5)*side,side,side,0,1,180,180);
+  function home(image){return paper(180,192,(b,o)=>{
+    o(90,176,82,13,'#426e483b');
+    b.drawImage(image,0,1,180,180);
   },1.5);}
   const plants=new Map(),soils=new Map();
   function soil(f,snow){
@@ -207,5 +207,5 @@ const WorldArt=(()=>{
       if(stage===3)b.drawImage(Meadow.item(Homestead.crops[i][0]),8,5,66,66);
     },1));return plants.get(key);
   }
-  return {paper,farmView,tilled,crop,soil,terrain,shop,symbol,coast,horizon,rod};
+  return {paper,farmView,tilled,crop,soil,terrain,home,symbol,coast,horizon,rod};
 })();
