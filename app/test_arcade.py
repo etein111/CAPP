@@ -79,6 +79,73 @@ class ArcadeTest(unittest.TestCase):
         self.call(0, self.command('move', 0), 400)
         self.assertEqual(self.call(0)['rev'], peer['rev'])
 
+    def test_truth_consent_sealing_and_discard(self):
+        self.send('invite', ['truth', 133])
+        self.send('accept', self.state['invite']['id'], 1)
+        self.assertEqual(self.g['phase'], 'consent')
+        self.move(['yes', 0], 0)
+        self.assertNotIn('card', self.call(1)['game'])
+        for action in [['yes', 0], ['answer', 0, 'early'], ['skip', 0]]:
+            self.call(0, self.command('move', action), 400)
+        self.move(['day', 0], 1)
+        self.assertEqual(self.g['mode'], 3)
+        self.assertLess(self.g['card'], 144)
+        first = self.g['card']
+        for text in [True, ' ', 'a' * 281, ['a']]:
+            self.call(0, self.command('move', ['answer', 1, text]), 400)
+        self.move(['answer', 1, 'secret letter'], 0)
+        self.assertNotIn('secret letter', json.dumps(self.call(1)))
+        self.assertNotIn('truthRecent', self.state)
+        self.send('start', 'gomoku')
+        other = self.call(1)
+        self.assertNotIn('secret letter', json.dumps(other))
+        self.assertEqual(other['saved']['truth']['ready'], [True, False])
+        self.state = self.call(1, dict(self.command('move', ['skip', 1]), id=other['saved']['truth']['id']))
+        self.assertNotEqual(first, self.g['card'])
+        self.assertEqual(self.g['round'], 1)
+        self.assertEqual(self.g['ready'], [False, False])
+        self.call(0, self.command('move', ['answer', 1, 'late']), 400)
+        self.send('leave', self.g['id'])
+        self.assertFalse(self.state['history'])
+        with sqlite3.connect(self.path) as db:
+            self.assertNotIn('secret letter', db.execute('SELECT state FROM arcade').fetchone()[0])
+
+    def test_truth_simultaneous_reveal_read_and_settle(self):
+        self.start(['truth', 163])
+        self.move(['yes', 0], 1)
+        self.move(['yes', 0], 0)
+        seen = set()
+        for n in range(1, 4):
+            self.assertTrue(168 <= self.g['card'] < 180)
+            seen.add(self.g['card'])
+            answers = [f'private-{n}-a', f'private-{n}-b']
+            commands = [self.command('move', ['answer', n, text]) for text in answers]
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                states = list(pool.map(self.call, [0, 1], commands))
+            self.state = max(states, key=lambda v: v['rev'])
+            self.assertEqual(self.g['answers'], answers)
+            self.assertEqual(self.g['ready'], [False, False])
+            self.call(1, self.command('move', ['skip', n]), 400)
+            stamp = self.command('move', ['stamp', n, 2])
+            self.move(['stamp', n, 3], 1)
+            self.state = self.call(0, stamp)
+            self.assertEqual(self.call(1)['game']['stamps'], [2, 3])
+            self.move(['read', n], 1)
+            self.assertEqual(self.g['answers'], answers)
+            self.call(1, self.command('move', ['read', n]), 400)
+            self.move(['read', n], 0)
+            with sqlite3.connect(self.path) as db:
+                self.assertNotIn('private-', db.execute('SELECT state FROM arcade').fetchone()[0])
+        self.assertEqual(len(seen), 3)
+        self.finished('team')
+        self.assertEqual(self.g['result']['coins'], 5)
+        self.assertEqual(self.g['result']['stars'], 10)
+        self.start(['truth', 163])
+        self.assertEqual(self.g['phase'], 'consent')
+        self.move(['yes', 0], 0)
+        self.move(['yes', 0], 1)
+        self.assertNotIn(self.g['card'], seen)
+
     def test_world_delivery_retry_and_receipt_privacy(self):
         self.send('world', ['make', 0])
         self.send('world', ['make', 9])

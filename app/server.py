@@ -40,7 +40,7 @@ for f in ('calico.js','calico-games.js','calico.css','together.js','duet.js','st
           'memory.css','memory.js','memory-graph.js','memory-index.js',
           'companions.js','companion-art.js','companion-crayon.webp','companion-room.js','companion-view.js','pet-studio.js','pet-training.js','companions.css',
           'pastry-rules.js','pastry-view.js','pastry.css','lock-view.js','lock.css',
-          'cafe-rules.js','cafe-scene.js','cafe-scene.css','cafe-view.js','cafe.css',
+          'cafe-rules.js','truth-rules.js','cafe-scene.js','cafe-scene.css','cafe-view.js','cafe.css','truth-view.js','truth.css',
           'extensions.js','advanced.js','arcade-teatime.webp',
           'home-world.png','rooms.png','room-items.png','rooms.css','living.js','theme-skins.js','wardrobe.js','life.js','life.css','keepsakes.svg',
           'phone.js','phone.css','manifest.webmanifest','sw.js','offline.html',

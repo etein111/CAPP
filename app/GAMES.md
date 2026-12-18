@@ -16,7 +16,7 @@
 
 ## 进阶茶会
 
-五子棋、爪印商街和爪爪淘金队沿用各自的规则。其他 12 款新开局默认「进阶」，可在开局页切回「经典」。已有对局继续用原规则。两人共享挑战图鉴：每款进阶目标首次达成多得 3 星，之后只累加达成次数。开局页、局内规则及「小窝 → 成长」可查看条件。
+真心话、五子棋、爪印商街和爪爪淘金队使用各自的规则。其他 12 款新开局默认「进阶」，可在开局页切回「经典」。已有对局继续用原规则。两人共享挑战图鉴：每款进阶目标首次达成多得 3 星，之后只累加达成次数。开局页、局内规则及「小窝 → 成长」可查看条件。
 
 | 游戏 | 进阶变化 | 挑战 |
 | --- | --- | --- |
@@ -37,6 +37,7 @@
 
 | 游戏 | 可选规格 | 如何赢 | 小窝星星 |
 | --- | --- | --- | ---: |
+| 真心话 · 月光邮局 | 3 / 5 / 8 题 | 各自写信，两人都读完所有题 | 10 |
 | 爪印商街 | 40 / 80 / 100 天 | 经营店铺与交易，撑到最后并领先净资产 | 10 |
 | 爪爪淘金队 | 3 / 5 / 8 层或 45 / 60 / 90 秒 | 合作各层达标，或竞赛得分领先 | 12 |
 | 你画我猜 | 2 / 4 / 6 幅 | 轮流画，合计猜中至少一半 | 8 |
@@ -54,6 +55,20 @@
 | 猫狗猜拳 | 3 / 5 / 9 轮 | 各自秘密选手势，赢一轮得一分，平手不得分 | 4 |
 
 五子棋大盘先点选，再确认或再点同一处。五子棋、黑白棋、四子落落、围个小院结算后能逐手复盘；开始下一局后只保留摘要。你画我猜每幅画可在动笔前换题一次，有三档笔粗、五色笔、橡皮擦、撤销、重做及回放。猜手有三次机会，汉字按原词匹配。每幅最多 100 笔，长线会自动分段。
+
+## 真心话 · 月光邮局
+
+在「双人游乐场 → 真心话」选题包和局长，邀请对方或直接开局。小镇的游乐场也能进入。每题各写一封信，两封都寄出才一起拆开。拆信后可以盖「抱抱你」「我也一样」「听见了」「好心动」回章，照着追问接着聊。两人都点读完才翻页。完成后得 10 颗星、5 枚惊喜币、宠物补给和一张双人约定。
+
+- 日常来信（144 题）：今日碎片、奇思妙想、小时候、心动回放、异地日常、谢谢你呀、心情天气、自在边界、和好练习、钱与选择、未来小家、自己的路。可单选或随机漫游，优先从暖场聊到深聊。
+- 深夜来信（36 题）：暧昧试探、靠近一点、枕边私语，支持本组混抽。单独选择，每局包括重玩都要两个人确认；任意一方可以改聊日常。写信阶段随时换题，清掉本题两封信，不扣星、不占题数。两套题池隔离。
+- 未提交的草稿只在页面内。为支持异地接力，未翻页的信保存在当前对局里（联网为服务端，同屏为本机浏览器）。联网时未拆封的信不下发正文。翻页、换题、结束都会从当前存档清掉正文；信件不会写入战绩、聊天、AI 记忆或约定，防重只记最近 48 张题号。
+
+题目及对应追问为中文原创。参考了以下公开内容的交流方向，玩游戏时不访问这些站点：
+
+- UC Berkeley Greater Good in Action：[逐步深入的双人提问](https://ggia.berkeley.edu/practice/36_questions_for_increasing_closeness)、[主动倾听](https://ggia.berkeley.edu/practice/active_listening)、[具体表达感谢](https://ggia.berkeley.edu/practice/gratitude_letter)、[回应好消息](https://ggia.berkeley.edu/practice/capitalizing_on_positive_events)。
+- Gottman Institute：[异地关系里的生活细节](https://www.gottman.com/blog/long-distance-relationships/)、[日常连接仪式](https://www.gottman.com/blog/6-hours-a-week-to-a-better-relationship/)、[处理冲突](https://www.gottman.com/blog/the-four-horsemen-the-antidotes/)。
+- 小红书公开搜索摘要：[问男朋友的真心话](https://www.xiaohongshu.com/mobile/question/390231)、[暧昧的话](https://www.xiaohongshu.com/mobile/question/4407162)；Lemon8 社区 [Spicy Questions to Ask Your Partner](https://www.lemon8-app.com/discover/spicy%20questions%20to%20ask%20your%20partner?region=us)；Marriage.com [亲密关系提问](https://www.marriage.com/advice/relationship/intimate-questions-to-ask-your-partner/)。用于等待来信、表达吸引、亲密偏好和彼此界限等主题。
 
 ## 爪爪淘金队
 

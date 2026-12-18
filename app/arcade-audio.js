@@ -289,6 +289,12 @@ function mountArcadeAudio(area) {
         if(g.clues?.length>prev.clues?.length)effect('scan');
         else {effect('lock');if(!g.result)effect(g.tries.at(-1).a?'reveal':'tick',.23);}
         break;
+      case 'truth':
+        if(g.phase==='reveal'&&prev.phase!=='reveal'){effect('paper');effect('pair',.26);}
+        else if(g.ticket!==prev.ticket)effect('draw');
+        else if(g.stamps?.some((stamp,p)=>stamp!==prev.stamps?.[p]))effect('pair');
+        else effect('lock');
+        break;
       case 'sketch':effect(scored?'pair':g.phase==='guess'&&prev.phase==='guess'?'lock':'paper');break;
       case 'auction':case 'cafe':case 'rps':case 'quiz':
         if(g.reveals.length===prev.reveals.length)effect('lock');

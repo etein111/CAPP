@@ -12,7 +12,7 @@ except ImportError:
 ZONE = timezone(timedelta(hours=8))
 INDEX = Path(__file__).with_name('memory-index.js').read_text(encoding='utf8')
 GAMES = {
-    'market': '爪印商街|大富翁|商街', 'sketch': '你画我猜|画画', 'gomoku': '五子棋|五子',
+    'market': '爪印商街|大富翁|商街', 'truth': '真心话|月光邮局|深夜来信|情侣问答', 'sketch': '你画我猜|画画', 'gomoku': '五子棋|五子',
     'cafe': '甜品小铺|甜品店|咖啡店', 'quiz': '心有灵犀|默契', 'four': '四子落落|四子棋',
     'auction': '暗拍市集|拍卖', 'memory': '点心翻翻乐|翻翻乐', 'reversi': '黑白棋|翻转棋',
     'code': '密码小锁|猜密码', 'puzzle': '小窝拼图|拼图', 'boxes': '围个小院|点格棋',
