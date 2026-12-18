@@ -1,7 +1,7 @@
 // Pet albums are composed from the same local art as the apartment.
 function mountPetStudio(ui){
   const {el,box,art,act,button,now,who,sheet,token,note,render}=ui;
-  const {animal,icon,dress}=CompanionArt,L=PetLife;
+  const {animal,icon}=CompanionArt,L=PetLife;
   const tip=t=>el('p','cp-tip',t),title=t=>el('strong','cp-caption',t),row=(...xs)=>box('row',...xs);
   const primary=(label,fn,disabled=false)=>{const b=button(label,fn,'primary');b.disabled=disabled;return b};
   const choose=(options,label)=>{
@@ -22,22 +22,42 @@ function mountPetStudio(ui){
       while(shelf?.querySelector('.cp-more')&&!shelf.querySelector(`[data-card="${serial}"]`))shelf.more();
       const card=sheet.querySelector(`[data-card="${serial}"]`);card?.scrollIntoView({block:'center'});card?.classList.add('cp-highlight')});
   }
-  function postcard(c,ids,dest,family=false,styles){
-    const night=dest===6,snow=dest===5,coast=night||dest===3,city=dest===7,forest=dest===4;
-    const sky=['#ffe4d3','#ccebe0','#ffddb0','#bee5fa','#ffd9af','#c9e4fa','#555884','#ffcbb8'][dest]||'#ffe2d4';
-    const hills=snow?'#b8d3eb':night?'#777eab':forest?'#6caa91':'#a8c79b';
-    const tree=(x,h)=>`<g transform="translate(${x} ${h})"><path d="M0 0v28" stroke="#98684b" stroke-width="5"/><path d="M-19 9Q-27 0 -13 -12Q-10 -34 1 -34Q12 -33 14 -14Q29 4 17 10Q-1 17 -19 9" fill="${snow?'white':forest?'#367d72':'#73aa82'}"/><circle r="4" cx="-6" cy="-12" fill="#ffdb91"/></g>`;
-    const buildings=[18,50,90,213,256,288].map((x,i)=>`<g transform="translate(${x} ${42+i%3*9})"><rect width="29" height="68" fill="${i%2?'#e2a583':'#fde0aa'}"/><path d="M-4 0L14 -14L33 0Z" fill="#ba745e"/><path stroke="#fff7da" stroke-width="6" stroke-dasharray="6" d="M8 9v43M20 9v43"/></g>`).join('');
-    const skyArt=art(`<svg viewBox="0 0 320 144" aria-hidden="true"><rect width="320" height="144" fill="${sky}"/><circle cx="238" cy="32" r="19" fill="#fff4bc"/><path d="M7 37q0-9 13-8q9-23 28-5q18-3 16 13zM136 22q1-7 9-6q10-16 19-2q12-1 13 8z" fill="#ffffffa8"/><path d="M0 76Q45 19 120 66T235 52T325 63V145H0Z" fill="${hills}"/>
-    ${city?buildings:coast?'<path d="M0 79H320V144H0Z" fill="#6bb2bf"/><path d="M262 80l5-42h12l5 42" fill="ivory"/><path d="M261 40l12-12 12 12zm4 23 1-11h14l1 11z" fill="#db816d"/>':tree(30,70)+tree(72,79)+tree(284,66)+tree(251,80)}
-    <path d="M0 104Q65 81 140 104T320 93V145H0Z" fill="${night?'#8a8ab1':snow?'#fff':coast?'#ffe4b0':'#d8e5ae'}"/>
-    ${Array.from({length:21},(_,i)=>`<circle cx="${i*73%320}" cy="${night||snow?i*53%108:106+i*13%38}" r="${1+i%3}" fill="${i%2||night?'#fff9cd':'#f3a49a'}"/>`).join('')}</svg>`);
-    const cast=box('cast');
-    function person(role){return petAvatar(role)}
-    if(family)cast.append(person('cat'));
-    ids.forEach((i,k)=>cast.append(dress(animal(i),styles?{style:styles[k]}:c.pets[i])));
-    if(family)cast.append(person('dog'));
-    const film=box('postcard',skyArt,cast);if(dest!=null)film.append(el('span','cp-postmark',L.places[dest][0]));return film;
+  function vista(dest){
+    const art=box('vista');art.style.setProperty('--u',dest%2?'99.6%':'.4%');art.style.setProperty('--v',(.15+Math.floor(dest/2)*33.23)+'%');return art;
+  }
+  function postcard(c,ids,dest,family=false,styles,at){
+    const scene=dest==null?box('indoor'):vista(dest),cast=box('cast');
+    if(family)cast.append(petAvatar('cat'));
+    ids.forEach((i,k)=>{
+      const pet=c.pets[i];
+      cast.append(animal(i,!at,styles?{...pet,style:styles[k]}:pet,at??now()));
+    });
+    if(family)cast.append(petAvatar('dog'));
+    const film=box('postcard',scene,cast);
+    if(dest!=null){
+      film.dataset.land=dest;
+      film.append(el('span','cp-postmark',L.places[dest][0]));
+      const dust=box('weather');
+      for(let j=0;j<8;j++){
+        const fleck=el('i','',['✧','❀','❧','✧','•','❄','✦','♥'][dest]);
+        fleck.style.cssText=`left:${5+(j*37)%91}%;animation-delay:-${(j*1.7)%5}s;font-size:${9+j%4*2}px`;
+        dust.append(fleck);
+      }
+      dust.setAttribute('aria-hidden','true');film.append(dust);
+    }
+    if(dest!=null&&at)film.append(el('span','cp-stamp',L.places[dest][2]));
+    if(!at){
+      film.classList.add('cp-interactive');film.setAttribute('role','button');film.tabIndex=0;
+      film.setAttribute('aria-label','呼唤'+ids.map(i=>c.pets[i].name).join('和'));
+      film.onclick=()=>{
+        ui.sound('coin');film.dataset.action='snuggle';
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+          cast.querySelectorAll('.cp-animal').forEach((a,j)=>a.animate([{translate:'0 0'},{translate:'0 -22%'},{translate:'0 0'}],{duration:460,delay:j*120}));
+        clearTimeout(film.timer);film.timer=setTimeout(()=>delete film.dataset.action,680);
+      };
+      film.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();film.click()}};
+    }
+    return film;
   }
   function home({pet,c,id,me,content}){
     const date=Living.day(now()),invite=pet.ritual?.day===date?pet.ritual:null;
@@ -65,7 +85,7 @@ function mountPetStudio(ui){
       const buttons=['追球','理毛','打盹'].map((name,k)=>{
         const b=button(name,()=>act('pairPets',id,i,k),'chip');b.disabled=round?.day===date&&round.done.includes(k);return b;
       });
-      content.append(box('friend',animal(i),box('intro',el('b','',`${c.pets[i].name} · ${L.friends[L.rank(value)]} ♥ ${value}`),row(...buttons))));
+      content.append(box('friend',animal(i,false,c.pets[i],now()),box('intro',el('b','',`${c.pets[i].name} · ${L.friends[L.rank(value)]} ♥ ${value}`),row(...buttons))));
     }
   }
   function shop({pet,c,id,state,content}){
@@ -73,7 +93,7 @@ function mountPetStudio(ui){
     if(c.styles.length<6)content.append(primary('✦ 5 拆一条新方巾',()=>act('surprise',id),state.stars<5),tip('不会抽到重复款，游戏和盲盒也有机会额外掉落。'));
     const choices=box('ribbons');
     for(const i of [-1,...c.styles]){
-      const b=button(i<0?'原样':L.themes[i],()=>act('wear',id,i),'chip');b.prepend(dress(animal(id),{style:i}));b.disabled=(pet.style??-1)===i;choices.append(b);
+      const b=button(i<0?'原样':L.themes[i],()=>act('wear',id,i),'chip');b.prepend(animal(id,false,{...pet,style:i},now()));b.disabled=(pet.style??-1)===i;choices.append(b);
     }
     content.append(choices,title('小窝布置'));
     L.gear.forEach(([name,effect,cost,prop],i)=>{
@@ -94,7 +114,17 @@ function mountPetStudio(ui){
       tip('分别和你们的亲密度'),box('stats',...pet.bonds.map((x,i)=>meter(who(i),x))),
       tip(`共同照顾 ${pet.together||0} 天 · 双人接力 ${pet.duos||0} 次 · 旅行 ${pet.journeys} 次`)));
     const stages=el('details','cp-milestones'),stage=L.stage(pet,now());
+    const preview=box('growth'),portrait=box('portrait'),rail=box('ages');
+    function showAge(k){
+      portrait.replaceChildren(animal(id,true,k),box('intro',el('strong','',L.ages[k]+(k===stage?' · 现在':'')),el('small','',`第 ${L.limits[k]} 天起`),tip(perks[k])));
+      [...rail.children].forEach((b,j)=>b.setAttribute('aria-pressed',String(k===j)));
+    }
     const perks=['认识新家，留下第一枚脚印','每日新动作多 1 点个人亲密','训练再加 1 点个人亲密','旅行幸运率多 5 个百分点','结伴回家多 1 点友情'];
+    L.ages.forEach((t,k)=>{
+      const b=button(t.slice(0,-1),()=>showAge(k));b.prepend(animal(id,false,k));rail.append(b);
+    });
+    showAge(stage);preview.append(portrait,rail);
+    content.insertBefore(preview,content.querySelector('.cp-paper'));
     stages.append(el('summary','',stage===4?'五个成长阶段已完成':`再过 ${L.limits[stage+1]-L.age(pet,now())} 天进入${L.ages[stage+1]} · 查看成长路线`));
     L.ages.forEach((name,i)=>stages.append(box('step',el('b','',`${i<=stage?'✓ ':''}${name} · ${L.limits[i]} 天`),el('small','',perks[i]))));
     stages.append(tip('聪明和勇气影响岔路收获，体质加快旅行，幸运影响奇遇和掉落。社交越高越爱找人，默契满 20 后每天新动作再加 5 心情。'));
@@ -112,7 +142,7 @@ function mountPetStudio(ui){
       for(const m of cards.slice(count,count+8)){
         const card=box('paper cp-memory');card.dataset.card=m.serial;
         card.append(row(el('b','',m.kind+(m.ai?' · DeepSeek':'')+(m.rare?' · 幸运版':'')),el('small','',Living.day(m.at))));
-        if(m.family||m.dest!=null||m.ids)card.append(postcard(c,m.ids||[id],m.dest,m.family,m.styles));
+        if(m.family||m.dest!=null||m.ids)card.append(postcard(c,m.ids||[id],m.dest,m.family,m.styles,m.at));
         if(m.names)card.append(el('small','',m.names.join(' · ')));
         card.append(el('p','',m.text),button(m.pinned?'★ 已连到记忆图谱':'☆ 收藏到记忆图谱',async()=>{if(await act('pin',m.id,m.serial))reveal(m.serial)},'link'));shelf.append(card);
       }
@@ -124,13 +154,14 @@ function mountPetStudio(ui){
     const trip=pet.trip;
     if(trip){
       const film=postcard(c,trip.ids,trip.dest),panel=box('paper'),meter=el('progress'),eta=title('');
-      meter.max=trip.end-trip.start;panel.append(film,title(trip.ids.map(i=>c.pets[i].name).join(' 和 ')+'的旅行'),meter,eta);content.append(panel);
+      const walker=animal(id,false,pet,now());meter.max=trip.end-trip.start;
+      panel.append(film,title(trip.ids.map(i=>c.pets[i].name).join(' 和 ')+'的旅行'),box('tripbar',meter,walker),eta);content.append(panel);
       const pick=box('detour');panel.append(pick);
       const [story,...choices]=L.stops[trip.stop];
       if(trip.choice==null)pick.append(title(story),row(...choices.map((x,i)=>button(x,()=>act('detour',id,trip.serial,i),'chip'))),tip('左边练聪明，右边练勇气，冒险还能提高幸运掉落。未选默认左边。'));
       else pick.append(tip(story+' · '+choices[trip.choice]));
       function tick(){
-        const left=Math.max(0,Math.ceil((trip.end-now())/1000));meter.value=now()-trip.start;
+        const left=Math.max(0,Math.ceil((trip.end-now())/1000));meter.value=now()-trip.start;walker.style.left=(6+88*meter.position)+'%';
         eta.textContent=left?`还有 ${Math.floor(left/60)} 分 ${left%60} 秒`:'带着纪念品到家了！';
         if(!left){clearInterval(clock);pick.replaceChildren(primary('拆行李 · 看明信片',()=>act('collect',id,trip.serial)))}
       }
@@ -148,9 +179,9 @@ function mountPetStudio(ui){
     }
     other.onchange=()=>preview(dest);
     L.places.forEach(([name,time,souvenir],i)=>{
-      const b=button(name,()=>preview(i));b.append(el('small','',`${time>=60?time/60+' 小时':time+' 分'} · ${pet.destinations.includes(i)?'✓ '+souvenir:'未探索'}`));routes.append(b);
+      const b=button(name,()=>{preview(i);film.scrollIntoView({block:'nearest'})});b.prepend(vista(i));b.append(el('small','',`${time>=60?time/60+' 小时':time+' 分'} · ${pet.destinations.includes(i)?'✓ '+souvenir:'未探索'}`));routes.append(b);
     });
-    preview(dest);content.append(film,row(title('旅行图鉴 '+pet.destinations.length+'/8'),other),routes,label,start,
+    preview(dest);content.append(film,row(title('旅行图鉴 '+pet.destinations.length+'/8'),other),label,start,routes,
       tip('先在陪伴页和伙伴玩两次，就可以结伴。实际时间随成长、体质和行囊缩短。门口花园每天首次有奖励，重复出游仍有明信片。'));
   }
   async function imageData(file){
