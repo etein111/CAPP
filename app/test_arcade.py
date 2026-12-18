@@ -152,12 +152,14 @@ class ArcadeTest(unittest.TestCase):
             finally:
                 client.close()
         trail('guest', [340, 450, 1], 401)
-        for invalid in ([100, 200, 6], [-1, 300, 1], [12, True, 1], [0, 1], {'dog': [1, 2, 3]}):
+        for invalid in ([100, 200, 6], [100, 200, 21], [-1, 300, 1], [12, True, 1], [0, 1], {'dog': [1, 2, 3]}):
             trail('cat', invalid, 400)
         point = [340, 450, 1]
         trail('cat', point)
         self.assertEqual(trail('dog', 'read')['cat'][:3], point)
         self.assertIsNone(trail('dog', 'read')['dog'])
+        trail('cat', [740, 820, 10])
+        self.assertEqual(trail('dog', 'read')['cat'][:3], [740, 820, 10])
         trail('cat', None)
         self.assertIsNone(trail('dog', 'read')['cat'])
         self.assertEqual(self.state['rev'], self.call(1)['rev'])

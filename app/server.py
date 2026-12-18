@@ -29,7 +29,7 @@ POSES = {
     'dog': tuple('samoyed-' + s for s in ('calligraphy', 'school', *DAILY)) + SHARED_POSES,
 }
 FILES={'/':APP/'index.html', **{'/'+f:APP/f for f in ['mine.js','mine-scenes.js','mine-view.js','mine.css','mine-art/crew.png','mine-art/items.webp','mine-art/valley.webp','market-worlds.js','market.js','market-atlas.js','market-scenery.js','shop-model.js','market-bag.js','market-effects.js','market-street.js','market-view.js','market.css','rules.js','tables.js','arcade.js','arcade.css','arcade-art.svg','chat.js','chat.css','stickers.js','screenshot-stickers.js','stickers.css','wechat-emoji.png','wechat-emoji.NOTICE.txt','status.js','status.css','session.js','app.css','app.js','apartment.js','apartment.webp','bathroom.webp','game-desk.webp','game-computer.webp','work-desk.webp','ink-desk.webp']}}
-for name in ('world-rules.js','world.js','world-map.js','world-art.js','world.css','pixi.js','pixi.LICENSE.txt'):
+for name in ('world-rules.js','world.js','world-map.js','world-art.js','meadow.js','meadow-stage.js','world.css','pixi.js','pixi.LICENSE.txt'):
     FILES['/'+name]=APP/name
 FILES['/arcade-audio.js']=APP/'arcade-audio.js'
 FILES['/widget-script.js']=APP/'widget-script.js'
@@ -279,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
             if point is not None:
                 if not isinstance(point,list) or len(point)!=3:raise ValueError
                 x,y,gesture=point
-                if any(type(i)!=int for i in point) or not (0<=x<=2160 and 0<=y<=1440 and 0<=gesture<=5):raise ValueError
+                if any(type(i)!=int for i in point) or not (0<=x<=2160 and 0<=y<=1440 and (0<=gesture<=5 or 10<=gesture<=20)):raise ValueError
                 point.append(time.time_ns()//1_000_000)
         except (ValueError,UnicodeError,TypeError):return self.reply(400)
         with self.server.signal:

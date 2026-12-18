@@ -13,7 +13,6 @@ const LittleMap=(()=>{
     ['chat','咖啡馆',2017,581,150,16],['mail','小镇邮局',1580,824,152,6],['florist','花店',1802,821,159,0],['cafe','甜品店',2014,821,150,9],
     ['swing','双人秋千',1100,847,162,'swing'],['spring','星泉喷池',1760,974,115,'spring']];
   const plots=Array.from({length:6},(_,i)=>[164+i%3*169,564+Math.floor(i/3)*154]);
-  const crops=['🌾','🥕','🍓','🌼','🍅','🌸','🍉','🎃','🍐'];
   const passable=([x,y])=>x>=52&&x<=2108&&y>=243&&y<=(x>=1005&&x<=1155?1160:WorldArt.coast(x)-30)&&
     !places.some(([key,,a,b,w])=>key!=='fish'&&Math.abs(x-a)<w*.42&&y>b-w*.44&&y<b+8);
   // Snap to a walkable cell and find a short path around shops. No per-frame pathfinding.
@@ -79,20 +78,19 @@ const LittleMap=(()=>{
     function dispose(){
       stage?.destroy({children:true});for(const t of textures.values())t.destroy(true);renderer?.destroy();surface.remove();
     }
-    return {start,sprite,finish,dispose};
+    return {start,sprite,finish,dispose,refresh(src){textures.get(src)?.baseTexture.update();}};
   }
   async function mount(root,api){
     const sheet=new Image();sheet.src='light/rank3.webp';
-    const [P]=await Promise.all([load(),sheet.decode()]);
+    const [P]=await Promise.all([load(),sheet.decode(),Meadow.load()]);
     if(!root.isConnected)return;
     const render=renderer(root,P),cache=new Map(),pins=new Map(),fingers=new Map();
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let me=api.me,cam=[1080,600],follow=true,overview=false,zoom=1,w,h,z,ox,oy,travel,raf,stamp=0,disposed=false,artKey='',peerKey='',target=null;
     const roles=['cat','dog'],actors=roles.map((role,p)=>({xy:[p?1140:1020,600],steps:[],p,role,until:0}));
     function cached(key,draw){if(!cache.has(key))cache.set(key,draw());return cache.get(key);}
-    const decal=name=>cached(name,()=>WorldArt.decoration(name));
+    const {model,animal,item,detail}=Meadow;
     const emoji=s=>cached(s,()=>WorldArt.symbol(s));
-    const tree=i=>cached('tree'+i,()=>WorldArt.tree(i));
     const house=i=>cached('house'+i,()=>WorldArt.shop(sheet,i));
     const px=x=>x*z+ox,py=y=>y*z+oy;
     function pin(id,text,x,y,cls='',action){
@@ -112,7 +110,9 @@ const LittleMap=(()=>{
       artKey=key;
       actors.forEach(a=>{
         const id=pair[a.role].pose.split('-')[0];
-        Wardrobe.duet(id,a.p,true).then(sprite=>{if(!disposed&&key===artKey)a.art=sprite.canvas;}).catch(()=>{artKey='';});
+        Wardrobe.duet(id,a.p,still).then(sprite=>{
+          if(!disposed&&key===artKey){a.art=sprite.canvas;a.animate=sprite.draw;}
+        }).catch(()=>{artKey='';});
       });
     }
     function move(point,arrival){
@@ -121,7 +121,7 @@ const LittleMap=(()=>{
     }
     function visit(key){
       const place=places.find(p=>p[0]===key);
-      if(place)move([place[2],place[3]+(place[6]??48)],()=>api.visit(key));
+      if(place)move([key==='pen'?343:place[2],place[3]+(place[6]??48)],()=>api.visit(key));
     }
     function go(i){move([districts[i][1],districts[i][2]]);}
     function active(p){const t=api.pair().trails?.[roles[p]];return t&&api.now()-t[3]<75000?t:null;}
@@ -130,8 +130,9 @@ const LittleMap=(()=>{
       if(!trail)return api.visit('invite');
       move([trail[0]+(trail[0]>2000?-84:84),trail[1]],()=>wave(1));
     }
+    const duration=kind=>Meadow.cue(kind)?.[1]??(kind===5?12000:3000);
     function wave(kind){
-      const a=actors[me];a.gesture=kind;a.until=api.now()+(kind===5?12000:3000);
+      const a=actors[me];a.gesture=kind;a.until=api.now()+duration(kind);
       api.publish([...(a.steps.at(-1)||a.xy).map(Math.round),kind]);
     }
     function update(dt){
@@ -139,7 +140,7 @@ const LittleMap=(()=>{
       if(trail&&peerKey!==trail.join(':')){
         if(!peerKey||dist(other.xy,trail)>920){other.xy=trail.slice(0,2);other.steps=[];}
         else other.steps=path(other.xy,trail);
-        peerKey=trail.join(':');other.gesture=trail[2];other.until=trail[3]+(trail[2]===5?12000:3000);
+        peerKey=trail.join(':');other.gesture=trail[2];other.until=trail[3]+duration(trail[2]);
       }else if(!trail)peerKey='';
       for(const a of actors){
         let span=still?Infinity:dt*(a.steps.length>20 ? .64 : .31);
@@ -159,11 +160,12 @@ const LittleMap=(()=>{
         cam[0]=clamp(cam[0],w/z/2,2160-w/z/2);cam[1]=clamp(cam[1],h/z/2,1440-h/z/2);
       }
       ox=w/2-cam[0]*z;oy=h/2-cam[1]*z;
-      if(api.fishing())oy=h*.35-1150*z;
+      const free=api.freeHeight();
+      if(free&&follow&&!overview)oy=clamp(free*.58-cam[1]*z,h-1440*z-(api.fishing()?h*.48:0),0);
     }
     const grove=[];
     for(let i=0;i<54;i++)grove.push([i%27*84+(i<27?0:38),i<27?140+i%3*18:219+i%4*10,142+i%4*12,i%4===0?1:2]);
-    for(const x of [23,657,1430,2140])for(let i=0;i<8;i++)if(i!==3&&i!==4)grove.push([x+(i%2)*20,294+i*94,114+i%3*17,i%3]);
+    for(const x of [23,657,1430,2140])for(let i=0;i<8;i++)if(i!==3&&i!==4&&!(x===657&&i===5))grove.push([x+(i%2)*20,294+i*94,114+i%3*17,i%3]);
     for(const x of [97,232,469,548,711,807,1264,1340,1530,1960,2060])grove.push([x,980+Math.sin(x)*21,125,Math.floor(x/23)%3]);
     const visible=(x,y,size)=>px(x+size/2)>-2&&px(x-size/2)<w+2&&py(y)>-2&&py(y-size)<h+2;
     function frame(t){
@@ -186,47 +188,58 @@ const LittleMap=(()=>{
         const tile=cached(`land${x}/${y}/${snow}`,()=>WorldArt.terrain(x,y,snow));
         render.sprite(tile,px(x+270),py(y+480),540*z+1,480*z+1);
       }
-      for(const [x,y,size,i] of grove)if(visible(x,y,size*1.2))add(tree(snow?3:i),x,y,size,size*1.18);
-      for(const [x,y] of [[880,496],[1190,490],[658,783],[708,839],[1382,845],[1527,407],[1875,392],[1970,662],[104,894],[517,873],[914,1100]])add(decal('flowers'),x,y,120,104);
-      for(const x of [665,1420,1675,1910])for(const y of [538,693])add(decal('lamp'),x,y,80,91);
-      for(const x of [883,1278])add(decal('sign'),x,574,86,78,574,x===883);
-      if(built('花篱'))for(let x=705;x<1420;x+=122)if(Math.abs(x-1080)>125)add(decal('flowers'),x,864,130,140);
-      if(built('玻璃温室'))add(decal('glass'),498,924,138);
+      for(const [x,y,size,i] of grove){
+        if(!visible(x,y,size*1.2))continue;
+        const behind=actors.some(a=>(a.p===me||peerKey)&&Math.abs(a.xy[0]-x)<size*.55&&a.xy[1]<y&&a.xy[1]>y-size);
+        add(snow?detail(7):i===2?model('oak'):detail(i===1?8:9),x,y,size,size*1.06,y,false,behind ? .38 : 1);
+      }
+      for(const [x,y] of [[880,496],[1190,490],[600,825],[1382,845],[1527,407],[1875,392],[1970,662],[104,894],[517,873],[914,1100]])add(detail(y>1050?11:x%2?4:10),x,y,107,88);
+      for(const x of [271,638,1447,1846,2036])add(detail(11),x,1135+Math.sin(t/750+x)*4,94,88,1);
+      for(const x of [665,1420,1675,1910])for(const y of [538,693])add(detail(5),x,y,80,91);
+      for(const x of [883,1278])add(detail(6),x,574,86,78,574,x===883);
+      if(built('花篱'))for(let x=705;x<1420;x+=122)if(Math.abs(x-1080)>125)add(model('fence'),x,864,130,120);
+      if(built('玻璃温室'))add(model('glass'),498,924,138);
       for(const [key,label,x,y,width,source] of places){
         if(!visible(x,y,width*1.3))continue;
         const exists=key==='bee'?built('小蜂箱'):key==='swing'||key==='spring'?built(label):true;
+        if(key==='bee')add(animal(6),x+Math.sin(t/500)*36,y-(exists?83:48)+Math.cos(t/300)*9,50,48,500,Math.cos(t/500)>0);
         if(!exists){
-          if(key==='bee')add(emoji('🐝'),x+Math.sin(t/500)*22,y-48+Math.cos(t/300)*6,42);
           if(!overview)pin(key,'＋ '+label,x,y-15,'site',()=>visit(key));continue;
         }
-        const cell=key==='farm'&&!built('风车磨坊')?1:source;
+        const cell=key==='farm'&&built('风车磨坊')?'mill':key;
         const size=key==='tree'?Math.min(213,146+world.tree.reduce((a,b)=>a+b)*4):width;
-        const img=typeof cell==='number'?house(cell):cell==='tree'?tree(1):decal(cell);
+        const img=cell in Meadow.structures?model(cell):house(source);
         if(key==='fish')add(img,x+172,y+Math.sin(t/560)*5,146,155);
         else add(img,x,y,size,size*img.height/img.width,y-9);
         if(!overview&&z>.37)pin(key,label,x,key==='fish'?y-198:y-size*.91,'shop',()=>visit(key));
       }
       plots.forEach(([x,y],i)=>{
         if(!visible(x,y,160))return;
-        const f=world.plots[i];add(decal('bed'),x,y,154,132,1);
+        const f=world.plots[i];add(model('bed'),x,y,166,128,1);
         if(f){
           const mature=f.ready<=now,stage=mature?3:now-f.at>(f.ready-f.at)/2?2:1;
-          for(const n of [-1,0,1])add(emoji(mature?crops[f.crop]:'🌱'),x+n*43,y-31+Math.abs(n)*6,stage*10+26,stage*10+26,2);
+          for(const n of [-1,0,1])add(item(mature?Homestead.crops[f.crop][0]:'幼苗'),x+n*40,y-60+Math.sin(t/500+i+n)*2,stage*12+19,stage*12+19,2);
           if(!overview&&z>.37)pin('plot'+i,mature?'收获':f.water===null?'浇水':Math.ceil((f.ready-now)/1000)+'s',x,y-93,'grow',()=>field(i));
         }
       });
-      for(let i=0;i<3;i++)add(emoji(['🐓','🐄','🐇'][i]),430+i*62+7*Math.sin(t/990+i),461+Math.sin(t/460+i)*3,53);
+      for(let i=0;i<3;i++){
+        const frame=Meadow.gait(i,t,world.pens[i],now),size=[61,91,63][i];
+        const x=433+i*76+10*Math.sin(t/1800+i),y=466+Math.sin(t/900+i)*5;
+        add(animal(i,frame),x,y-(frame===1?6:0),size,size,y,Math.cos(t/1800+i)>0);
+        if(world.pens[i]&&world.pens[i]<=now)add(item(Homestead.animals[i][2]),x,y-size*.8,32,32,y+1);
+      }
       for(let i=0;i<14;i++){
-        const x=145+i*147+Math.sin(t/1670+i*4)*54,y=1250+72*Math.cos(i+t/1400);
-        add(emoji(i%3?'🐟':'🐠'),x,y,46,43,1,Math.cos(t/1670+i*4)>0,.76);
+        const x=145+i*147+Math.sin(t/1670+i*4)*54,y=1300+42*Math.cos(i+t/1400);
+        add(animal(i%4?3:i%8?4:5),x,y,62+Math.sin(t/180+i)*4,53,1,Math.cos(t/1670+i*4)>0,.84);
       }
       if(target)add(emoji('📍'),target[0],target[1]-7,43,43,3);
       for(const a of actors){
         if(a.p!==me&&!peerKey)continue;
         const [x,y]=a.xy,walking=a.steps.length>0;
+        if(a.animate&&visible(x,y,145)&&t-(a.last??0)>82){a.animate(t);render.refresh(a.art);a.last=t;}
         const near=peerKey&&dist(actors[0].xy,actors[1].xy)<145;
         const greeting=a.until>now&&a.gesture;
-        const bounce=walking?Math.abs(Math.sin(t/87))*10:greeting?Math.abs(Math.sin(t/147))*12:Math.sin(t/480)*2;
+        const bounce=walking?Math.abs(Math.sin(t/87))*10:greeting?Math.abs(Math.sin(t/147))*(greeting>=10?5:12):Math.sin(t/480)*2;
         const offset=near&&dist(actors[0].xy,actors[1].xy)<70?(a.p?37:-37):0;
         if(greeting===5&&built('双人秋千')&&dist(a.xy,[1100,895])<80){
           const lift=Math.sin((still?0:now)/290)*11;
@@ -236,13 +249,19 @@ const LittleMap=(()=>{
         }
         add(cached('shadow',()=>WorldArt.paper(100,25,(b,o)=>o(50,13,48,11,'#63442747'))),x+offset,y+6,88,20,y-1);
         add(a.art,x+offset,y+8-bounce,122,122,y,a.flip);
+        const cue=Meadow.cue(greeting);
+        if(cue){
+          const d=still?0:Math.abs(Math.sin(t/145));
+          add(item(cue[3]),x+offset+(a.flip?-57:57),y-24-d*21,51,51,y+2,a.flip);
+          if(!overview)pin('work'+a.p,cue[2]+'…',x+offset,y-129,'person');
+        }
         const line=world.lines[a.p];
         if(line&&y>1090&&Homestead.bite(line,now)!=='gone'){
           const dip=Homestead.bite(line,now)==='bite'?10:0;
           add(cached('rod',WorldArt.rod),x+offset+(a.p?86:-86),y+80+dip+Math.sin(t/270)*4,140,168,y+1,!a.p);
         }
         if(greeting&&greeting<5)add(emoji(['','💗','👋','🌸','🎵'][greeting]),x+offset+26,y-112-bounce,45,45,y+1);
-        if(!overview&&greeting!==5&&visible(x,y,140))pin(a.role,a.p===me?'我':api.pair()[a.role].name,x+offset,y+21,'person');
+        if(!overview&&!cue&&greeting!==5&&visible(x,y,140))pin(a.role,a.p===me?'我':api.pair()[a.role].name,x+offset,y+21,'person');
         if(overview&&a.p===me)pin(a.role,'我',x+offset,y-135,'person');
       }
       if(overview)districts.forEach(([name,x,y],i)=>pin('region'+i,name,x,y+130,'region',()=>go(i)));
@@ -256,6 +275,7 @@ const LittleMap=(()=>{
       if(overview){if(at[0]>=0&&at[1]>=0&&at[0]<=2160&&at[1]<=1440)move(at);return;}
       const spot=places.find(([, ,a,b,size])=>Math.abs(at[0]-a)<size*.45&&at[1]<=b&&at[1]>=b-size*.92);
       if(spot)return visit(spot[0]);
+      if(at[1]>410&&at[1]<474&&at[0]>380&&at[0]<624)return visit('pen');
       const plot=plots.findIndex(([a,b])=>Math.abs(at[0]-a)<78&&at[1]<b&&at[1]>b-118);
       if(plot!==-1)return field(plot);
       if(at[1]>WorldArt.coast(at[0]))return visit('fish');
@@ -285,8 +305,9 @@ const LittleMap=(()=>{
     raf=requestAnimationFrame(frame);
     api.publish([...actors[me].xy,0]);
     return {visit,meet,go,wave,scale,overview(){overview=!overview;follow=true;},center(){follow=true;overview=false;zoom=1;},
+      art(){return actors[me].art;},
       pulse(){const a=actors[me];api.publish([...(a.steps.at(-1)||a.xy).map(Math.round),a.until>api.now()?a.gesture:0]);},
       dispose(){disposed=true;cancelAnimationFrame(raf);render.dispose();cache.clear();}};
   }
-  return {mount,districts,district,places,crops};
+  return {mount,districts,district,places};
 })();
