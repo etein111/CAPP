@@ -1,5 +1,6 @@
 """Persistent games for the couple. Only trusted, bundled JS is executable."""
 import json
+from functools import lru_cache
 from pathlib import Path
 import sqlite3
 import notifications
@@ -34,12 +35,29 @@ def init(db):
     db.execute("INSERT OR IGNORE INTO arcade VALUES(1,0,'')")
 
 
-def evaluate(raw, role, action='', talk=None):
-    # Context and call stay on the request thread. Treat payloads as data, never source.
+@lru_cache(maxsize=3)
+def _compiled(source):
+    # Bytes never leave this process or come from requests, files or another
+    # QuickJS version. Only the bundled rules are shared, never a JS heap.
+    return quickjs.Context().compile(source)
+
+
+def engine(source, timeout):
     ctx = quickjs.Context()
     ctx.set_memory_limit(24 * 1024 * 1024)
-    ctx.set_time_limit(0.5)
-    ctx.eval(RULES + BRIDGE)
+    ctx.set_time_limit(timeout)
+    if hasattr(ctx,'eval_bytecode') and hasattr(ctx,'compile'):
+        ctx.eval_bytecode(_compiled(source))
+    else:
+        ctx.eval(source)
+    return ctx
+
+
+GAME_RULES = RULES + BRIDGE
+
+
+def evaluate(raw, role, action='', talk=None):
+    ctx = engine(GAME_RULES, 0.5)
     return json.loads(ctx.get('handlePlay')(raw, role, action, json.dumps(talk)))
 
 
@@ -120,4 +138,4 @@ def request(handler, write):
         game = body.get('game')
         if game and game['kind'] == 'mine' and not game.get('result'):
             frame = {'rev': body['rev'], 'game': game}
-    handler.reply(code, json.dumps(body, separators=(',', ':')).encode(), mine=frame)
+    handler.reply(code, json.dumps(body, ensure_ascii=False, separators=(',', ':')).encode(), mine=frame)

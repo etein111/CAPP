@@ -3,6 +3,9 @@
 #cp-open{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--p-line);border-radius:19px;padding:6px 14px 6px 9px;margin:0 0 10px;background:linear-gradient(108deg,var(--p-peach),var(--p-paper) 54%);font-size:14px}
 #cp-open>b{font-size:13px;color:var(--p-accent)}
 .cp-portraits{display:flex;align-items:center;min-height:43px}.cp-portraits i{width:48px}.cp-portraits i+i{margin-left:-8px;width:44px;transform:scaleX(-1)}
+.cp-portraits .cp-tile{aspect-ratio:1}
+.cp-tile:before{content:"";display:block;margin:40% auto 0;width:74%;aspect-ratio:144/102;background:url(light/tile-pets.webp) left/200% auto no-repeat}
+.cp-tile+i:before{background-position:right}
 .cp-intro{display:grid;flex:1;gap:3px}.cp-intro small{color:var(--p-muted);font-size:12px;line-height:1.4}
 #cp-home{border:0;padding:0;border-radius:27px;background:var(--p-paper);color:var(--p-ink);font:14px/1.45 system-ui;width:min(416px,95vw);max-height:90dvh;overscroll-behavior:contain;box-shadow:0 15px 65px #4e28183b}
 #cp-home::backdrop{background:#3f291d63;backdrop-filter:blur(5px)}

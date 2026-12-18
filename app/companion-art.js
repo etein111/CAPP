@@ -19,8 +19,8 @@ const CompanionArt=(()=>{
   const sheets=['light/paw-ages.webp','light/paw-corgi.webp'].map(src=>({image:new Image(),src}));
   const cache=[],playing=new Map(),reduced=matchMedia('(prefers-reduced-motion: reduce)');
   let timer;
-  function prepare(key,sheet){
-    if(cache[key])return cache[key];
+  function prepare(key,sheet,moving){
+    if(cache[key]&&(!moving||cache[key].open))return cache[key];
     const [x,y,w,h,leftEye,rightEye,eyeY,radius,neck]=frames[key],tail=key<5||key>=10&&key<15?-1:1;
     const k=[214,228,237,248,248][key%5]/Math.max(w,h);
     const left=(288-w*k)/2,top=268-h*k;
@@ -28,10 +28,11 @@ const CompanionArt=(()=>{
     const ctx=base.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingQuality='high';
     ctx.drawImage(sheet,x,y,w,h,left,top,w*k,h*k);
     const rig=cache[key]={base,tail,neck:top+(neck-y)*k,mid:left+((leftEye+rightEye)/2-x)*k};
+    if(!moving)return rig;
     // A file:// preview may display the atlas without allowing pixel reads.
     try{rig.open=new Uint32Array(ctx.getImageData(0,0,288,288).data.buffer)}catch{return rig}
     const blink=document.createElement('canvas');blink.width=blink.height=288;
-    const pen=blink.getContext('2d');pen.drawImage(base,0,0);
+    const pen=blink.getContext('2d',{willReadFrequently:true});pen.drawImage(base,0,0);
     for(const ex of [leftEye,rightEye]){
       const u=left+(ex-x)*k,v=top+(eyeY-y)*k,r=radius*k;
       // Carry the adjacent fur colours across the lid, including the ragdoll's mask.
@@ -67,7 +68,7 @@ const CompanionArt=(()=>{
     const t=performance.now()/1000;
     for(const [node,draw] of playing){
       if(!node.isConnected)playing.delete(node);
-      else if(!document.hidden&&node.getClientRects().length)draw(t);
+      else if(Wardrobe.visible(node))draw(t);
     }
     if(!playing.size){clearInterval(timer);timer=null}
   }
@@ -79,7 +80,7 @@ const CompanionArt=(()=>{
     node.className='cp-animal cp-breed'+i;node.setAttribute('aria-hidden','true');
     canvas.width=canvas.height=288;canvas.className='cp-rig';node.append(canvas);
     function draw(){
-      const c=canvas.getContext('2d'),rig=prepare(key,sheet);
+      const c=canvas.getContext('2d'),rig=prepare(key,sheet,moving);
       node.style.setProperty('--collar-x',rig.mid/2.88+'%');node.style.setProperty('--collar-y',rig.neck/2.88+'%');
       c.drawImage(rig.base,0,0);
       if(!moving||!rig.open)return;

@@ -9,6 +9,7 @@ function mountLittleWorld(api){
   let stage,cancelWork;
   const name=p=>pair[roles[p]].name,has=k=>H.has(w,k),count=k=>H.count(w,k);
   const sky=()=>document.querySelector('#pw-room').dataset.sky||'day';
+  const covered=()=>!!document.querySelector('dialog[open]:not(#wo)');
   const remaining=t=>{const s=Math.max(0,Math.ceil((t-now())/1000));return s<60?s+' 秒':Math.floor(s/60)+' 分 '+s%60+' 秒';};
   const group=(cls,...nodes)=>{const r=el('div',cls);r.append(...nodes);return r;};
   const row=(...nodes)=>group('wo-row',...nodes),grid=(...nodes)=>group('wo-grid',...nodes);
@@ -32,8 +33,10 @@ function mountLittleWorld(api){
     if(!w)return;
     const trail=pair.trails?.[roles[1-me]],online=trail&&now()-trail[3]<75000;
     const harvest=w.plots.filter(f=>f&&f.ready<=now()).length,gifts=w.post.filter(g=>g.from!==me).length;
-    entry.querySelector('small').textContent=[gifts&&`${gifts} 份礼物待拆`,harvest&&`${harvest} 块田可收`,online&&`${name(1-me)}在${M.districts[M.district(trail)][0]}`].filter(Boolean).join(' · ')||'穿过庭院，去小镇和湖边散步';
-    if(inbox)inbox.textContent=gifts?'礼物 '+gifts:'信箱';
+    const text=[gifts&&`${gifts} 份礼物待拆`,harvest&&`${harvest} 块田可收`,online&&`${name(1-me)}在${M.districts[M.district(trail)][0]}`].filter(Boolean).join(' · ')||'穿过庭院，去小镇和湖边散步';
+    const hint=entry.querySelector('small'),mail=gifts?'礼物 '+gifts:'信箱';
+    if(hint.textContent!==text)hint.textContent=text;
+    if(inbox&&inbox.textContent!==mail)inbox.textContent=mail;
   }
   function locate(i,j,overview){
     const text=overview?'我们的小世界':M.districts[i][0];
@@ -226,7 +229,7 @@ function mountLittleWorld(api){
   function tick(){
     if(!dialog.open||document.hidden)return;
     fishTick?.();const sec=Math.floor(now()/1000);if(sec===second)return;second=sec;
-    summary();root.dataset.sky=sky();
+    summary();if(root.dataset.sky!==sky())root.dataset.sky=sky();
     if(panel&&(now()>=refreshAt||Living.day(now())!==Living.day(now()-1000)))render();
     else for(const node of body.querySelectorAll('[data-until]')){
       const t=+node.dataset.until;node.textContent=remaining(t);
@@ -243,14 +246,14 @@ function mountLittleWorld(api){
     nav=group('wo-nav',...M.districts.map(([k],i)=>button(['🌳','🏡','🌾','🎣'][i]+' '+k,()=>map?.go(i))));
     inbox=button('信箱',()=>goto('post'));
     dock=group('wo-dock',button('导览',()=>show('routes')),button('背包',()=>show('bag')),inbox,button('手记',()=>show('log')),button('互动',()=>show('emote')),button('会合',()=>map?.meet(),'primary'));
-    stage=meadowStage({me,world:()=>w,hero:()=>map?.art(),now,sky,remaining});
+    stage=meadowStage({me,world:()=>w,hero:()=>map?.art(),now,sky,remaining,covered});
     label=strong('');body=el('div','wo-body');sheet=group('wo-sheet',row(label,button('收起 ↓',closePanel)),stage.root,body);
     mask=group('wo-mask',sheet);mask.hidden=true;mask.onclick=e=>{if(e.target===mask)closePanel();};
     tip=el('div','wo-toast','正在铺开地图…');tip.setAttribute('role','status');
     dialog.replaceChildren(top,root,tools,nav,dock,mask,tip);dialog.showModal();api.music('world');summary();
     nav.inert=dock.inert=tools.inert=atlas.disabled=true;
     try{
-      const mounted=await M.mount(scene,{me,pair:()=>pair,state:()=>w,now,sky,freeHeight:()=>panel?Math.max(48,root.clientHeight+nav.offsetHeight+dock.offsetHeight-sheet.offsetHeight):0,fishing:()=>panel==='fish',visit:show,publish,locate});
+      const mounted=await M.mount(scene,{me,pair:()=>pair,state:()=>w,now,sky,covered,freeHeight:()=>panel?Math.max(48,root.clientHeight+nav.offsetHeight+dock.offsetHeight-sheet.offsetHeight):0,fishing:()=>panel==='fish',visit:show,publish,locate});
       if(scene!==root||!dialog.open){mounted?.dispose();return;}
       map=mounted;nav.inert=dock.inert=tools.inert=atlas.disabled=false;
       tip.hidden=true;heartbeat=setInterval(()=>{if(!document.hidden)map.pulse();},25000);timer=setInterval(tick,100);

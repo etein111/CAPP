@@ -171,8 +171,8 @@ function mountStatus(root, store, source) {
   };
   q('[data-play]').onclick = () => { paused=!paused;render();root.dispatchEvent(new CustomEvent('motionchange',{detail:paused})); };
   motion.addEventListener('change', e => { paused=e.matches;render();root.dispatchEvent(new CustomEvent('motionchange',{detail:paused})); });
-  store.listen(next => {
+  store.listen((next,redraw=true) => {
     if (state && state.me !== next.me) closeEditor();
-    state=next;render();
+    state=next;if(redraw)render();
   });
 }
