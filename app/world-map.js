@@ -134,8 +134,9 @@ const LittleMap=(()=>{
     const cache=new Map(),pins=new Map(),fingers=new Map();
     let render,preparing=true,preload;
     function cached(key,draw){if(!cache.has(key))cache.set(key,draw());return cache.get(key);}
-    const tileKey=(x,y,snow)=>`land${x}/${y}/${snow}`;
-    const ground=(x,y,snow)=>cached(tileKey(x,y,snow),()=>WorldArt.terrain(x,y,snow));
+    let season=Homestead.season(api.now());
+    const tileKey=(x,y,snow)=>`land${x}/${y}/${snow}/${season}`;
+    const ground=(x,y,snow)=>cached(tileKey(x,y,snow),()=>WorldArt.terrain(x,y,snow,season));
     // Prepare one courtyard tile per frame while the larger atlases download.
     // A fast cache hit goes straight to drawing; never wait for a warm-up.
     const engine=load().then(P=>{
@@ -197,7 +198,7 @@ const LittleMap=(()=>{
     function visit(key,i){
       const place=places.find(p=>p[0]===key);
       const landscape=Meadow.landscapes[key];
-      if(landscape!==undefined)Meadow.sheet(landscape<4?'outdoors':'workshops').catch(()=>{});
+      if(landscape!==undefined)Meadow.sheet(Meadow.backdrop(landscape)).catch(()=>{});
       if(key==='plot')return move([plots[i][0],plots[i][1]+16],()=>api.visit(key,i));
       if(place)move([key==='pen'?343:place[2],place[3]+(place[6]??48)],()=>api.visit(key));
     }
@@ -259,6 +260,7 @@ const LittleMap=(()=>{
       wasMoving=moving&&!root.inert;
       viewChanged=false;
       const now=api.now(),world=api.state(),sky=api.sky(),snow=sky==='snow';
+      season=Homestead.season(now);
       update(stamp?Math.min(65,t-stamp):16);stamp=t;dress();if(disposed)return;
       if(still)t=0;
       const pan=`translate3d(${ox.toFixed(2)}px,${oy.toFixed(2)}px,0)`;
@@ -298,6 +300,7 @@ const LittleMap=(()=>{
       for(const x of [883,1278])add(detail(6),x,574,86,78,574,x===883);
       if(built('花篱'))for(let x=705;x<1420;x+=122)if(Math.abs(x-1080)>125)add(model('fence'),x,864,130,120);
       if(built('玻璃温室'))add(model('glass'),147,938,119);
+      const urgent=api.priority();
       for(const [key,label,x,y,width,source] of places){
         if(!visible(x,y,width*1.3))continue;
         const exists=key==='bee'?built('小蜂箱'):key==='swing'||key==='spring'?built(label):true;
@@ -307,18 +310,23 @@ const LittleMap=(()=>{
         }
         const cell=key==='farm'&&built('风车磨坊')?'mill':key;
         const size=key==='tree'?Math.min(213,146+world.tree.reduce((a,b)=>a+b)*4):width;
-        const img=cell in Meadow.structures?model(cell):house(source);
+        const img=Meadow.facade(key)||(cell in Meadow.structures?model(cell):house(source));
+        if(key!=='fish'&&key!=='tree'){
+          if(sky==='rain')add(cached('puddle',()=>WorldArt.paper(94,24,(b,o)=>{o(47,12,45,10,'#83c9ccbb');o(40,10,25,4,null,'#edfffb',2);})),x+54,y+17,75,20,y-10);
+          if(sky==='night')add(cached('light',()=>WorldArt.paper(86,80,(b,o)=>{for(let r=40;r>1;r-=6)o(43,40,r,r,'#ffcd552c');})),x+size*.17,y-size*.18,54,54,y);
+          if(snow)add(cached('eaves',()=>WorldArt.paper(94,18,(b,o)=>{for(let n=0;n<7;n++)o(12+12*n,9,11,5+n%4,'#f5ffff');})),x,y-size*.73,size*.48,size*.09,y);
+        }
         if(key==='fish')add(img,x+172,y+Math.sin(t/560)*5,146,155);
         else add(img,x,y,size,size*img.height/img.width,y-9);
-        if(!overview&&z>.37)pin(key,label,x,key==='fish'?y-198:y-size*.91,'shop',()=>api.preview(key));
+        if(!overview&&z>.37)pin(key,(urgent?.key===key?urgent.icon+' ':'')+label,x,key==='fish'?y-198:y-size*.91,'shop',()=>api.preview(key));
       }
       plots.forEach(([x,y],i)=>{
         if(!visible(x,y,160))return;
-        const f=world.plots[i];add(cached('tilled',WorldArt.tilled),x,y,154,116,1);
+        const f=world.plots[i];add(WorldArt.soil(f,snow),x,y,154,116,1);
         if(f){
           const mature=f.ready<=now,stage=mature?3:now-f.at>(f.ready-f.at)/2?2:1;
-          for(const n of [-1,0,1])add(item(mature?Homestead.crops[f.crop][0]:'幼苗'),x+n*40,y-42+Math.sin(t/500+i+n)*2,stage*12+25,stage*12+25,2);
-          if(!overview&&z>.37)pin('plot'+i,mature?'收获':f.water===null?'浇水':Math.ceil((f.ready-now)/1000)+'s',x,y-93,'grow',()=>field(i));
+          for(const n of [-1,0,1])add(WorldArt.crop(f.crop,stage),x+n*40,y-42+Math.sin(t/500+i+n)*2,stage*12+25,stage*12+25,2);
+          if(!overview&&z>.37)pin('plot'+i,(world.plan?.plot===i&&!world.plan.done?'⚑ ':'')+(mature?'收获':f.water===null?'浇水':Math.ceil((f.ready-now)/1000)+'s'),x,y-93,'grow',()=>field(i));
         }
       });
       for(let i=0;i<3;i++){
@@ -405,9 +413,10 @@ const LittleMap=(()=>{
     };
     root.onwheel=e=>{e.preventDefault();scale(e.deltaY<0?1.1:.9);};
     raf=requestAnimationFrame(frame);
-    api.publish([...actors[me].xy,0]);
+    if(api.restore){const r=api.restore;cam=r.cam;zoom=r.zoom;follow=r.follow;overview=r.overview;actors[me].xy=r.xy;}
+    api.publish([...actors[me].xy.map(Math.round),0]);
     return {visit,meet,go,wave,scale,overview(){viewChanged=true;overview=!overview;follow=true;},center(){viewChanged=true;follow=true;overview=false;zoom=1;},
-      house,art(){return actors[me].art;},cancelArrival(){travel=null;},
+      snapshot:()=>({cam:cam.slice(),zoom,follow,overview,xy:actors[me].xy.slice()}),house,art(p=me){dress();return actors[p].art;},cancelArrival(){travel=null;},
       pulse(){const a=actors[me];api.publish([...(a.steps.at(-1)||a.xy).map(Math.round),a.until>api.now()?a.gesture:0]);},
       dispose(){disposed=true;cancelAnimationFrame(raf);render.dispose();cache.clear();}};
   }

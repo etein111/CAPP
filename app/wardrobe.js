@@ -294,11 +294,11 @@ const Wardrobe=(()=>{
     }
   }
   document.querySelector('#both-now').addEventListener('motionchange',e=>{paused=e.detail;refresh()});
-  function sample(pet,i){
+  function sample(pet,i,look=[i,i,0]){
     const canvas=document.createElement('canvas'),art=new Image(),id=pet+'-idle';
     canvas.width=canvas.height=288;canvas.setAttribute('aria-hidden','true');
     art.onload=()=>{
-      const c=canvas.getContext('2d');ThemeSkins.base(c,art,id,i);costume(c,id,[i,i,0]);
+      const c=canvas.getContext('2d');ThemeSkins.base(c,art,id,i);costume(c,id,look);
     };
     art.src=`light/${id}.webp`;return canvas;
   }

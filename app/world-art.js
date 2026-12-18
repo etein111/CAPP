@@ -14,17 +14,17 @@ const WorldArt=(()=>{
   }
   function seed(n){return ()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296);}
   const coast=x=>1050+Math.sin(x/165)*39+Math.cos(x/74)*12;
-  const turf=[['#7db858','#91c95d','#a0d264','#b0db72'],['#bbdbdd','#cbe7e6','#d9efeb','#ebf5ef']]
+  const turf=[['#7db858','#91c95d','#a0d264','#b0db72'],['#bbdbdd','#cbe7e6','#d9efeb','#ebf5ef'],['#70ac59','#7cbe60','#8bca61','#a0d26b'],['#b2a04b','#c6b154','#debf67','#edcd77'],['#7fac85','#93bd8d','#aacb98','#c4d9ae']]
     .map(colors=>colors.map(hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))));
   let grass;
   // A four-unit pixel grid anchored to world coordinates keeps tile edges aligned.
-  function pasture(b,tx,ty,snow){
+  function pasture(b,tx,ty,snow,season=0){
     const rand=seed(175+tx*13+ty*83);
     function block(x,y,w,h,color){b.fillStyle=color;b.fillRect(x,y,w,h);}
     // Paint the 4x4 cells as single pixels in one reusable strip. Thousands of
     // individual fillRect calls used to stall the first step into each district.
     grass??=paper(135,120,()=>{}).getContext('2d');
-    const colors=turf[snow?1:0],pixels=grass.createImageData(135,120),rgba=pixels.data;
+    const colors=turf[snow?1:season?season+1:0],pixels=grass.createImageData(135,120),rgba=pixels.data;
     let p=0;
     for(let y=ty;y<Math.min(ty+480,1100);y+=4)for(let x=tx;x<tx+540;x+=4){
       const band=Math.sin(x/44+y/73)+Math.sin(y/27-x/120)+.36*Math.sin(x/12+y/9)+rand()*.36;
@@ -40,7 +40,7 @@ const WorldArt=(()=>{
       block(x,y,8,4,snow?'#afd0db':'#71ae49');block(x-4,y-4,4,4,snow?'#fff':'#cbe979');
       if(i%3)block(x+8,y-4,4,4,snow?'#fff':'#d6ef7f');
       if(i%11===0){
-        const petals=['#fff5ce','#ff9e87','#ffce48','#fffdf1'][i%4];
+        const petals=snow?'#ffffff':['#ffbdd1','#fff5ce','#ff884b','#fffdf1'][season];
         block(x+4,y-12,4,12,petals);block(x,y-8,12,4,petals);block(x+4,y-8,4,4,'#ed893e');
       }
     }
@@ -80,11 +80,11 @@ const WorldArt=(()=>{
       }
     });
   }
-  function terrain(tx,ty,snow){
+  function terrain(tx,ty,snow,season){
     return paper(540,480,(b,o,l,r,g)=>{
       b.translate(-tx,-ty);const random=seed(642);
       const inside=(x,y,w,h)=>x+w>=tx&&x-w<=tx+540&&y+h>=ty&&y-h<=ty+480;
-      pasture(b,tx,ty,snow);
+      pasture(b,tx,ty,snow,season);
       // Sandstone paths and a brick plaza.
       const roads=[[340,402,340,516,557,516,690,595,2160,595],[1080,420,1080,1110],[340,953,1080,953],[1480,315,1480,910,2120,910],[1490,396,2110,396],[1800,400,1800,900],[1500,755,2070,755]];
       for(const [s,n] of [['#608c3f',108],['#b88645',101],['#efae61',94],['#ffd084',80]])for(const road of roads)l(road,s,n);
@@ -174,5 +174,38 @@ const WorldArt=(()=>{
     const side=image.naturalWidth/5;o(90,176,82,13,'#426e483b');
     b.drawImage(image,index%5*side,Math.floor(index/5)*side,side,side,0,1,180,180);
   },1.5);}
-  return {paper,farmView,tilled,terrain,shop,symbol,coast,horizon,rod};
+  const plants=new Map(),soils=new Map();
+  function soil(f,snow){
+    const wet=f&&f.water!==null,fed=f?.fed,key=[!!wet,!!fed,snow].join('-');
+    if(!soils.has(key))soils.set(key,paper(156,116,(b,o,l,r)=>{
+      b.drawImage(tilled(),0,0,156,116);
+      if(wet){r(7,8,142,99,5,'#51263270');for(let n=0;n<5;n++)r(16+n*26,23+n%3*21,13,4,1,'#bfe7f2b3');}
+      if(snow)for(let x=8;x<143;x+=16)r(x,3,17,6+(x%3)*2,3,'#f5feff');
+      if(fed)b.drawImage(Meadow.item('肥料'),115,69,37,37);
+    }));return soils.get(key);
+  }
+  // Each plant keeps its own leaf shape, fruit colour and silhouette at map scale.
+  function crop(i,stage){
+    const key=10*i+stage;
+    if(!plants.has(key))plants.set(key,paper(80,80,(b,o,l,r)=>{
+      const color=['#ffd75e','#fc8c29','#ff5963','#fffef2','#ed4530','#ff9bcd','#8bcf63','#ff9b29','#ffdc82'][i];
+      const tree=i===5||i===8,vine=i===6||i===7,h=stage===1?33:tree?65:vine?40:51;
+      const pixel=(x,y,w,z,c)=>{b.fillStyle=c;b.fillRect(Math.round(x/4)*4,Math.round(y/4)*4,w,z);};
+      o(40,70,30,6,'#562f2544');
+      if(tree){r(20,54,40,21,6,'#ce713d','#7b4027',3);r(16,52,48,8,3,'#ffa15d','#7b4027',3);}
+      const base=tree?54:68,top=Math.max(6,70-h);
+      for(const side of [-1,1]){
+        const dx=vine?20:i===0?8:i===1?12:16;
+        for(let y=base;y>=top;y-=4)pixel(36+side*(base-y)/(base-top)*dx,y,8,6,tree?'#875438':'#367438');
+        for(let n=0;n<(stage===1?1:3);n++){
+          const x=40+side*(dx+n*3),y=top+n*10;
+          pixel(x-10,y,20,12,'#377034');pixel(x-6,y-4,12,12,i===0?'#b6ce42':'#82c844');pixel(x-4,y-4,8,4,'#c8e776');
+        }
+        pixel(36+side*dx,top-4,i===0?8:12,stage===1?8:12,color);
+      }
+      if(i===1)pixel(33,56,16,12,color);
+      if(stage===3)b.drawImage(Meadow.item(Homestead.crops[i][0]),8,5,66,66);
+    },1));return plants.get(key);
+  }
+  return {paper,farmView,tilled,crop,soil,terrain,shop,symbol,coast,horizon,rod};
 })();

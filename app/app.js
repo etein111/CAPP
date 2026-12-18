@@ -8,8 +8,9 @@
       release.dataset.version=releaseNotes[0].version;
       release.textContent='v'+release.dataset.version+' · 更新公告';
       let arcade,life,pair,petToken;
-      const world=mountLittleWorld({music:k=>arcade.sound.select(k),cafe:()=>arcade.openGame('cafe'),now:()=>arcade.now(),sound:k=>arcade.sound.effect(k),
-        act:v=>arcade.act('world',v,Number(pair.me==='dog')),life:name=>life.open(name),
+      const world=mountLittleWorld({music:k=>arcade.sound.select(k),game:k=>arcade.openGame(k),decorate:()=>home.decorate(),now:()=>arcade.now(),sound:k=>arcade.sound.effect(k),
+        revision:()=>arcade.revision(),act:(v,rev)=>arcade.act('world',v,Number(pair.me==='dog'),null,rev),
+        invite:(op,v)=>arcade.act(op,v,Number(pair.me==='dog')),life:(name,suit)=>life.open(name,suit),
         page:name=>q(`[data-page="${name}"]`).click(),chat:()=>q('#chat-open').click()});
       const station=mountStation((op,v,talk)=>arcade.act(op,v,Number(pair.me==='dog'),talk),{
         sound:(...args)=>arcade.sound.effect(...args),
@@ -29,7 +30,9 @@
         const pets=changed('companions'),shop=changed('station');
         const unlocked=shop&&JSON.stringify(previous?.station?.album)!==JSON.stringify(state.station.album);
         if(homeChanged||unlocked||stars||previous?.clockOffset!==state.clockOffset)life.paint(state,pair);
-        if(homeChanged||changed('world'))world.paint(state);
+        const garden=changed('world');
+        if(garden)home.exhibit(state.world);
+        world.paint(state,homeChanged||garden||shop||changed('invite')||changed('history'));
         if(homeChanged)window.dispatchEvent(new CustomEvent('life-journal',{detail:state.life.wishes.filter(w=>w.done)}));
         if(stars)qa('[data-stars]').forEach(el => { el.textContent = state.stars; });
         if(!previous||previous.fed!==state.fed){
@@ -48,7 +51,7 @@
         if(q('#wo').open)q('#wo').close();
         for(const article of qa('article')) article.hidden=article.id!=='pw-'+b.dataset.page;
         for(const link of qa('[data-page]')) link.setAttribute('aria-pressed',String(link===b));
-        arcade?.page();station.page();
+        arcade?.page();station.page();if(b.dataset.page==='home')world.resume();
       });
       const home=mountApartment(q('#pw-room'),{companions,world,prop:key=>key+'.webp',resident:(id,still)=>still?`light/${id}.webp`:`motion/${id}.webp`});
       q('#both-now').addEventListener('motionchange',e=>home.animate(e.detail));

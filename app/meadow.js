@@ -3,7 +3,10 @@ const Meadow=(()=>{
   const H=Homestead,images={},cells=new Map();
   const structures={wood:0,pen:1,farm:2,fish:3,mill:4,glass:5,bee:6,swing:7,spring:8,tree:9,bed:10,oak:11,kitchen:12,craft:13,post:14,fence:15};
   const goods=[...H.crops.map(c=>c[0]),'幼苗','木材','水壶','斧头','肥料','蜂蜜','鸡蛋','牛奶','绒毛','面粉','花束',...H.food.slice(0,4),'四季果茶'];
-  const sets={animals:4,goods:5,models:4,details:4},landscapes={wood:0,pen:1,farm:2,plot:2,fish:3,kitchen:4,craft:5,bee:6,florist:6,post:7,tree:7,swing:7,spring:7};
+  const sets={animals:4,goods:5,models:4,details:4,relay:4,'town-facades':3},landscapes={wood:0,pen:1,farm:2,plot:2,fish:3,kitchen:4,craft:5,bee:6,post:7,home:8,swing:9,spring:10,tree:11,...Object.fromEntries(H.towns.map((k,i)=>[k,12+i]))};
+  const backdrop=k=>k>=12?'town-interiors':k>=8?'courtyard':k<4?'outdoors':'workshops';
+  const facade=k=>H.towns.includes(k)?cell('town-facades',H.towns.indexOf(k)):null;
+  const prop=i=>cell('relay',i);
   const pending=new Map();
   function sheet(k){
     if(!pending.has(k))pending.set(k,(async()=>{
@@ -53,7 +56,7 @@ const Meadow=(()=>{
     return cycle<3500?step:cycle<5600?0:cycle<6950?2:3;
   }
   // 10–20 are short-lived work cues in /api/trail. Never used as rewards.
-  const work={wood:[10,2400,'拾取木材','斧头'],plant:[11,950,'播下种子','幼苗'],water:[12,1100,'浇水','水壶'],tree:[12,1250,'浇水','水壶'],
+  const work={cardMail:[19,850,'盖上邮戳','礼盒'],returnStamp:[19,850,'盖回程戳','礼盒'],wood:[10,2400,'拾取木材','斧头'],plant:[11,950,'播下种子','幼苗'],water:[12,1100,'浇水','水壶'],tree:[12,1250,'浇水','水壶'],
     feedSoil:[13,950,'松土施肥','肥料'],pick:[14,1000,'收进篮子','幼苗'],pen:[15,1400,'喂食','小麦'],collect:[16,950,'收取产物','鸡蛋'],
     honey:[17,1400,'采集蜂蜜','蜂蜜'],make:[18,1550,'手工制作','木槌'],send:[19,1000,'打包寄出','礼盒'],receive:[19,900,'拆开礼物','礼盒'],cook:[20,1650,'烹饪','汤锅']};
   const cues=Object.values(work),cue=id=>id>=10?cues.find(r=>r[0]===id):undefined;
@@ -72,7 +75,7 @@ const Meadow=(()=>{
     else if(op==='honey')product='蜂蜜';
     if(!work[type])return null;
     const [id,ms,label,base]=work[type];
-    return {type,i,id,ms,label:op==='make'?(H.food.includes(product)?'烹饪':H.buildings.includes(product)?'建造':'制作')+product:label,product,tool:tool||base};
+    return {type,i,id,ms,paper:op==='receive'?w.post.find(g=>g.id===i)?.paper||0:crop||0,label:op==='make'?(H.food.includes(product)?'烹饪':H.buildings.includes(product)?'建造':'制作')+product:label,product,tool:tool||base};
   }
-  return {load,sheet,animal,model,item,detail,structures,landscapes,images,icon,gait,cue,job};
+  return {load,sheet,prop,facade,backdrop,animal,model,item,detail,structures,landscapes,images,icon,gait,cue,job};
 })();

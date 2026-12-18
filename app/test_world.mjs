@@ -43,3 +43,36 @@ test('Each fishing line is independent, rewards once per catch and only once per
   assert.equal(w.caught.reduce((a,b)=>a+b),3);assert.equal(s.stars,2);
   cmd(1,'make',10);assert.equal(w.bag.番茄烤鱼,1);
 });
+
+test('a night apart: one plan, two signatures, sealed gift, joint display and one reply',()=>{
+  const {s,w,cmd,H,advance}=garden();
+  cmd(0,'plan',9,0);const id=w.plan.id;
+  cmd(0,'plant',2,2);cmd(0,'flag',2,id);advance(3000);
+  assert.throws(()=>cmd(1,'plan',3,0));assert.equal(H.next(w),'craft');
+  cmd(1,'water',2);cmd(1,'make',0);assert.equal(H.next(w),'kitchen');
+  cmd(1,'make',9,null,2);assert.equal(H.next(w),'post');
+  for(let i=0;i<31;i++)cmd(1,'mood',i%3);
+  cmd(1,'send',0,2,'留给你');const gift=w.post[0],guest=structuredClone(s);H.hide(guest,0);
+  assert.equal(guest.world.post[0].item,undefined);assert.equal(guest.world.post[0].note,undefined);
+  assert.equal(guest.world.post[0].steps,undefined);assert.equal(w.bag.草莓蛋糕,0);assert.equal(w.log.length,30);
+  assert.throws(()=>cmd(1,'receive',gift.id));cmd(0,'receive',gift.id);assert.throws(()=>cmd(0,'receive',gift.id));
+  const c=w.memories[0];assert.equal(c.note,'留给你');assert.equal(c.paper,2);assert.equal(c.plate,2);
+  assert.equal(c.steps[0].p,0);assert.equal(c.steps.at(-1).p,1);assert.equal(c.steps.length,4);
+  const xp=s.life.xp.join();cmd(0,'react',c.id,2);assert.throws(()=>cmd(0,'react',c.id,3));assert.equal(s.life.xp.join(),xp);
+  cmd(0,'keep',c.id);assert.throws(()=>cmd(1,'exhibit',c.id));cmd(1,'keep',c.id);cmd(1,'exhibit',c.id);
+  cmd(0,'annotate',c.id,'晚安');cmd(1,'annotate',c.id,'好梦');assert.equal(c.notes.join(' / '),'晚安 / 好梦');
+  cmd(0,'exhibit',null);assert.equal(w.exhibit,null);assert.equal(w.memories.length,1);assert.equal(s.stars,2);
+});
+
+test('private tasting, return stamps, swing and fountain respect the other person',()=>{
+  const {s,w,cmd,H,L}=garden();
+  cmd(0,'taste',4);const other=structuredClone(s);H.hide(other,1);assert.equal(other.world.taste.picks[0],-1);
+  cmd(1,'taste',4);assert.equal(w.memories[0].title,'同款甜蜜');assert.throws(()=>cmd(1,'taste',3));
+  cmd(0,'cardMail',1,'见面啦');const m=s.life.mail[0];assert.throws(()=>cmd(0,'returnStamp',m.id));
+  cmd(1,'returnStamp',m.id);assert.throws(()=>cmd(1,'returnStamp',m.id));assert.equal(s.life.mail.length,1);
+  w.built.push('双人秋千','星泉喷池');cmd(1,'bell',2);cmd(0,'ring',w.bell.id);assert.throws(()=>cmd(0,'ring',w.bell.id));
+  cmd(0,'push');assert.throws(()=>cmd(0,'push'));cmd(1,'push');cmd(0,'push');assert.equal(w.memories[0].looks.length,2);
+  const life=(p,...v)=>L.action(s,p,v,assert.ok);life(0,'wish',null,'一起看海','');const id=s.life.wishes[0].id;
+  cmd(0,'wishLight',id);cmd(1,'wishLight',id);assert.ok(!s.life.wishes[0].done);life(1,'fulfil',id,'');life(0,'confirm',id);
+  assert.equal(w.bricks,1);assert.ok(!w.pool);
+});
