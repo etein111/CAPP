@@ -411,15 +411,15 @@ class ArcadeTest(unittest.TestCase):
     def test_market_worlds_keep_separate_turns_and_decks(self):
         self.start('market')
         old = self.move('roll')
-        for invalid in [['market', 12, False, 'unknown'], ['market', 24, False, []],
+        for invalid in [['market', 80, False, 'unknown'], ['market', 40, False, []],
                         ['gomoku', 13, False, 'sea']]:
             self.call(1, self.command('start', invalid), 400)
-        sea = self.send('start', ['market', 12, False, 'sea'], 1)
+        sea = self.send('start', ['market', 80, False, 'sea'], 1)
         self.fixture(phase='walk', dice=[2, 3], deck=[[16], []])
         self.move(5)
         self.move('draw')
         self.start(['market', 40, False, 'space'])
-        self.call(0, self.command('start', ['market', 24, False, 'sea']), 400)
+        self.call(0, self.command('start', ['market', 40, False, 'sea']), 400)
         other = self.call(1)
         self.assertEqual(other['saved']['market'], old)
         paused = other['saved']['market:sea']
@@ -437,7 +437,7 @@ class ArcadeTest(unittest.TestCase):
         self.assertEqual(self.state['saved']['market'], old)
 
     def test_market_world_stations_and_card_landings(self):
-        self.start(['market', 12, False, 'space'])
+        self.start(['market', 80, False, 'space'])
         self.fixture(phase='walk', pos=[28, 0], dice=[1, 1], deck=[[], [30, 3]])
         self.move(2)
         self.assertEqual(self.g['phase'], 'station')
@@ -448,11 +448,11 @@ class ArcadeTest(unittest.TestCase):
         self.assertEqual((self.g['phase'], self.g['pos'][0], self.g['cash'][0]), ('draw', 4, 1400))
         self.move('draw')
         self.assertEqual(self.g['card'], 3)
-        self.start(['market', 12, False, 'sea'])
+        self.start(['market', 80, False, 'sea'])
         self.fixture(phase='station', pos=[10, 0], shield=[2, 0])
         self.move('special')
         self.assertEqual((self.g['cash'][0], self.g['shield'][0]), (1340, 2))
-        self.start(['market', 12, False, 'grove'])
+        self.start(['market', 80, False, 'grove'])
         self.fixture(phase='station', pos=[30, 0], coupon=[70, 0])
         self.move('special')
         self.assertEqual(self.g['coupon'], [100, 0])
@@ -552,47 +552,60 @@ class ArcadeTest(unittest.TestCase):
         self.move('end')
         self.fixture(phase='walk', pos=[0, 1], dice=[2, 2])
         self.move(4)
-        self.move('bankrupt')
+        self.assertEqual(self.g['result']['closed'], 'bankrupt')
         self.assertEqual(self.g['cash'], [0, 808])
         self.finished(1)
 
-        self.call(1, self.command('extend', 12), 400)
+        self.call(1, self.command('extend', 30), 400)
+
+    def test_market_legacy_days_and_new_presets(self):
+        for days in (12, 24, 50):
+            self.call(0, self.command('start', ['market', days]), 400)
+        self.start('market')
+        self.assertEqual(self.g['days'], 40)
+        self.fixture(mode=12, days=12, step=24, phase='rest', actor=1, turn=1)
+        self.send('invite', ['market', 40, False, 'island'])
+        self.send('accept', self.state['invite']['id'], p=1)
+        self.assertEqual(self.g['days'], 12)
+        self.move('end')
+        self.send('extend', 30)
+        self.assertEqual((self.g['days'], self.g['step']), (42, 25))
 
     def test_market_extend_same_world_no_double_rewards(self):
-        self.start(['market', 12])
-        self.call(0, self.command('extend', 6), 400)
+        self.start(['market', 100])
+        self.call(0, self.command('extend', 20), 400)
         owner, level, lien = self.g['owner'], self.g['level'], self.g['lien']
         owner[1], level[1], lien[1] = 0, 1, True
         owner[2], level[2] = 1, 3
-        self.fixture(phase='rest', step=24, actor=1, turn=1, pos=[3, 2],
+        self.fixture(phase='rest', step=200, actor=1, turn=1, pos=[3, 2],
                      owner=owner, level=level, lien=lien, deck=[[35, 37], [40]],
-                     cash=[950, 1500], nextShock=13, policy=[1, 2])
+                     cash=[950, 1500], nextShock=101, policy=[1, 2])
         self.move('end')
         old = self.g
         self.assertNotIn('nextShock', old)
         rewards = self.call(0)
-        for n in [0, True, 13, '6']:
+        for n in [0, True, 6, 12, 24, '20']:
             self.call(1, self.command('extend', n), 400)
-        cmd = self.command('extend', 6)
-        self.send('extend', 6, 1)
+        cmd = self.command('extend', 20)
+        self.send('extend', 20, 1)
         self.call(0, cmd, 409)
         self.assertEqual(self.call(0)['game'], self.g)
-        self.assertEqual((self.g['days'], self.g['step'], self.g['turn'], self.g['phase']), (18, 25, 0, 'roll'))
+        self.assertEqual((self.g['days'], self.g['step'], self.g['turn'], self.g['phase']), (120, 201, 0, 'roll'))
         for k in ('id', 'pos', 'cash', 'owner', 'level', 'lien', 'policy', 'score'):
             self.assertEqual(self.g[k], old[k])
         self.fixture(phase='draw')
         self.move(['draw', 1])
         self.assertEqual(self.g['card'], 37)
-        self.fixture(step=36, phase='rest', actor=1, turn=1, cash=[3000, 400])
+        self.fixture(step=240, phase='rest', actor=1, turn=1, cash=[3000, 400])
         self.move('end')
         self.assertEqual(self.g['result']['winner'], 0)
         self.assertTrue(self.g['result']['continuation'])
         again = self.call(0)
         for k in ('history', 'stars', 'cards', 'companions', 'station'):
             self.assertEqual(again[k], rewards[k])
-        self.send('extend', 24)
-        self.assertEqual(self.g['days'], 42)
-        self.assertEqual([entry['day'] for entry in self.g['seasons']], [18, 12])
+        self.send('extend', 50)
+        self.assertEqual(self.g['days'], 170)
+        self.assertEqual([entry['day'] for entry in self.g['seasons']], [120, 100])
 
     def test_market_deck_pass_home_and_district(self):
         self.start('market')
@@ -718,9 +731,9 @@ class ArcadeTest(unittest.TestCase):
         self.assertEqual(self.g['receipt'], dict(kind='shield', i=1, p=1, amount=36))
         self.fixture(phase='walk', dice=[1, 1], pos=[8, 0], turn=1, actor=1, cash=[1200, 35])
         self.move(1)
-        self.assertEqual(self.g['debt']['amount'], 36)
+        self.assertEqual(self.g['result']['closed'], 'bankrupt')
         self.assertEqual(self.g['surge'], [False, False])
-        self.move('bankrupt')
+        self.assertEqual(self.g['cash'], [1235, 0])
         self.finished(0)
 
     def test_market_reroll_and_event_construction(self):
@@ -961,19 +974,19 @@ class ArcadeTest(unittest.TestCase):
     def test_market_invite_tracks_one_world_even_if_another_is_active(self):
         self.start('market')
         island = self.move('roll')
-        self.send('invite', ['market', 12, False, 'space'])
+        self.send('invite', ['market', 80, False, 'space'])
         ticket = self.state['invite']['id']
         self.assertIsNone(self.state['invite']['match'])
         self.assertEqual(self.call(1)['invite']['world'], 'space')
-        self.start(['market', 12, False, 'sea'])
+        self.start(['market', 80, False, 'sea'])
         space = self.send('accept', ticket, p=1)
         self.assertEqual(space['world'], 'space')
         self.assertEqual(self.state['saved']['market'], island)
-        self.send('invite', ['market', 24, False, 'island'], p=1)
+        self.send('invite', ['market', 40, False, 'island'], p=1)
         self.assertEqual(self.state['invite']['match'], island['id'])
         self.assertEqual(self.send('accept', self.state['invite']['id']), island)
         self.assertEqual(self.state['saved']['market:space'], space)
-        self.call(0, self.command('invite', ['market', 24, False, 'unknown']), 400)
+        self.call(0, self.command('invite', ['market', 40, False, 'unknown']), 400)
 
     def test_invite_requires_peer_and_resumes_exact_table(self):
         self.start('gomoku')

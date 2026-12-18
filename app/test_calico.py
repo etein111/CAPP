@@ -290,7 +290,7 @@ class CalicoTest(unittest.TestCase):
     def test_solo_separation_three_seats_join_and_turns(self):
         route='/api/calico/game'
         self.call('guest',route,expect=401)
-        start=dict(op='start',room='dog',rev=0,world='sea',days=12,level='smart')
+        start=dict(op='start',room='dog',rev=0,world='sea',days=100,level='smart')
         self.call('cat',route,start,expect=400)
         solo=self.call('dog',route,start)['dog']['game']
         self.assertEqual(solo['players'],['dog','bot'])
