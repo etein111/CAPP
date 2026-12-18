@@ -9,7 +9,7 @@ function mountLittleWorld(api){
   let stage,cancelWork,resume,deferred,marker,planButton,urgent;
   const positions=new Map();
   const name=p=>pair[roles[p]].name,has=k=>H.has(w,k),count=k=>H.count(w,k);
-  const sky=()=>document.querySelector('#pw-room').dataset.sky||'day';
+  const room=document.querySelector('#pw-room'),sky=()=>room.dataset.sky||'day';
   const covered=()=>!!document.querySelector('dialog[open]:not(#wo)');
   const remaining=t=>{const s=Math.max(0,Math.ceil((t-now())/1000));return s<60?s+' 秒':Math.floor(s/60)+' 分 '+s%60+' 秒';};
   const group=(cls,...nodes)=>{const r=el('div',cls);r.append(...nodes);return r;};
@@ -61,7 +61,7 @@ function mountLittleWorld(api){
     cafe:'一起经营甜品店，接单、备料，招待客人。',swing:'用木材和绒毛搭好秋千，一起坐在树荫下。',spring:'用星露和锦鲤建造喷池，记下想一起完成的心愿。'
   };
   const place=k=>M.places.find(p=>p[0]===k),region=p=>M.district(p.slice(2,4));
-  const portrait=k=>Meadow.facade(k)||(k in Meadow.structures?Meadow.model(k):map.house(place(k)[5]));
+  const portrait=k=>Meadow.facade(k)||Meadow.model(k);
   const area=k=>k==='plot'?'farm':k;
   let back,guide,spots,selection;
   const ui={plate:0,paper:0,prep:0,pose:0,swatch:0,prize:16,recipient:1,region:0,bay:0,album:'全部',season:'四季',gift:null};

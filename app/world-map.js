@@ -4,14 +4,14 @@ const LittleMap=(()=>{
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const districts=[['庭院',1080,600],['小镇',1790,570],['农场',340,520],['湖畔',1080,1080]];
   const district=([x,y])=>y>985?3:x<665?2:x>1450?1:0;
-  // key, title, foot x/y, width, atlas cell or prop, door y offset
-  const places=[['home','我们的小窝',1080,480,282,24],['tree','纪念树',799,478,170,'tree'],['wood','拾木场',741,765,137,10],
-    ['craft','木作坊',1353,481,158,17],['kitchen','小厨房',1301,752,157,2],['post','庭院信箱',922,780,98,'post'],
-    ['farm','田园农场',336,389,178,'mill'],['pen','牧场',536,407,134,11],['bee','蜂房',126,404,105,'hive'],
-    ['fish','垂钓栈桥',1080,1197,105,18,-48],['closet','服装店',1580,341,163,8],['game','游戏厅',1802,330,182,23],
-    ['box','扭蛋屋',2016,341,162,13],['store','家具城',1581,581,155,10],['memory','回忆图书馆',1802,575,173,15],
-    ['chat','咖啡馆',2017,581,150,16],['mail','小镇邮局',1580,824,152,6],['florist','花店',1802,821,159,0],['cafe','甜品店',2014,821,150,9],
-    ['swing','双人秋千',1100,847,162,'swing'],['spring','星泉喷池',1760,974,115,'spring']];
+  // key, title, foot x/y, width, optional door y offset
+  const places=[['home','我们的小窝',1080,480,282],['tree','纪念树',799,478,170],['wood','拾木场',741,765,137],
+    ['craft','木作坊',1353,481,158],['kitchen','小厨房',1301,752,157],['post','庭院信箱',922,780,98],
+    ['farm','田园农场',336,389,178],['pen','牧场',536,407,134],['bee','蜂房',126,404,105],
+    ['fish','垂钓栈桥',1080,1197,105,-48],['closet','服装店',1580,341,163],['game','游戏厅',1802,330,182],
+    ['box','扭蛋屋',2016,341,162],['store','家具城',1581,581,155],['memory','回忆图书馆',1802,575,173],
+    ['chat','咖啡馆',2017,581,150],['mail','小镇邮局',1580,824,152],['florist','花店',1802,821,159],['cafe','甜品店',2014,821,150],
+    ['swing','双人秋千',1100,847,162],['spring','星泉喷池',1760,974,115]];
   const plots=Array.from({length:6},(_,i)=>[140+i%3*190,692+Math.floor(i/3)*154]);
   const passable=([x,y])=>x>=52&&x<=2108&&y>=243&&y<=(x>=1005&&x<=1155?1160:WorldArt.coast(x)-30)&&
     !plots.some(([a,b])=>Math.abs(x-a)<85&&y>b-124&&y<b+8)&&
@@ -113,8 +113,12 @@ const LittleMap=(()=>{
       if(context){context.save();context.globalAlpha=alpha;context.translate(x,y);if(flip)context.scale(-1,1);context.drawImage(src,-width/2,-height,width,height);context.restore();return;}
       if(!textures.has(src))textures.set(src,P.Texture.from(src));
       const s=pool[used]??(pool[used]=stage.addChild(new P.Sprite()));used++;
-      s.visible=true;s.texture=textures.get(src);s.anchor.set(.5,1);s.x=x;s.y=y;
-      s.scale.set((flip?-1:1)*width/src.width,height/src.height);s.alpha=alpha;
+      const texture=textures.get(src);
+      if(s.texture!==texture){s.texture=texture;s.anchor.set(.5,1);}
+      s.visible=true;s.x=x;s.y=y;
+      const sx=(flip?-1:1)*width/src.width,sy=height/src.height;
+      if(s.scale.x!==sx||s.scale.y!==sy)s.scale.set(sx,sy);
+      s.alpha=alpha;
     }
     function finish(){
       if(renderer){for(let i=used;i<pool.length;i++)pool[i].visible=false;renderer.render(stage);}
@@ -130,42 +134,45 @@ const LittleMap=(()=>{
     return {start,sprite,finish,dispose,warm,refresh(src){textures.get(src)?.baseTexture.update();}};
   }
   async function mount(root,api){
-    const sheet=new Image();sheet.src='light/rank3.webp';
     const cache=new Map(),pins=new Map(),fingers=new Map();
     let render,preparing=true,preload;
     function cached(key,draw){if(!cache.has(key))cache.set(key,draw());return cache.get(key);}
     let season=Homestead.season(api.now());
     const tileKey=(x,y,snow)=>`land${x}/${y}/${snow}/${season}`;
     const ground=(x,y,snow)=>cached(tileKey(x,y,snow),()=>WorldArt.terrain(x,y,snow,season));
-    // Prepare one courtyard tile per frame while the larger atlases download.
-    // A fast cache hit goes straight to drawing; never wait for a warm-up.
-    const engine=load().then(P=>{
-      if(!preparing||!root.isConnected)return;
-      render=renderer(root,P);
-      const snow=api.sky()==='snow',tiles=[[540,480],[1080,480],[540,0],[1080,0],[540,960],[1080,960]];
-      function prepare(){
-        if(!preparing||!root.isConnected)return;
-        const [x,y]=tiles.shift();
-        render.warm(ground(x,y,snow));
-        if(tiles.length)preload=requestAnimationFrame(prepare);
-      }
-      preload=requestAnimationFrame(prepare);
-    });
-    try{
-      const assets=Promise.all([engine,sheet.decode(),Meadow.load()]);
-      prepareGrid();
-      await assets;
-    }catch(e){render?.dispose();throw e;}
-    finally{preparing=false;cancelAnimationFrame(preload);}
-    if(!root.isConnected){render?.dispose();return;}
     const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let me=api.me,cam=[1080,600],follow=true,overview=false,zoom=1,w,h,z,ox,oy,travel,raf,stamp=0,disposed=false,artKey='',peerKey='',target=null;
     let settling=false,viewChanged=true,wasMoving=false;
     const roles=['cat','dog'],actors=roles.map((role,p)=>({xy:[p?1140:1020,600],steps:[],p,role,until:0}));
+    // Build ground while the engine downloads. Upload at most one ready
+    // tile per frame; a fast cache hit never has to wait for this queue.
+    const snowy=api.sky()==='snow',tiles=[[540,480],[1080,480],[540,0],[1080,0],[540,960],[1080,960]],ready=[];
+    function prepare(){
+      if(!preparing||!root.isConnected)return;
+      const start=performance.now();
+      while(tiles.length&&performance.now()-start<4){
+        const [x,y]=tiles.shift();
+        ready.push(ground(x,y,snowy));
+      }
+      if(render&&ready.length)render.warm(ready.shift());
+      if(tiles.length||render&&ready.length)preload=requestAnimationFrame(prepare);
+    }
+    preload=requestAnimationFrame(prepare);
+    const engine=load().then(P=>{
+      if(!preparing||!root.isConnected)return;
+      render=renderer(root,P);
+      if(!tiles.length&&ready.length)preload=requestAnimationFrame(prepare);
+    });
+    try{
+      const assets=Promise.all([engine,Meadow.load()]);
+      dress();prepareGrid();
+      await assets;
+    }catch(e){render?.dispose();throw e;}
+    finally{preparing=false;cancelAnimationFrame(preload);}
+    if(!root.isConnected){render?.dispose();return;}
     const {model,animal,item,detail}=Meadow;
     const signs=document.createElement('div');signs.className='wo-signs';root.append(signs);
     const emoji=s=>cached(s,()=>WorldArt.symbol(s));
-    const house=i=>cached('house'+i,()=>WorldArt.shop(sheet,i));
     const px=x=>x*z+ox,py=y=>y*z+oy;
     function pin(id,text,x,y,cls='',action){
       let n=pins.get(id);
@@ -177,8 +184,9 @@ const LittleMap=(()=>{
       if(n.hidden)n.hidden=false;n.used=true;if(n.textContent!==text)n.textContent=text;
       // All stationary shop signs pan in one compositor layer.
       const dx=cls==='person'?px(x):x*z,dy=cls==='person'?py(y):y*z;
-      const transform=`translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) translate(-50%,-50%)`;
-      if(n.position!==transform)n.style.transform=n.position=transform;
+      if(n.dx===dx&&n.dy===dy)return;
+      n.dx=dx;n.dy=dy;
+      n.style.transform=`translate(${dx.toFixed(2)}px,${dy.toFixed(2)}px) translate(-50%,-50%)`;
     }
     function dress(){
       const pair=api.pair(),key=Wardrobe.outfitKey+roles.map(r=>pair[r].pose.split('-')[0]).join('/');
@@ -198,9 +206,9 @@ const LittleMap=(()=>{
     function visit(key,i){
       const place=places.find(p=>p[0]===key);
       const landscape=Meadow.landscapes[key];
-      if(landscape!==undefined)Meadow.sheet(Meadow.backdrop(landscape)).catch(()=>{});
+      if(landscape!==undefined&&key!=='farm')Meadow.sheet(Meadow.backdrop(landscape)).catch(()=>{});
       if(key==='plot')return move([plots[i][0],plots[i][1]+16],()=>api.visit(key,i));
-      if(place)move([key==='pen'?343:place[2],place[3]+(place[6]??48)],()=>api.visit(key));
+      if(place)move([key==='pen'?343:place[2],place[3]+(place[5]??48)],()=>api.visit(key));
     }
     function go(i){move([districts[i][1],districts[i][2]]);}
     function active(p){const t=api.pair().trails?.[roles[p]];return t&&api.now()-t[3]<75000?t:null;}
@@ -250,11 +258,12 @@ const LittleMap=(()=>{
     function frame(t){
       if(disposed)return;
       raf=requestAnimationFrame(frame);
-      if(api.inside()||document.hidden||api.covered()){stamp=0;return;}
+      if(api.inside()||document.hidden){stamp=0;return;}
       // Follow the display clock during movement, including the other player.
       // Only throttle the idle map and scenery behind an open sheet.
       const moving=viewChanged||settling||actors.some(a=>a.steps.length);
-      if(stamp&&t-stamp<(root.inert?60:moving?0:31))return;
+      if(stamp&&t-stamp<(root.inert?60:moving?0:still?95:31))return;
+      if(api.covered()){stamp=0;return;}
       w=root.clientWidth;h=root.clientHeight;if(!w||!h)return;
       const elapsed=stamp&&wasMoving&&moving&&!root.inert?t-stamp:0;
       wasMoving=moving&&!root.inert;
@@ -301,7 +310,7 @@ const LittleMap=(()=>{
       if(built('花篱'))for(let x=705;x<1420;x+=122)if(Math.abs(x-1080)>125)add(model('fence'),x,864,130,120);
       if(built('玻璃温室'))add(model('glass'),147,938,119);
       const urgent=api.priority();
-      for(const [key,label,x,y,width,source] of places){
+      for(const [key,label,x,y,width] of places){
         if(!visible(x,y,width*1.3))continue;
         const exists=key==='bee'?built('小蜂箱'):key==='swing'||key==='spring'?built(label):true;
         if(key==='bee')add(animal(6),x+Math.sin(t/500)*36,y-(exists?83:48)+Math.cos(t/300)*9,50,48,500,Math.cos(t/500)>0);
@@ -310,7 +319,7 @@ const LittleMap=(()=>{
         }
         const cell=key==='farm'&&built('风车磨坊')?'mill':key;
         const size=key==='tree'?Math.min(213,146+world.tree.reduce((a,b)=>a+b)*4):width;
-        const img=Meadow.facade(key)||(cell in Meadow.structures?model(cell):house(source));
+        const img=Meadow.facade(key)||model(cell);
         if(key!=='fish'&&key!=='tree'){
           if(sky==='rain')add(cached('puddle',()=>WorldArt.paper(94,24,(b,o)=>{o(47,12,45,10,'#83c9ccbb');o(40,10,25,4,null,'#edfffb',2);})),x+54,y+17,75,20,y-10);
           if(sky==='night')add(cached('light',()=>WorldArt.paper(86,80,(b,o)=>{for(let r=40;r>1;r-=6)o(43,40,r,r,'#ffcd552c');})),x+size*.17,y-size*.18,54,54,y);
@@ -346,7 +355,9 @@ const LittleMap=(()=>{
       for(const a of actors){
         if(a.p!==me&&!peerKey)continue;
         const [x,y]=a.xy,walking=a.steps.length>0;
-        if(a.animate&&visible(x,y,145)&&t-(a.last??0)>82){a.animate(t);render.refresh(a.art);a.last=t;}
+        // The outfit already has a complete still. Stagger the first two
+        // animation updates instead of warping both during texture upload.
+        if(a.animate&&visible(x,y,145)&&t-(a.last??=t+a.p*41)>82){a.animate(t);render.refresh(a.art);a.last=t;}
         const greeting=a.until>now&&a.gesture;
         const stride=walking?(1-Math.cos(a.stride*Math.PI/48))*.5*Math.min(1,a.remaining/35):0;
         const bounce=greeting?Math.abs(Math.sin(t/147))*(greeting>=10?5:12):Math.sin(t/480)*2+stride*10;
@@ -416,7 +427,7 @@ const LittleMap=(()=>{
     if(api.restore){const r=api.restore;cam=r.cam;zoom=r.zoom;follow=r.follow;overview=r.overview;actors[me].xy=r.xy;}
     api.publish([...actors[me].xy.map(Math.round),0]);
     return {visit,meet,go,wave,scale,overview(){viewChanged=true;overview=!overview;follow=true;},center(){viewChanged=true;follow=true;overview=false;zoom=1;},
-      snapshot:()=>({cam:cam.slice(),zoom,follow,overview,xy:actors[me].xy.slice()}),house,art(p=me){dress();return actors[p].art;},cancelArrival(){travel=null;},
+      snapshot:()=>({cam:cam.slice(),zoom,follow,overview,xy:actors[me].xy.slice()}),art(p=me){dress();return actors[p].art;},cancelArrival(){travel=null;},
       pulse(){const a=actors[me];api.publish([...(a.steps.at(-1)||a.xy).map(Math.round),a.until>api.now()?a.gesture:0]);},
       dispose(){disposed=true;cancelAnimationFrame(raf);render.dispose();cache.clear();}};
   }

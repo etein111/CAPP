@@ -5,7 +5,11 @@ const Meadow=(()=>{
   const goods=[...H.crops.map(c=>c[0]),'幼苗','木材','水壶','斧头','肥料','蜂蜜','鸡蛋','牛奶','绒毛','面粉','花束',...H.food.slice(0,4),'四季果茶'];
   const sets={animals:4,goods:5,models:4,details:4,relay:4,'town-facades':3},landscapes={wood:0,pen:1,farm:2,plot:2,fish:3,kitchen:4,craft:5,bee:6,post:7,home:8,swing:9,spring:10,tree:11,...Object.fromEntries(H.towns.map((k,i)=>[k,12+i]))};
   const backdrop=k=>k>=12?'town-interiors':k>=8?'courtyard':k<4?'outdoors':'workshops';
-  const facade=k=>H.towns.includes(k)?cell('town-facades',H.towns.indexOf(k)):null;
+  let home;
+  function facade(k){
+    if(k==='home')return home??=WorldArt.home(images.home);
+    const i=H.towns.indexOf(k);return i<0?null:cell('town-facades',i);
+  }
   const prop=i=>cell('relay',i);
   const pending=new Map();
   function sheet(k){
@@ -23,7 +27,7 @@ const Meadow=(()=>{
     return pending.get(k);
   }
   function load(){
-    return Promise.all(Object.keys(sets).map(sheet));
+    return Promise.all(['home',...Object.keys(sets)].map(sheet));
   }
   function cell(k,i){
     const key=k+i;if(cells.has(key))return cells.get(key);
