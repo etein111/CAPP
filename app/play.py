@@ -62,6 +62,18 @@ def request(handler, write):
         if write:
             db.execute('BEGIN IMMEDIATE')
         rev, raw = db.execute('SELECT revision,state FROM arcade WHERE id=1').fetchone()
+        # A released slider is a transient spectator cue, not a move. No
+        # turn, inventory or revision changes, even when a cast races it.
+        if write and data.get('op')=='mineAim':
+            angle=data.get('v')
+            if angle is not None and (type(angle)!=int or abs(angle)>72):return handler.reply(400)
+            state=json.loads(raw or '{}')
+            game=next((g for g in [state.get('game'),state.get('saved',{}).get('mine')]
+                       if g and g['kind']=='mine' and g['id']==data.get('id')),None)
+            if not game or game['turn']!=int(who=='dog') or game['phase']!='dig' or game['casts']!=data.get('casts'):
+                return handler.reply(409)
+            handler.server.mine_aim={'id':game['id'],'casts':game['casts'],'angle':angle}
+            return handler.reply(200,b'{}')
         if not write and handler.headers.get('X-Play-Revision') == str(rev):
             return handler.reply(204)
         # Recount inside the same write transaction as the award. Ignore client counters.
