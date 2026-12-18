@@ -40,7 +40,7 @@ function mountCompanionRoom({button,box,el,art,props,act,visit}){
   function create(i){
     const node=button('',e=>{e.stopPropagation();approach(i)},'follower');
     node.pet=i;node.hint=el('span','cp-wish');
-    node.append(animal(i,true),props(),el('span','cp-heart','♥'),el('span','cp-z','z Z'),node.hint);
+    node.append(animal(i,true,c.pets[i],Date.now()+clockOffset),props(),el('span','cp-heart','♥'),el('span','cp-z','z Z'),node.hint);
     room.stage.append(node);return node;
   }
   function position(node,point){
@@ -65,18 +65,22 @@ function mountCompanionRoom({button,box,el,art,props,act,visit}){
     const me=room.points[room.me],near=nodes.filter(n=>n&&close(n.point,me));
     const selected=near.find(n=>n.pet===focus)||near.sort((a,b)=>distance(a.point,me)-distance(b.point,me))[0];
     const away=nodes.filter(n=>n&&n.point[0]!==me[0]);
-    const key=JSON.stringify([selected?.pet,near.map(n=>n.pet),away.map(n=>n.pet),nodes.map(n=>n&&[n.point[0],n.label,c.pets[n.pet].name,level(c.pets[n.pet])])]);
+    const awayTrips=c.pets.flatMap((x,i)=>x?.trip?[[i,PetLife.scenic(c,i,room.me,Date.now()+clockOffset)]]:[]);
+    const key=JSON.stringify([awayTrips,selected?.pet,near.map(n=>n.pet),away.map(n=>n.pet),nodes.map(n=>n&&[n.point[0],n.label,c.pets[n.pet].style,c.pets[n.pet].name,level(c.pets[n.pet])])]);
     if(key===layoutKey)return;layoutKey=key;
     strip.replaceChildren();tray.replaceChildren();
     for(const n of away){
       const i=n.pet,place=Living.places[n.point[0]],b=button('',()=>approach(i),'where');
       b.setAttribute('aria-label',`去${place}找${c.pets[i].name}，${n.label}`);
-      b.append(animal(i),box('where-text',el('b','',place),el('small','',n.label)));strip.append(b);
+      b.append(animal(i,false,c.pets[i]),box('where-text',el('b','',place),el('small','',n.label)));strip.append(b);
+    }
+    for(const [i,text] of awayTrips){
+      const b=button('',()=>visit(i,4),'where');b.append(animal(i,false,c.pets[i]),box('where-text',el('b','',c.pets[i].name),el('small','',text.split(' · ')[0])));strip.append(b);
     }
     if(!selected)return;
     const i=selected.pet,pet=c.pets[i],lv=level(pet),row=box('near-head'),choices=box('near-actions');
     for(const n of near){
-      const b=button('',()=>approach(n.pet),'choose');b.append(animal(n.pet));
+      const b=button('',()=>approach(n.pet),'choose');b.append(animal(n.pet,false,c.pets[n.pet]));
       b.setAttribute('aria-pressed',String(n===selected));b.setAttribute('aria-label',c.pets[n.pet].name);row.append(b);
     }
     row.append(el('strong','',pet.name+' · '+selected.label),button('背包 ›',()=>visit(i,1),'pack'));
@@ -85,15 +89,63 @@ function mountCompanionRoom({button,box,el,art,props,act,visit}){
       const b=button(title,()=>{focus=i;act(op,i,selected.point.slice(0,3))});
       b.dataset.move=op;b.prepend(art(icon(op)));if(op===selected.want)b.classList.add('cp-recommended');choices.append(b);
     }
+    for(const [page,label,key] of [[0,'接力','snuggle'],[3,'训练','fetch'],[5,'传信','pet']]){
+      const b=button(label,()=>visit(i,page));b.prepend(art(icon(key)));choices.append(b);
+    }
     tray.append(row,choices);
+  }
+  const furniture=[],anchors=[[24,75],[78,72],[48,70],[63,88],[18,88],[83,86]];
+  function furnishing(){
+    for(const [k,r] of Object.entries(c.decor)){
+      const [x,y]=world([r,...anchors[k],0]);
+      if(!furniture[k]){
+        const item=furniture[k]=art(icon(PetLife.gear[k][3]));item.className='cp-furnishing';
+        item.title=PetLife.gear[k][0];room.stage.append(item);
+      }
+      Object.assign(furniture[k].style,{left:x/10.24+'%',top:y/15.36+'%',zIndex:Math.floor(y)*2});
+      furniture[k].hidden=r!==Number(room.stage.dataset.room);
+    }
+  }
+  const company={work:'陪加班',game:'看屏幕',calligraphy:'守砚台',school:'等放学',idle:'蹭裤脚',sleep:'陪睡',eat:'闻饭香',bath:'等门开',toilet:'等门开',cook:'等开饭',outing:'守门口',hotpot:'闻香味',lesson:'陪听课',chores:'追拖把',miss:'来安慰',shopping:'闻袋子',drowsy:'陪打盹',subway:'等回家',cold:'暖被窝',workout:'陪运动'};
+  function routine(pet,info,now){
+    const i=info.i,mail=c.post.find(m=>!m.open&&m.id===i),slot=Math.floor(now/34000),traits=PetLife.traits(pet,i);
+    const play=c.playdate,roll=(slot+i*11+Math.floor(pet.born/1000))%12;
+    if(info.owner>=0||info.waiting)return;
+    const household=(p,label)=>{
+      const pose=room.actors[p].dataset.pose?.split('-')[1]||'idle';
+      info.point=room.points[p][0]===4?[3,77,74]:room.points[p];info.label=label||company[pose];
+      info.idle=label?'snuggle':['sleep','drowsy','cold'].includes(pose)?'nap':['chores','workout'].includes(pose)?'play':'pet';
+    };
+    if(mail)return household(1-mail.from,'✉ 待拆信');
+    if(play&&play.ids.includes(i)&&now-play.at<30000){
+      info.point=[0,play.ids[0]===i?40:60,82];info.label=['追球','理毛','一起睡'][play.k];info.idle=['play','brush','nap'][play.k];return;
+    }
+    if(now-pet.born<30000)return;
+    const gear={nap:1,feed:0,play:2,brush:3}[info.want];
+    if(c.decor[gear]!=null){info.point=[c.decor[gear],...anchors[gear]];info.idle=info.want;return}
+    if(Math.min(...Companions.stats(pet,now))<28)return;
+    const mate=c.pets.findIndex((x,j)=>x&&!x.trip&&j!==i&&PetLife.love(c,i,j)>=5);
+    if(slot%5===0&&mate>=0){info.point=[1,i*16+22,79];info.label='窝一起';info.idle='nap';return}
+    const hour=Math.floor(now/3600000+8)%24;
+    if((hour<7||traits.includes(6))&&roll<5){info.point=items[1]||[1,57,81];info.label='睡香香';info.idle='nap';return}
+    if(traits.includes(2)&&roll<4){info.point=[2,48,75];info.label='找零食';info.idle='feed';return}
+    if(roll<3+Number(traits.includes(0))*3+Math.floor(pet.talents[3]/50)){
+      const p=roll===1||pet.bonds[0]===pet.bonds[1]?slot%2:Number(pet.bonds[1]>pet.bonds[0]);return household(p);
+    }
+    if(roll<8){
+      const trait=traits[slot%3];info.label=['找主人','躲一躲','嗅一嗅','追尾巴','晒太阳','撒欢','打哈欠','寻宝'][trait];
+      info.idle=['snuggle','nap','feed','play','brush','fetch','nap','walk'][trait];
+      if(trait===7){const spots=items.filter(Boolean);if(spots.length)info.point=spots[slot%spots.length]}
+    }
   }
   function update(){
     if(!room||!c)return;
     const now=Date.now()+clockOffset,taken=room.points.slice(),plan=[];
+    furnishing();
     c.pets.forEach((pet,i)=>{
-      if(!pet){nodes[i]?.remove();nodes[i]=null;return}
+      if(!pet||pet.trip){nodes[i]?.remove();nodes[i]=null;return}
       const info=wander(pet,i,now);info.owner=leader(c,i);info.i=i;
-      plan.push(info);
+      routine(pet,info,now);info.size=PetLife.stage(pet,now);info.style=pet.style;plan.push(info);
     });
     const key=JSON.stringify([room.points,room.me,room.stopped,items,plan,c.pets.map(p=>p&&[p.name,p.xp])]);
     if(key===lastPlan){controls();return}
@@ -104,7 +156,11 @@ function mountCompanionRoom({button,box,el,art,props,act,visit}){
       const {i,label,want,owner,waiting}=info,node=nodes[i]??=create(i);
       const point=destination(info,taken);taken.push(point);
       Object.assign(node,{label,want,owner,waiting});
-      node.hint.textContent=want?label:'';node.setAttribute('aria-label',c.pets[i].name+' · '+label);
+      node.dataset.idle=info.idle||'';node.style.setProperty('--size',.86+info.size*.05);
+      const body=node.querySelector('.cp-animal');
+      if(+body.dataset.age!==info.size)body.replaceWith(animal(i,true,c.pets[i],now));
+      else CompanionArt.dress(body,c.pets[i]);
+      node.hint.textContent=want||info.idle?label:'';node.setAttribute('aria-label',c.pets[i].name+' · '+label);
       node.classList.toggle('cp-drowsy',want==='nap');position(node,point);
     }
     controls();

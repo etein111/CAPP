@@ -458,7 +458,9 @@ const Arcade = (() => {
   function view(state,p) {
     const s=clone(state);
     Station.hide(s);
-    Companions.get(s);
+    for(const letter of Companions.get(s).post)if(!letter.open&&letter.from!==p){
+      delete letter.text;delete letter.media;delete letter.gift;
+    }
     for(const g of matches(s)) {
       if(!g.result || g.kind==='market')engine(g).hide?.(g,p);
     }
