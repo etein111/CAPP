@@ -2,7 +2,7 @@
 const LittleMap=(()=>{
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
-  const districts=[['庭院',1080,600],['小镇',1790,570],['农场',363,595],['湖畔',1080,1080]];
+  const districts=[['庭院',1080,600],['小镇',1790,570],['农场',340,520],['湖畔',1080,1080]];
   const district=([x,y])=>y>985?3:x<665?2:x>1450?1:0;
   // key, title, foot x/y, width, atlas cell or prop, door y offset
   const places=[['home','我们的小窝',1080,480,282,24],['tree','纪念树',799,478,170,'tree'],['wood','拾木场',741,765,137,10],
@@ -12,8 +12,9 @@ const LittleMap=(()=>{
     ['box','扭蛋屋',2016,341,162,13],['store','家具城',1581,581,155,10],['memory','回忆图书馆',1802,575,173,15],
     ['chat','咖啡馆',2017,581,150,16],['mail','小镇邮局',1580,824,152,6],['florist','花店',1802,821,159,0],['cafe','甜品店',2014,821,150,9],
     ['swing','双人秋千',1100,847,162,'swing'],['spring','星泉喷池',1760,974,115,'spring']];
-  const plots=Array.from({length:6},(_,i)=>[164+i%3*169,564+Math.floor(i/3)*154]);
+  const plots=Array.from({length:6},(_,i)=>[140+i%3*190,692+Math.floor(i/3)*154]);
   const passable=([x,y])=>x>=52&&x<=2108&&y>=243&&y<=(x>=1005&&x<=1155?1160:WorldArt.coast(x)-30)&&
+    !plots.some(([a,b])=>Math.abs(x-a)<85&&y>b-124&&y<b+8)&&
     !places.some(([key,,a,b,w])=>key!=='fish'&&Math.abs(x-a)<w*.42&&y>b-w*.44&&y<b+8);
   // Snap to a walkable cell and find a short path around shops. No per-frame pathfinding.
   const grid=new Map();
@@ -150,10 +151,11 @@ const LittleMap=(()=>{
       overview=false;follow=true;const a=actors[me];a.until=0;a.steps=path(a.xy,point);
       travel=arrival;target=a.steps.at(-1);api.publish([...target,0]);
     }
-    function visit(key){
+    function visit(key,i){
       const place=places.find(p=>p[0]===key);
       const landscape=Meadow.landscapes[key];
       if(landscape!==undefined)Meadow.sheet(landscape<4?'outdoors':'workshops').catch(()=>{});
+      if(key==='plot')return move([plots[i][0],plots[i][1]+16],()=>api.visit(key,i));
       if(place)move([key==='pen'?343:place[2],place[3]+(place[6]??48)],()=>api.visit(key));
     }
     function go(i){move([districts[i][1],districts[i][2]]);}
@@ -198,13 +200,13 @@ const LittleMap=(()=>{
     }
     const grove=[];
     for(let i=0;i<54;i++)grove.push([i%27*84+(i<27?0:38),i<27?140+i%3*18:219+i%4*10,142+i%4*12,i%4===0?1:2]);
-    for(const x of [23,657,1430,2140])for(let i=0;i<8;i++)if(i!==3&&i!==4&&!(x===657&&i===5))grove.push([x+(i%2)*20,294+i*94,114+i%3*17,i%3]);
-    for(const x of [97,232,469,548,711,807,1264,1340,1530,1960,2060])grove.push([x,980+Math.sin(x)*21,125,Math.floor(x/23)%3]);
+    for(const x of [23,657,1430,2140])for(let i=0;i<8;i++)if(i!==3&&i!==4&&!((x===657||x===23)&&i>=5))grove.push([x+(i%2)*20,294+i*94,114+i%3*17,i%3]);
+    for(const x of [232,1264,1340,1530,1960,2060])grove.push([x,980+Math.sin(x)*21,125,Math.floor(x/23)%3]);
     const visible=(x,y,size)=>px(x+size/2)>-2&&px(x-size/2)<w+2&&py(y)>-2&&py(y-size)<h+2;
     function frame(t){
       if(disposed)return;
       raf=requestAnimationFrame(frame);
-      if(document.hidden||t-stamp<(root.inert?60:31)||api.covered())return;
+      if(api.inside()||document.hidden||t-stamp<(root.inert?60:31)||api.covered())return;
       w=root.clientWidth;h=root.clientHeight;if(!w||!h)return;
       const now=api.now(),world=api.state(),sky=api.sky(),snow=sky==='snow';
       update(Math.min(100,t-stamp));stamp=t;dress();if(disposed)return;
@@ -226,32 +228,32 @@ const LittleMap=(()=>{
         const behind=actors.some(a=>(a.p===me||peerKey)&&Math.abs(a.xy[0]-x)<size*.55&&a.xy[1]<y&&a.xy[1]>y-size);
         add(snow?detail(7):i===2?model('oak'):detail(i===1?8:9),x,y,size,size*1.06,y,false,behind ? .38 : 1);
       }
-      for(const [x,y] of [[880,496],[1190,490],[600,825],[1382,845],[1527,407],[1875,392],[1970,662],[104,894],[517,873],[914,1100]])if(visible(x,y,107))add(detail(y>1050?11:x%2?4:10),x,y,107,88);
+      for(const [x,y] of [[880,496],[1190,490],[1382,845],[1527,407],[1875,392],[1970,662],[102,899],[547,899],[914,1100]])if(visible(x,y,107))add(detail(y>1050?11:x%2?4:10),x,y,107,88);
       for(const x of [271,638,1447,1846,2036])if(visible(x,1139,104))add(detail(11),x,1135+Math.sin(t/750+x)*4,94,88,1);
       for(const x of [665,1420,1675,1910])for(const y of [538,693])if(visible(x,y,91))add(detail(5),x,y,80,91);
       for(const x of [883,1278])add(detail(6),x,574,86,78,574,x===883);
       if(built('花篱'))for(let x=705;x<1420;x+=122)if(Math.abs(x-1080)>125)add(model('fence'),x,864,130,120);
-      if(built('玻璃温室'))add(model('glass'),498,924,138);
+      if(built('玻璃温室'))add(model('glass'),147,938,119);
       for(const [key,label,x,y,width,source] of places){
         if(!visible(x,y,width*1.3))continue;
         const exists=key==='bee'?built('小蜂箱'):key==='swing'||key==='spring'?built(label):true;
         if(key==='bee')add(animal(6),x+Math.sin(t/500)*36,y-(exists?83:48)+Math.cos(t/300)*9,50,48,500,Math.cos(t/500)>0);
         if(!exists){
-          if(!overview)pin(key,'＋ '+label,x,y-15,'site',()=>visit(key));continue;
+          if(!overview)pin(key,'＋ '+label,x,y-15,'site',()=>api.preview(key));continue;
         }
         const cell=key==='farm'&&built('风车磨坊')?'mill':key;
         const size=key==='tree'?Math.min(213,146+world.tree.reduce((a,b)=>a+b)*4):width;
         const img=cell in Meadow.structures?model(cell):house(source);
         if(key==='fish')add(img,x+172,y+Math.sin(t/560)*5,146,155);
         else add(img,x,y,size,size*img.height/img.width,y-9);
-        if(!overview&&z>.37)pin(key,label,x,key==='fish'?y-198:y-size*.91,'shop',()=>visit(key));
+        if(!overview&&z>.37)pin(key,label,x,key==='fish'?y-198:y-size*.91,'shop',()=>api.preview(key));
       }
       plots.forEach(([x,y],i)=>{
         if(!visible(x,y,160))return;
-        const f=world.plots[i];add(model('bed'),x,y,166,128,1);
+        const f=world.plots[i];add(cached('tilled',WorldArt.tilled),x,y,154,116,1);
         if(f){
           const mature=f.ready<=now,stage=mature?3:now-f.at>(f.ready-f.at)/2?2:1;
-          for(const n of [-1,0,1])add(item(mature?Homestead.crops[f.crop][0]:'幼苗'),x+n*40,y-60+Math.sin(t/500+i+n)*2,stage*12+19,stage*12+19,2);
+          for(const n of [-1,0,1])add(item(mature?Homestead.crops[f.crop][0]:'幼苗'),x+n*40,y-42+Math.sin(t/500+i+n)*2,stage*12+25,stage*12+25,2);
           if(!overview&&z>.37)pin('plot'+i,mature?'收获':f.water===null?'浇水':Math.ceil((f.ready-now)/1000)+'s',x,y-93,'grow',()=>field(i));
         }
       });
@@ -304,16 +306,16 @@ const LittleMap=(()=>{
       draw.sort((a,b)=>a.depth-b.depth);for(const n of draw)render.sprite(...n.args);render.finish();
       api.locate(district(actors[me].xy),peerKey?district(actors[1-me].xy):-1,overview);
     }
-    function field(i){move([plots[i][0],plots[i][1]+22],()=>api.visit('plot',i));}
+    function field(i){api.preview('plot',i);}
     function tap(x,y){
       const at=[(x-ox)/z,(y-oy)/z];
       if(overview){if(at[0]>=0&&at[1]>=0&&at[0]<=2160&&at[1]<=1440)move(at);return;}
       const spot=places.find(([, ,a,b,size])=>Math.abs(at[0]-a)<size*.45&&at[1]<=b&&at[1]>=b-size*.92);
-      if(spot)return visit(spot[0]);
-      if(at[1]>410&&at[1]<474&&at[0]>380&&at[0]<624)return visit('pen');
+      if(spot)return api.preview(spot[0]);
+      if(at[1]>410&&at[1]<474&&at[0]>380&&at[0]<624)return api.preview('pen');
       const plot=plots.findIndex(([a,b])=>Math.abs(at[0]-a)<78&&at[1]<b&&at[1]>b-118);
       if(plot!==-1)return field(plot);
-      if(at[1]>WorldArt.coast(at[0]))return visit('fish');
+      if(at[1]>WorldArt.coast(at[0]))return api.preview('fish');
       move(at);
     }
     function scale(n){overview=false;zoom=clamp(zoom*n,.75,1.7);}
@@ -340,7 +342,7 @@ const LittleMap=(()=>{
     raf=requestAnimationFrame(frame);
     api.publish([...actors[me].xy,0]);
     return {visit,meet,go,wave,scale,overview(){overview=!overview;follow=true;},center(){follow=true;overview=false;zoom=1;},
-      art(){return actors[me].art;},
+      house,art(){return actors[me].art;},cancelArrival(){travel=null;},
       pulse(){const a=actors[me];api.publish([...(a.steps.at(-1)||a.xy).map(Math.round),a.until>api.now()?a.gesture:0]);},
       dispose(){disposed=true;cancelAnimationFrame(raf);render.dispose();cache.clear();}};
   }

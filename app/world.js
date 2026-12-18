@@ -48,29 +48,102 @@ function mountLittleWorld(api){
       nav.dataset.current=i;[...nav.children].forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
     }
   }
+  const descriptions={
+    home:'回到两个人的小家，换个心情，挨在一起休息。',tree:'给纪念树浇水。两个人今天都来过，就能收下一颗星露。',
+    wood:'点林间的树枝拾木，收进背包后可以建造庭院设施。',craft:'翻看图纸、磨面粉，或为小窝做一件家具。',
+    kitchen:'挑一道料理，在灶台试摆成品，再把它寄给搭档。',post:'拆开对方的礼物，或寄出刚做好的花束和料理。',
+    farm:'点一块田播种。帮对方浇水，收成会多一份。',pen:'点小鸡、奶牛或白兔，喂食后记得回来收取产物。',bee:'用木材和雏菊搭起蜂箱，采蜜做果茶。',
+    fish:'抛竿后留意浮漂，看到它下沉就点一下，收集三种鱼。',closet:'试穿收藏的套装，换好衣服再去散步。',game:'选一场双人游戏，和搭档比比手气和默契。',
+    box:'看看今天的惊喜，转动扭蛋机，拆一份盲盒。',store:'挑选新家具，把喜欢的角落搬回家。',memory:'翻开聊天里的回忆，看看最近一起经历的事。',
+    chat:'找个靠窗的座位，和对方聊聊今天。',mail:'给对方留一句悄悄话，送上一份贴贴。',florist:'把田里的雏菊扎成花束，送给想念的人。',
+    cafe:'一起经营甜品店，接单、备料，招待客人。',swing:'用木材和绒毛搭好秋千，一起坐在树荫下。',spring:'用星露和锦鲤建造喷池，记下想一起完成的心愿。'
+  };
+  const place=k=>M.places.find(p=>p[0]===k),region=p=>M.district(p.slice(2,4));
+  const portrait=k=>k in Meadow.structures?Meadow.model(k):map.house(place(k)[5]);
+  const area=k=>k==='plot'?'farm':k;
+  let back,guide,spots,selection;
+  function preview(k,i){
+    if(loading)return;
+    map.cancelArrival();show('preview',{k,i});
+  }
+  function overview(){
+    const {k,i}=arg,key=area(k),p=place(key),nowAt=now();
+    const stat={farm:`空田 ${w.plots.filter(x=>!x).length} · 可收 ${w.plots.filter(x=>x&&x.ready<=nowAt).length}`,
+      pen:`等待喂食 ${w.pens.filter(x=>!x).length} · 可收 ${w.pens.filter(x=>x&&x<=nowAt).length}`,
+      fish:`图鉴 ${w.caught.filter(Boolean).length}/3`,wood:`木材 ×${count('木材')}`,post:`待拆 ${w.post.filter(x=>x.from!==me).length} 份`,
+      tree:`累计浇水 ${w.tree[0]+w.tree[1]} 次`,bee:has('小蜂箱')?w.honey>nowAt?'酿蜜中':'可以采蜜':'待建造',
+      swing:has('双人秋千')?'已建成':'待建造',spring:has('星泉喷池')?'已建成':'待建造',florist:`雏菊 ×${count('雏菊')}`,
+      craft:`已建成 ${w.built.length}/${H.buildings.length}`,kitchen:`料理 ${H.food.reduce((n,k)=>n+count(k),0)} 份`};
+    const district=region(p),title=k==='plot'?`${i+1} 号田`:p[1];
+    label.textContent=M.districts[district][0]+' · 地点预览';
+    const info=group('wo-info',strong(title),note(stat[key]||H.seasons[H.season(now())]+'季 · '+M.districts[district][0]));
+    const enter=button('进入'+title,()=>{closePanel();map.visit(k,i);},'primary');
+    body.append(row(Meadow.icon(portrait(key),54),info,enter),note(descriptions[key]));
+    for(const until of ({farm:w.plots.map(f=>f?.ready),pen:w.pens,bee:[w.honey]}[key]||[]))if(until>nowAt)refreshAt=Math.min(refreshAt,until);
+  }
+  function directory(){
+    body.append(note('点地点先预览，选好再出发。'));
+    M.districts.forEach(([name],i)=>{
+      const list=grid();list.classList.add('wo-directory');
+      for(const [k,title] of M.places.filter(p=>region(p)===i)){
+        const b=button(title,()=>preview(k));b.prepend(Meadow.icon(portrait(k),40));list.append(b);
+      }
+      body.append(strong(name),list);
+    });
+  }
+  function hotspot(text,x,y,fn,disabled=false){
+    const b=button(text,()=>{if(!loading)fn();},'wo-hot',disabled);
+    b.style.left=x+'%';b.style.top=y+'%';spots.append(b);return b;
+  }
+  function localNotes(){
+    const d=H.daily(w,now()),goal={farm:0,fish:1,post:2}[panel];
+    const supplies={wood:['木材'],tree:['星露'],pen:['鸡蛋','牛奶','绒毛'],bee:['蜂蜜','木材','雏菊'],florist:['雏菊','花束'],spring:['锦鲤','星露','木材'],swing:['木材','绒毛'],farm:['肥料','小麦','胡萝卜']}[panel];
+    if(goal!=null){
+      const [title,total]=H.jobs[goal],n=d.done[goal];
+      body.append(row(group('wo-info',strong('今日合作 · '+title),note(n>=total?'已获得 2 颗星星':'完成后获得 2 颗星星')),strong(n+' / '+total)));
+    }
+    if(supplies){
+      body.append(strong('两个人的库存'),group('wo-supplies',...supplies.map(k=>group('wo-stock',Meadow.icon(Meadow.item(k)),strong(k+' ×'+count(k))))));
+    }
+    const nearby={tree:['wood','swing','post'],wood:['tree','swing'],swing:['tree','post'],spring:['tree','fish'],pen:['kitchen','craft'],bee:['farm','florist'],fish:['kitchen','spring','craft'],florist:['post','bee']}[panel];
+    if(nearby)body.append(row(...nearby.map(k=>link(titles[k],k))));
+  }
+  function hotspots(){
+    if(panel==='farm')w.plots.forEach((f,i)=>hotspot(`${i+1} · ${!f?'播种':f.ready<=now()?'收获':f.water===null?'浇水':'生长'}`,33+i%3*26,i<3?54:89,()=>show('plot',i)));
+    if(panel==='pen')H.animals.forEach(([k],i)=>hotspot(k,34+i*24,92,()=>show('pen',i)));
+    if(panel==='fish'){
+      const b=hotspot('',64,91,()=>body.querySelector('button:not([hidden])')?.click()),tick=fishTick;
+      fishTick=()=>{tick();const text=body.querySelector('button:not([hidden])').textContent;if(b.textContent!==text)b.textContent=text;};fishTick();
+    }
+    if(['tree','wood','bee','florist','spring','swing','post'].includes(panel)){
+      const target=body.querySelector('button.primary');
+      if(target)hotspot(target.textContent,65,92,()=>target.click(),target.disabled);
+    }
+  }
   function closePanel(){
     cancelWork?.();stage.set('');panel='';fishTick=null;mask.hidden=true;body.replaceChildren();
     root.inert=nav.inert=tools.inert=dock.inert=false;
   }
-  function goto(k){closePanel();map?.visit(k);}
+  function goto(k){preview(k);}
   function show(k,i){
     if(cancelWork)return;
     if(k==='home')return dialog.close();
     if(['game','box','cafe'].includes(k)){dialog.close();api.page(k==='box'?'box':'game');if(k==='cafe')api.cafe();return;}
     if(['mail','closet','store'].includes(k))return api.life({mail:'贴贴',closet:'衣柜',store:'小铺'}[k]);
     if(k==='chat'||k==='memory'){chat();if(k==='memory'&&document.querySelector('#chat').open)document.querySelector('#chat [data-memory]').click();return;}
+    if(k!==panel||arg!==i)selection=null;
     panel=k;arg=i;mask.hidden=false;root.inert=nav.inert=tools.inert=dock.inert=true;render(true);
   }
   function perform(j){
     j.start=performance.now();stage.start(j);map.wave(j.id);
     api.sound(j.type==='wood'?'brush':'drop');
-    const exit=sheet.querySelector('.wo-row button');exit.textContent='取消动作';
+    const exit=back;exit.textContent='取消动作';
     return new Promise(resolve=>{
       const taps=j.type==='wood'?[400,1160,1930].map(t=>setTimeout(()=>api.sound('black'),t)):[];
       const timeout=setTimeout(()=>finish(true),j.ms);
       function finish(ok){
         clearTimeout(timeout);taps.forEach(clearTimeout);cancelWork=null;
-        exit.textContent='收起 ↓';if(!ok)map.wave(0);resolve(ok);
+        exit.textContent='‹ 地图';if(!ok)map.wave(0);resolve(ok);
       }
       cancelWork=()=>finish(false);
     });
@@ -117,11 +190,12 @@ function mountLittleWorld(api){
   function farm(){
     const land=grid();land.classList.add('lands');
     w.plots.forEach((f,i)=>{
-      const b=button('',()=>show('plot',i)),ready=f&&f.ready<=now();
-      b.append(Meadow.icon(f?Meadow.item(H.crops[f.crop][0]):Meadow.model('bed')),strong(f?H.crops[f.crop][0]:`${i+1} 号田`),f&&!ready?time(f.ready,f.ready-f.at):el('small','',ready?'收获':'播种'));
+      if(!f)return;
+      const b=button('',()=>show('plot',i)),ready=f.ready<=now();
+      b.append(Meadow.icon(Meadow.item(H.crops[f.crop][0])),strong(`${i+1} · ${H.crops[f.crop][0]}`),!ready?time(f.ready,f.ready-f.at):el('small','','收获'));
       if(ready)b.className='ripe';land.append(b);
     });
-    body.append(note('种子免费，成熟后不会枯萎。互相浇水，每块田多收一份。'),land,row(link('🐮 牧场','pen'),link('🐝 蜂房','bee'),link('🧺 木作坊','craft')));
+    body.append(strong(H.seasons[H.season(now())]+'季 · '+(has('玻璃温室')?'温室开放':'当季作物 '+H.crops.find(c=>c[3]===H.season(now()))[0])),note('点画面里的田地播种，种子免费。帮对方浇水，每块田多收一份。'),land.children.length?land:button('播下第一包种子',()=>show('plot',0),'primary'),row(link('🐮 牧场','pen'),link('🐝 蜂房','bee'),link('🧺 木作坊','craft')));
   }
   function plot(){
     const f=w.plots[arg];label.textContent=`${arg+1} 号田`;
@@ -140,7 +214,9 @@ function mountLittleWorld(api){
     body.append(button('‹ 查看六块田',()=>show('farm')));
   }
   function pen(){
+    body.append(row(button('全部',()=>show('pen'),arg==null?'primary':''),...H.animals.map(([k],i)=>button(k,()=>show('pen',i),arg===i?'primary':''))));
     H.animals.forEach(([k,feed,item,sec],i)=>{
+      if(arg!=null&&arg!==i)return;
       const t=w.pens[i],ready=t&&t<=now();
       body.append(row(Meadow.icon(Meadow.animal(i,ready?1:t?3:0),50),group('wo-info',strong(k),note(`${item} ×2 · ${sec} 秒`)),ready?action('收取'+item,false,'pen',i):t?time(t,sec*1000):action(`喂${feed} · 余 ${count(feed)}`,!count(feed),'pen',i)));
     });body.append(link('去种饲料','farm'));
@@ -161,13 +237,15 @@ function mountLittleWorld(api){
     const cook=panel==='kitchen',shop=panel==='craft',facility={swing:3,bee:6,spring:7,florist:1}[panel];
     const sections=['材料','庭院','家具'];
     if(shop)body.append(row(...sections.map((k,i)=>button(k,()=>show('craft',i),i===(arg||0)?'primary':''))));
-    if(cook)body.append(note('做好的料理可以放进庭院信箱，等对方回家拆开。'));
+    if(cook||shop)body.append(note('点名称预览成品 · 材料显示背包数量 / 所需数量'));
     if(shop&&!arg)body.append(note('面粉用来烘焙，花束可以送人，肥料能加快作物生长。'));
     H.recipes.forEach(([k,cost],i)=>{
       const building=H.buildings.indexOf(k),furniture=Living.catalog.findIndex(r=>r[0]===k);
       if(cook?!H.food.includes(k):shop?H.food.includes(k)||(building>=0?1:furniture>=0?2:0)!==(arg||0):facility!==i)return;
       const done=has(k)||furniture>=0&&Living.own(state,furniture),need=Object.entries(cost),ready=need.every(([key,n])=>count(key)>=n);
-      const info=group('wo-info',strong(`${k}${H.outputs(w,k)>1?' ×2':''}`));
+      const pick=button(`${k}${H.outputs(w,k)>1?' ×2':''}`,()=>{selection=k;render();},'wo-sample');
+      if(shop||cook){selection??=k;pick.setAttribute('aria-pressed',String(selection===k));}
+      const info=group('wo-info',shop||cook?pick:strong(k));
       if(building>=0)info.append(note(detail[building]));if(furniture>=0)info.append(note('回小窝装修时摆放'));
       if(!done)info.append(note(need.map(([key,n])=>`${key} ${count(key)}/${n}`).join(' · ')));
       body.append(row(Meadow.icon(Meadow.item(k),48),info,action(done?'已拥有':building>=0?'建造':cook?'烹饪':'制作',done||!ready,'make',i)));
@@ -197,9 +275,13 @@ function mountLittleWorld(api){
   function render(reset=false){
     if(!panel)return;
     const scroll=reset?0:body.scrollTop;body.replaceChildren();fishTick=null;refreshAt=Infinity;
-    label.textContent=titles[panel];sheet.dataset.panel=panel;stage.set(panel,arg);
+    const full=panel in Meadow.landscapes;
+    label.textContent=titles[panel];sheet.dataset.panel=panel;sheet.classList.toggle('wo-detail',full);
+    back.textContent=cancelWork?'取消动作':full?'‹ 地图':'收起 ↓';guide.hidden=!full&&panel!=='preview';
+    spots.replaceChildren();
     const d=H.daily(w,now());
     switch(panel){
+      case 'preview':overview();break;
       case 'farm':farm();break;
       case 'plot':plot();break;
       case 'pen':pen();break;
@@ -221,9 +303,12 @@ function mountLittleWorld(api){
       case 'spring':if(!has('星泉喷池'))recipes();else body.append(button('许下一个心愿',()=>api.life('心愿'),'primary'));break;
       case 'invite':body.append(note('搭档还没出门。可以先留份礼物，或在聊天里约好见面的地方。'),row(link('留礼物','post'),button('聊天',chat)));break;
       case 'emote':body.append(grid(...['💗 比心','👋 招手','🌸 撒花','🎵 哼歌'].map((k,i)=>button(k,()=>{closePanel();map.wave(i+1);api.sound('magic');}))));break;
-      case 'routes':body.append(note('点地面散步，拖动看远处，双指缩放。选好目的地就会自动走过去。'),grid(...M.places.map(([k,v])=>link(v,k))));break;
+      case 'routes':directory();break;
       default:recipes();
     }
+    const key=panel==='preview'?arg.k:panel;
+    stage.set(key,panel==='preview'?arg.i:arg,full,selection);
+    if(full){hotspots();localNotes();}
     body.scrollTop=scroll;
   }
   function tick(){
@@ -246,18 +331,20 @@ function mountLittleWorld(api){
     nav=group('wo-nav',...M.districts.map(([k],i)=>button(['🌳','🏡','🌾','🎣'][i]+' '+k,()=>map?.go(i))));
     inbox=button('信箱',()=>goto('post'));
     dock=group('wo-dock',button('导览',()=>show('routes')),button('背包',()=>show('bag')),inbox,button('手记',()=>show('log')),button('互动',()=>show('emote')),button('会合',()=>map?.meet(),'primary'));
-    stage=meadowStage({me,world:()=>w,hero:()=>map?.art(),now,sky,remaining,covered});
-    label=strong('');body=el('div','wo-body');sheet=group('wo-sheet',row(label,button('收起 ↓',closePanel)),stage.root,body);
+    stage=meadowStage({me,world:()=>w,hero:()=>map?.art(),portrait,now,sky,covered,remaining});
+    label=strong('');body=el('div','wo-body');back=button('收起 ↓',closePanel);
+    guide=button('导览',()=>show('routes'));spots=el('div','wo-spots');stage.view.append(spots);
+    sheet=group('wo-sheet',row(back,label,guide),stage.root,body);
     mask=group('wo-mask',sheet);mask.hidden=true;mask.onclick=e=>{if(e.target===mask)closePanel();};
     tip=el('div','wo-toast','正在铺开地图…');tip.setAttribute('role','status');
     dialog.replaceChildren(top,root,tools,nav,dock,mask,tip);dialog.showModal();api.music('world');summary();
     nav.inert=dock.inert=tools.inert=atlas.disabled=true;
     try{
-      const mounted=await M.mount(scene,{me,pair:()=>pair,state:()=>w,now,sky,covered,freeHeight:()=>panel?Math.max(48,root.clientHeight+nav.offsetHeight+dock.offsetHeight-sheet.offsetHeight):0,fishing:()=>panel==='fish',visit:show,publish,locate});
+      const mounted=await M.mount(scene,{me,pair:()=>pair,state:()=>w,now,sky,covered,freeHeight:()=>panel?Math.max(48,root.clientHeight+nav.offsetHeight+dock.offsetHeight-sheet.offsetHeight):0,fishing:()=>panel==='fish',inside:()=>panel in Meadow.landscapes,preview,visit:show,publish,locate});
       if(scene!==root||!dialog.open){mounted?.dispose();return;}
       map=mounted;nav.inert=dock.inert=tools.inert=atlas.disabled=false;
       tip.hidden=true;heartbeat=setInterval(()=>{if(!document.hidden)map.pulse();},25000);timer=setInterval(tick,100);
-      if(key)map.visit(key);else if(!w.log.length)toast('点建筑就能进去，拖动看看四周');
+      if(key)preview(key);else if(!w.log.length)toast('点建筑预览地点，拖动看看四周');
     }catch(e){console.error(e);if(scene===root)tip.textContent='地图加载失败，请回家后再试';}
   }
   dialog.oncancel=e=>{if(panel){e.preventDefault();closePanel();}};
