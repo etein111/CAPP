@@ -82,7 +82,16 @@ def enqueue(db,msg,web_search=False):
     kind,text=command
     if msg['hasImage'] or msg.get('quote',{}).get('hasImage'):
         kind='vision_web' if web_search else 'vision'
-    elif web_search and kind=='chat' and text:kind='search'
+    elif kind=='chat' and text:
+        # Both players can already see the ledger. Keep direct lookups out of
+        # the model queue and its chat/search history, even with web enabled.
+        query=memory_context.score_query(text)
+        if query:
+            reply=memory_context.score_reply(db,msg['sender'],*query)
+            db.execute('INSERT INTO calico VALUES(?,?,?,?)',
+                       (msg['id'],'record',json.dumps(reply,ensure_ascii=False),time.time_ns()))
+            return False
+        if web_search:kind='search'
     if db.execute('SELECT count(*) FROM calico WHERE answer IS NULL').fetchone()[0]>=8:
         db.execute('INSERT INTO calico VALUES(?,?,?,?)',(msg['id'],kind,json.dumps({'text':'正在处理前面的请求，请稍后再试。','failed':True}),time.time_ns()))
         return False
