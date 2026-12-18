@@ -430,6 +430,7 @@ const Arcade = (() => {
         break;
       }
       case 'companion': Companions.action(s,p,v,check,pick);break;
+      case 'world': Homestead.change(s,p,v,check);break;
       case 'life': Living.action(s,p,v,check);break;
       case 'station': Station.action(s,p,v,check,pick,talk);break;
       case 'card':

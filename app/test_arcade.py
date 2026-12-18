@@ -79,6 +79,89 @@ class ArcadeTest(unittest.TestCase):
         self.call(0, self.command('move', 0), 400)
         self.assertEqual(self.call(0)['rev'], peer['rev'])
 
+    def test_world_pair_harvest_race_and_recovery(self):
+        self.start('gomoku')
+        game = self.g.copy()
+        self.send('world', ['plant', 0, 0])
+        plot = self.state['world']['plots'][0]
+        self.call(1, self.command('world', ['pick', 0]), 400)
+        self.call(1, self.command('world', ['plant', 0, 1]), 400)
+        self.send('world', ['water', 0], 1)
+        self.assertLess(self.state['world']['plots'][0]['ready'], plot['ready'])
+        self.send('world', ['feedSoil', 0])
+        self.call(1, self.command('world', ['water', 0]), 400)
+        with sqlite3.connect(self.path) as db:
+            raw = json.loads(db.execute('SELECT state FROM arcade').fetchone()[0])
+            raw['world']['plots'][0]['ready'] = 1
+            db.execute('UPDATE arcade SET state=?', (json.dumps(raw),))
+        cmd = self.command('world', ['pick', 0])
+        def pick(p):
+            client = http.client.HTTPConnection(*self.app.server_address, timeout=6)
+            try:
+                token = self.app.tokens[('cat', 'dog')[p]]
+                client.request('POST', '/api/play', json.dumps(cmd), {'Authorization':'Bearer '+token})
+                return client.getresponse().status
+            finally:
+                client.close()
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(pick, [0, 1])), [200, 409])
+        self.app.shutdown()
+        self.launch()
+        saved = self.call(1)
+        self.assertEqual(saved['world']['bag']['小麦'], 11)
+        self.assertIsNone(saved['world']['plots'][0])
+        self.assertEqual(saved['game'], game)
+
+    def test_world_craft_gift_daily_and_fish(self):
+        stars = self.state['stars']
+        self.send('world', ['make', 0])
+        self.send('world', ['make', 9], 1)
+        self.assertEqual(self.state['world']['bag']['小麦'], 4)
+        self.call(0, self.command('world', ['make', 9]), 400)
+        self.send('world', ['send', 0])
+        self.assertEqual(self.state['stars'], stars+2)
+        gift = self.call(1)['world']['post'][0]
+        self.assertEqual(gift['item'], '草莓蛋糕')
+        self.call(0, self.command('world', ['receive', gift['id']]), 400)
+        self.send('world', ['receive', gift['id']], 1)
+        self.assertEqual(self.state['life']['xp'], [3, 3])
+        self.call(1, self.command('world', ['receive', gift['id']]), 400)
+        self.send('world', ['tree'])
+        self.call(0, self.command('world', ['tree']), 400)
+        self.send('world', ['tree'], 1)
+        self.assertEqual(self.state['world']['bag']['星露'], 1)
+        self.send('world', ['cast'])
+        line = self.state['world']['lines'][0]['id']
+        self.call(1, self.command('world', ['reel', line]), 400)
+        self.send('world', ['reel', line])
+        self.assertEqual(sum(self.state['world']['caught']), 0)
+        self.call(0, self.command('world', ['reel', line]), 400)
+
+    def test_world_trails_are_ephemeral_and_independent_of_play(self):
+        def trail(role, point, code=200):
+            client = http.client.HTTPConnection(*self.app.server_address, timeout=6)
+            try:
+                token = self.app.tokens.get(role, 'invalid')
+                status = point == 'read'
+                client.request('GET' if status else 'POST', '/api/status' if status else '/api/trail',
+                               None if status else json.dumps(point), {'Authorization':'Bearer '+token})
+                res = client.getresponse()
+                self.assertEqual(res.status, code)
+                if status:
+                    return json.loads(res.read())['trails']
+            finally:
+                client.close()
+        trail('guest', [340, 450, 1], 401)
+        for invalid in ([100, 200, 6], [-1, 300, 1], [12, True, 1], [0, 1], {'dog': [1, 2, 3]}):
+            trail('cat', invalid, 400)
+        point = [340, 450, 1]
+        trail('cat', point)
+        self.assertEqual(trail('dog', 'read')['cat'][:3], point)
+        self.assertIsNone(trail('dog', 'read')['dog'])
+        trail('cat', None)
+        self.assertIsNone(trail('dog', 'read')['cat'])
+        self.assertEqual(self.state['rev'], self.call(1)['rev'])
+
     def test_gomoku_auth_turn_conflict_and_recovery(self):
         self.call(2, expect=401)
         self.call(2, {'rev': 0}, 401)

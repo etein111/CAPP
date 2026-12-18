@@ -228,6 +228,8 @@ function mountApartment(root,art){
       });
     }else if(!privateTime)rail.prepend(button(there===current?'靠近对方':'去找对方',approach,'go-together'));
     else if(there!==current)rail.append(button('去卫生间',()=>go(there)));
+    if(current===3)rail.prepend(button('出门',()=>art.world.open(),'go-together'));
+    if(current===2)rail.prepend(button('农场厨房',()=>art.world.open('kitchen'),'go-together'));
     const edit=button('装修',()=>decorate(),'edit-home');edit.disabled=!state;rail.append(edit);
     if(duet.active)note(pair[duet.active.by].name+' 发起了「'+Together.titles[current][duet.active.index]+'」');
     else if(near)note('靠在一起啦 · 选个动作一起玩');
