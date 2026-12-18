@@ -3,7 +3,8 @@
 const WorldArt=(()=>{
   function paper(w,h,draw,ratio=1){
     const c=document.createElement('canvas');c.width=w*ratio;c.height=h*ratio;
-    const b=c.getContext('2d');b.scale(ratio,ratio);b.lineCap=b.lineJoin='round';
+    // These canvases are immutable source textures, never display surfaces.
+    const b=c.getContext('2d',{willReadFrequently:true});b.scale(ratio,ratio);b.lineCap=b.lineJoin='round';
     const fill=(f,s,n=2)=>{if(f){b.fillStyle=f;b.fill();}if(s){b.lineWidth=n;b.strokeStyle=s;b.stroke();}};
     const oval=(x,y,w,h,f,s,n)=>{b.beginPath();b.ellipse(x,y,w,h,0,0,7);fill(f,s,n);};
     const line=(pts,s,n,f)=>{b.beginPath();for(let i=0;i<pts.length;i+=2)b.lineTo(pts[i],pts[i+1]);fill(f,s,n);};
@@ -17,7 +18,12 @@ const WorldArt=(()=>{
     return paper(540,480,(b,o,l,r,g)=>{
       b.translate(-tx,-ty);const random=seed(642);
       b.fillStyle=g(0,1040,...(snow?['#c2e2e2','#f7f8ef','#cce6ee']:['#8cc989','#c3df81','#a4d88b']));b.fillRect(0,0,2160,1440);
-      for(let i=0;i<370;i++)o(random()*2160,random()*1080,15+random()*88,8+random()*25,i%2?'#fff68d22':'#50934d12');
+      // Advance the same seeded sequence even outside the current tile.
+      const inside=(x,y,w,h)=>x+w>=tx&&x-w<=tx+540&&y+h>=ty&&y-h<=ty+480;
+      for(let i=0;i<370;i++){
+        const x=random()*2160,y=random()*1080,w=15+random()*88,h=8+random()*25;
+        if(inside(x,y,w,h))o(x,y,w,h,i%2?'#fff68d22':'#50934d12');
+      }
       for(let i=0;i<1450;i++){
         const x=random()*2160,y=random()*1070;if(x<tx-12||x>tx+550||y<ty-10||y>ty+490)continue;
         l([x-5,y-3,x,y,x+2,y-6],snow?'#a8d4d7':'#7bb966aa',2);
@@ -28,20 +34,26 @@ const WorldArt=(()=>{
       for(const [s,n] of [['#85ab5c60',110],['#f6d093',101],['#ffe3af',90]])for(const road of roads)l(road,s,n);
       o(1080,603,212,93,'#fbd6a0','#ecba7b',5);o(1080,603,194,78,'#ffe4b5','#fff6ce',4);
       for(let i=0;i<380;i++){
-        const x=random()*2160,y=560+random()*70;
-        r(x,y,5+random()*17,5,2,i%2?'#ecb77a55':'#fff8da88');
+        const x=random()*2160,y=560+random()*70,w=5+random()*17;
+        if(inside(x,y,w,5))r(x,y,w,5,2,i%2?'#ecb77a55':'#fff8da88');
       }
-      for(let i=0;i<3;i++){
-        const poly=[-5,1450];for(let x=-5;x<=2170;x+=10)poly.push(x,coast(x)+i*17);
-        l([...poly,2170,1450],['#bd9453','#fff6d7','#d0f7ed'][i],5,['#ffe3a4','#a1e5d4',g(1030,410,'#6fdbd7','#47b4cb','#4e93bf')][i]);
+      if(ty>=960){
+        for(let i=0;i<3;i++){
+          const poly=[-5,1450];for(let x=-5;x<=2170;x+=10)poly.push(x,coast(x)+i*17);
+          l([...poly,2170,1450],['#bd9453','#fff6d7','#d0f7ed'][i],5,['#ffe3a4','#a1e5d4',g(1030,410,'#6fdbd7','#47b4cb','#4e93bf')][i]);
+        }
+        for(let i=0;i<490;i++){
+          const x=random()*2160,y=1092+random()*360;
+          if(y<=coast(x)+40)continue;
+          const end=x+random()*25+8,width=2+random()*2;
+          if(inside(x,y,36,5))l([x,y,x+6,y+2,end,y-1],i%4?'#ffffff55':'#2085a533',width);
+        }
+        for(let i=0;i<11;i++)r(990,1000+i*19,180,20,4,i%2?'#e8a86d':'#ffcb84','#a96a49',2.5);
+        for(const x of [990,1170])for(const y of [1010,1100,1190]){r(x-10,y-10,20,32,7,'#bf7552','#a16142');o(x,y-9,11,7,'#ffe5a6','#a16142');}
       }
-      for(let i=0;i<490;i++){
-        const x=random()*2160,y=1092+random()*360;if(y>coast(x)+40)l([x,y,x+6,y+2,x+random()*25+8,y-1],i%4?'#ffffff55':'#2085a533',2+random()*2);
-      }
-      for(let i=0;i<11;i++)r(990,1000+i*19,180,20,4,i%2?'#e8a86d':'#ffcb84','#a96a49',2.5);
-      for(const x of [990,1170])for(const y of [1010,1100,1190]){r(x-10,y-10,20,32,7,'#bf7552','#a16142');o(x,y-9,11,7,'#ffe5a6','#a16142');}
       // Fenced garden, orchard and pasture.
       for(const [a,z,y] of [[685,925,453],[1230,1420,453],[660,930,828],[1240,1420,828],[60,266,858],[408,622,858],[50,265,434]]){
+        if(!inside((a+z)/2,y,(z-a)/2+16,50))continue;
         for(const h of [12,29])r(a,y+h,z-a,10,3,'#ffe5bc','#bd8659');
         for(let x=a;x<z;x+=46){r(x,y,13,46,5,'#ffefd2','#b78157');r(x+3,y+5,4,32,2,'#fffdf1');}
       }

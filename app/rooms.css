@@ -62,3 +62,6 @@
 #pw-room .room-duets button[aria-pressed=true]{opacity:1;color:#fff9ec;background:#b95850}
 #pw-room .go-together:before,#pw-room .room-duets button[aria-pressed=true]:before{content:'♥';margin-right:4px}
 #pw-room .duet-stage{pointer-events:none;position:absolute;z-index:3400;filter:var(--scene-tone,none)}
+/* Modal dialogs cover the room but keep it mounted so closing them preserves the camera. */
+main:has(dialog[open]) #pw-room .sky-outside i::before,
+main:has(dialog[open]) #pw-room :is(.cp-rig,.cp-scarf){animation-play-state:paused!important}

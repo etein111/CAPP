@@ -97,6 +97,22 @@ class Services(unittest.TestCase):
         self.tearDown();self.start_server()
         self.assertNotEqual(self.call('cat','/api/changes')['cursor'],peer.result())
 
+    def test_changes_status_is_scoped_to_the_requesting_role(self):
+        self.call('cat',data=self.draft(1))
+        self.call('cat','/api/releases/read',[deployment.VERSIONS[0]])
+        self.assertNotIn('status',self.call('cat','/api/changes'))
+        for role in ('cat','dog'):
+            with self.subTest(role=role):
+                client=http.client.HTTPConnection(*self.app.server_address,timeout=3)
+                self.addCleanup(client.close)
+                client.request('GET','/api/changes',headers={
+                    'Authorization':'Bearer '+self.app.tokens[role],'X-With-Status':'1'})
+                response=client.getresponse()
+                self.assertIn('no-store',response.getheader('Cache-Control'))
+                snapshot=json.loads(response.read())['status']
+                self.assertEqual(snapshot,self.call(role,'/api/status'))
+                self.assertEqual(snapshot['chat']['unread'],int(role=='dog'))
+
     def subscribe(self):
         point=self.call('cat','/api/push')['publicKey']
         self.assertEqual(self.call('dog','/api/push')['publicKey'],point)

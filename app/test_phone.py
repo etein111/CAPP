@@ -217,6 +217,20 @@ class PhoneTest(unittest.TestCase):
                 self.assertIn(url.encode(), entry)
                 self.call('/' + url)
 
+    def test_worker_and_all_boot_assets_agree_on_the_release(self):
+        import re
+        entry,_=self.call('/?app=1')
+        script,_=self.call('/sw.js')
+        self.assertIn(("const release='"+deployment.VERSION+"'").encode(),script)
+        files=re.findall(r'(?:src|href)="([\w-]+\.(?:js|css)(?:\?[^"]+)?)"',entry.decode())
+        self.assertIn('app.js?v='+deployment.VERSION,files)
+        for url in files:
+            self.assertTrue(url.endswith('?v='+deployment.VERSION))
+            data,headers=self.call('/'+url)
+            self.assertEqual(headers['X-Capp-Version'],deployment.VERSION)
+            self.assertTrue(data)
+        self.call('/boot-missing.js',expect=404)
+
     @patch.object(deployment, 'DEV', False)
     def test_static_cache_variants(self):
         import gzip

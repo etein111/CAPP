@@ -1,5 +1,6 @@
 """Two-device status, chat and arcade server; tokens are private bearer links."""
 import gzip
+import hashlib
 from functools import lru_cache
 import argparse, re, threading, time
 import chat
@@ -62,6 +63,41 @@ for asset in (APP/'light').glob('*.webp'):
     FILES['/light/'+asset.name]=asset
 
 
+# index.html is also the standalone file:// entry. On HTTP, group adjacent
+# classic scripts/styles in that exact order; never accept a client file list.
+def startup_groups():
+    source=FILES['/'].read_text(encoding='utf-8')
+    groups={}
+    for ext,tag,spans in (
+        ('css','<link rel="stylesheet" href="{}">',(
+            ('life','companions'),('app','memory'),('rooms','calico'))),
+        ('js','<script src="{}"></script>',(
+            ('status','duet'),('apartment','rules'),('calico','arcade'))),
+    ):
+        for start,end in spans:
+            first=tag.format(start+'.'+ext)
+            last=tag.format(end+'.'+ext)
+            block=source[source.index(first):source.index(last)+len(last)]
+            pattern=re.escape(tag).replace(re.escape('{}'),r'([\w-]+\.'+ext+')')
+            if re.sub(pattern,'',block).strip():
+                continue  # An intervening tag must stay at its original position.
+            files=tuple(FILES['/'+name] for name in re.findall(pattern,block))
+            name=f'boot-{start}.{ext}'
+            groups['/'+name]=(block,tag.format(name),files)
+    return groups
+
+
+STARTUP=startup_groups()
+
+
+@lru_cache(maxsize=24)
+def bundle(path, sources, zipped):
+    sep=b'\n;\n' if path.endswith('.js') else b'\n'
+    body=sep.join(file.read_bytes() for file,_ in sources)
+    if zipped:body=gzip.compress(body,compresslevel=6,mtime=0)
+    return body,'"'+hashlib.sha256(body).hexdigest()+'"'
+
+
 @lru_cache(maxsize=96)
 def compressed_asset(file, mtime, size):
     return gzip.compress(file.read_bytes(), compresslevel=6, mtime=0)
@@ -86,9 +122,7 @@ function encounter(snapshot, previous, who, choice, now) {
 
 
 def encounter(pair,previous,who,choice):
-    ctx=play.quickjs.Context()
-    ctx.set_time_limit(.2)
-    ctx.eval(DUET_RULES)
+    ctx=play.engine(DUET_RULES,.2)
     return ctx.get('encounter')(json.dumps(pair),previous,who,json.dumps(choice),float(time.time_ns()//1_000_000))
 
 
@@ -100,15 +134,13 @@ class AppServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     device_cookie='capp_device'
 
-    def homepage(self, file):
-        return file.read_text(encoding='utf-8')
-
     def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False,mine=None):
         if code==200 and self.command in ('PUT','POST') and self.path in (
                 '/api/messages','/api/play','/api/status','/api/memory','/api/stickers/import','/api/stickers/upload',
                 '/api/calico','/api/calico/game'):
             changed(self.server,mine)
-        if self.path in ('/api/play','/api/changes') and code==200 and len(body)>1500:
+        if code==200 and len(body)>1500 and mime.startswith('application/json') and self.path.startswith(
+                ('/api/play','/api/changes','/api/memory','/api/messages','/api/calico')):
             vary=True
             if accepts_gzip(self.headers.get('Accept-Encoding','')):
                 body=gzip.compress(body,compresslevel=1);compressed=True
@@ -120,8 +152,10 @@ class Handler(BaseHTTPRequestHandler):
         if vary:self.send_header('Vary','Accept-Encoding')
         if compressed:self.send_header('Content-Encoding','gzip')
         url=urlsplit(self.path)
+        if code==200 and (url.path in FILES or url.path in STARTUP):
+            self.send_header('X-Capp-Version',deployment.VERSION)
         cache='private, no-store'
-        if etag and url.path in FILES:
+        if etag and (url.path in FILES or url.path in STARTUP):
             cache='no-cache'
             if not deployment.DEV and url.path not in ('/sw.js','/widget-script.js'):
                 if url.query=='v='+deployment.VERSION and url.path.endswith(('.js','.css')):
@@ -140,15 +174,20 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200,json.dumps(dict(version=deployment.VERSION,dev=deployment.DEV)).encode())
         if path=='/api/push':return notifications.request(self,False)
         if path=='/api/changes':
-            if not self.identity():return self.reply(401)
+            me=self.identity()
+            if not me:return self.reply(401)
             cursor=self.headers.get('X-Cursor')
             with self.server.signal:
                 self.server.signal.wait_for(lambda:self.server.cursor!=cursor,timeout=22)
                 update=dict(cursor=self.server.cursor,version=deployment.VERSION)
                 if self.server.mine_frame and self.headers.get('X-Mine-Updates')=='1':
                     update['mine']=self.server.mine_frame
+            # Take the cursor *before* reading. A write racing this snapshot
+            # then wakes the next poll, even if the client was backgrounded.
+            if self.headers.get('X-With-Status')=='1' and not ('mine' in update and update['mine']['previous']==cursor):
+                update['status']=self.snapshot(me)
             try:
-                return self.reply(200,json.dumps(update,separators=(',',':')).encode())
+                return self.reply(200,json.dumps(update,ensure_ascii=False,separators=(',',':')).encode())
             except (BrokenPipeError,ConnectionResetError):
                 return  # Backgrounding Safari cancels a pending wait.
         if path=='/api/pair':
@@ -161,12 +200,28 @@ class Handler(BaseHTTPRequestHandler):
         if path=='/api/play':return play.request(self,False)
         if path=='/api/status':return self.status(False)
         if path.startswith('/api/messages'):return self.messages(False)
+        if path=='/sw.js':
+            # Changing this response triggers the browser's normal worker update.
+            # Use the same public branding hook as the preview homepage.
+            script=self.public_text(FILES[path]).replace('__CAPP_VERSION__',deployment.VERSION)
+            etag='"'+hashlib.sha256(script.encode()).hexdigest()+'"'
+            if self.headers.get('If-None-Match')==etag:return self.reply(304,etag=etag)
+            return self.reply(200,script.encode(),'text/javascript; charset=utf-8',etag=etag)
+        if path in STARTUP:
+            sources=tuple((file,file.stat().st_mtime_ns) for file in STARTUP[path][2])
+            zipped=accepts_gzip(self.headers.get('Accept-Encoding',''))
+            data,etag=bundle(path,sources,zipped)
+            if self.headers.get('If-None-Match')==etag:return self.reply(304,etag=etag,vary=True,compressed=zipped)
+            mime='text/javascript' if path.endswith('.js') else 'text/css'
+            return self.reply(200,data,mime+'; charset=utf-8',etag=etag,compressed=zipped,vary=True)
         f=FILES.get(path)
         if not f or not f.is_file():return self.reply(404)
         if path == '/':
             # Pin every startup file to this release, even for an already-installed PWA.
-            html = re.sub(r'((?:src|href)="[\w-]+\.(?:js|css))"',
-                          rf'\1?v={deployment.VERSION}"', self.homepage(f))
+            html=self.public_text(f)
+            for block,tag,_ in STARTUP.values():
+                html=html.replace(block,tag)
+            html=re.sub(r'((?:src|href)="[\w-]+\.(?:js|css))"',rf'\1?v={deployment.VERSION}"',html)
             body=html.encode()
             zipped=accepts_gzip(self.headers.get('Accept-Encoding',''))
             return self.reply(200, gzip.compress(body) if zipped else body, 'text/html; charset=utf-8',compressed=zipped,vary=True)
@@ -180,6 +235,10 @@ class Handler(BaseHTTPRequestHandler):
         if f.suffix=='.webmanifest':mime='application/manifest+json'
         data=compressed_asset(f,stat.st_mtime_ns,stat.st_size) if zipped else f.read_bytes()
         self.reply(200,data,mime+'; charset=utf-8' if mime.startswith('text/') else mime,etag=etag,compressed=zipped,vary=vary)
+
+    def public_text(self,file):
+        return file.read_text(encoding='utf-8')
+
     def do_PUT(self):
         if self.path!='/api/status':return self.reply(404)
         self.status(True)
@@ -296,6 +355,10 @@ class Handler(BaseHTTPRequestHandler):
     def status(self,write):
         me=self.identity()
         if not me:return self.reply(401)
+        result=self.snapshot(me,write)
+        if result is not None:self.reply(200,json.dumps(result).encode())
+
+    def snapshot(self,me,write=False):
         choice=None
         new_action=False
         if write:
@@ -356,9 +419,9 @@ class Handler(BaseHTTPRequestHandler):
             incoming=db.execute('SELECT MAX(id) FROM messages WHERE sender=? AND recalled=0',('dog' if me=='cat' else 'cat',)).fetchone()[0]
         if write and new_action and 'position' not in data:
             notifications.notify(self.server,me,'status',action)
-        self.reply(200,json.dumps({'me':me,'playRev':play_rev,'incoming':incoming or 0,
-                                   'chat':summary,'readReleases':read,'mineAim':self.server.mine_aim,
-                                   'trails':self.server.trails.copy(),**pair}).encode())
+        return {'me':me,'playRev':play_rev,'incoming':incoming or 0,
+                'chat':summary,'readReleases':read,'mineAim':self.server.mine_aim,
+                'trails':self.server.trails.copy(),**pair}
     def log_message(self,*args):pass
 
 def changed(server,mine=None):

@@ -20,8 +20,8 @@ class PreviewHandler(server.Handler):
             return None
         return super().identity()
 
-    def homepage(self, file):
-        html = super().homepage(file).replace('我们的小窝', '小窝测试版')
+    def public_text(self, file):
+        html = super().public_text(file).replace('我们的小窝', '小窝测试版')
         return html.replace('</header>', '''</header>
 <div id="preview-bar" hidden>
   <span>测试数据独立保存</span>
@@ -31,7 +31,7 @@ class PreviewHandler(server.Handler):
     def do_GET(self):
         path = urlsplit(self.path).path
         mime = {'/manifest.webmanifest': 'application/manifest+json',
-                '/sw.js': 'text/javascript', '/offline.html': 'text/html'}.get(path)
+                '/offline.html': 'text/html'}.get(path)
         if not mime:
             return super().do_GET()
         text = server.FILES[path].read_text(encoding='utf-8').replace('我们的小窝', '小窝测试版')

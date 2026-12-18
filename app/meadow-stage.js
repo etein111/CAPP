@@ -21,6 +21,10 @@ function meadowStage(api){
   }
   function cover(k){
     const src=k<4?images.outdoors:images.workshops;
+    if(!src){
+      c.fillStyle=['#c5e298','#c5e298','#bbdf95','#95d6df','#ffdfa8','#eec592','#f7eba7','#ffc9b7'][k];
+      c.fillRect(0,0,800,280);return;
+    }
     const cut=k<4?[2,315,630,943,1254]:[2,322,629,943,1254];
     const y=cut[k%4],h=cut[k%4+1]-y-5,w=h*800/280;
     c.drawImage(src,k===3?0:(src.width-w)/2,y,w,h,0,0,800,280);
@@ -30,13 +34,15 @@ function meadowStage(api){
     }
   }
   function progress(label,fraction,right){
-    meter.hidden=false;caption.textContent=label;counter.textContent=right;
-    bar.value=fraction;bar.setAttribute('aria-label',label);
+    if(meter.hidden)meter.hidden=false;
+    if(caption.textContent!==label){caption.textContent=label;bar.setAttribute('aria-label',label);}
+    if(counter.textContent!==right)counter.textContent=right;
+    if(bar.value!==fraction)bar.value=fraction;
   }
   function frame(clock){
     if(root.hidden||!root.isConnected)return;
     raf=requestAnimationFrame(frame);
-    if(document.hidden||clock-stamp<(reduce?95:39))return;stamp=clock;
+    if(document.hidden||clock-stamp<(reduce?95:39)||api.covered())return;stamp=clock;
     const t=reduce?0:clock,now=api.now(),w=api.world(),j=current;
     const p=j?Math.min(1,Math.max(0,(clock-j.start)/j.ms)):0;
     const beat=reduce?0:Math.sin(p*6*Math.PI),lift=Math.abs(beat);
@@ -159,11 +165,12 @@ function meadowStage(api){
     else if(scene==='wood'){
       const left=Math.max(0,w.wood[api.me]-now);
       progress(left?'树枝再生中':'木材已备好',1-left/90000,left?api.remaining(w.wood[api.me]):'拾取需 2.4 秒');
-    }else meter.hidden=true;
+    }else if(!meter.hidden)meter.hidden=true;
   }
   function set(k,i){
     if(scene!==k||index!==i)prize=null;
     scene=k;index=i;background=landscapes[k];root.hidden=background===undefined;
+    if(!root.hidden)Meadow.sheet(background<4?'outdoors':'workshops').catch(()=>{});
     cancelAnimationFrame(raf);stamp=-1000;if(!root.hidden)frame(performance.now());
   }
   return {root,set,start(j){current=j;prize=null;},finish(img){current=null;if(img)prize={img,at:performance.now()};},

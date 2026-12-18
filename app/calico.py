@@ -330,8 +330,7 @@ def games(db,role,cmd):
         if not raw and not action:
             rooms[room]=dict(rev=rev,game=None)
             continue
-        ctx=play.quickjs.Context();ctx.set_memory_limit(24*1024*1024);ctx.set_time_limit(.6)
-        ctx.eval(BOT_RULES)
+        ctx=play.engine(BOT_RULES,.6)
         state=json.loads(ctx.get('calicoPlay')(raw,role,room,json.dumps(action,allow_nan=False)))
         if 'error' in state:raise ValueError
         if action:

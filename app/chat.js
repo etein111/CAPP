@@ -239,9 +239,10 @@ function mountChat(token) {
     }
   }
   function receipts(){
-    for(const el of log.querySelectorAll('[data-receipt]')){
-      const read=Number(el.dataset.receipt)<=summary.peerSeen;
-      el.textContent=read?'已读':'未读';el.classList.toggle('read',read);
+    for(const el of log.querySelectorAll('[data-receipt]:not(.read)')){
+      if(Number(el.dataset.receipt)<=summary.peerSeen){
+        el.textContent='已读';el.classList.add('read');
+      }
     }
   }
   async function syncRecalls(){
@@ -277,7 +278,7 @@ function mountChat(token) {
     if(!data)return;
     if(summary&&(data.latest<summary.latest||data.revision<summary.revision||data.seen<summary.seen||data.peerSeen<summary.peerSeen))return;
     const old=summary;summary=data;
-    if(data.talk)window.dispatchEvent(new CustomEvent('station-talk',{detail:data.talk}));
+    if(data.talk&&JSON.stringify(data.talk)!==JSON.stringify(old?.talk))window.dispatchEvent(new CustomEvent('station-talk',{detail:data.talk}));
     if(token&&(!old||old.latest!==data.latest||old.revision!==data.revision)){
       if(!old||old.revision!==data.revision)clearWarm();
       else {warm=null;clearTimeout(warmTimer);}
@@ -297,7 +298,7 @@ function mountChat(token) {
     if(!old||old.peerSeen!==data.peerSeen)receipts();
     if(!old&&!chat.open)revision=data.revision;
     syncRecalls();
-    if(chat.open&&data.latest>(last?.id||0))refresh();
+    if(chat.open&&!saving&&data.latest>(last?.id||0))refresh();
   }
   async function localSummary(){
     const role=me;
@@ -506,6 +507,8 @@ function mountChat(token) {
       action.onclick=()=>menu(item);node.append(action);
       if(item.sender===me){
         const state=document.createElement('small');state.dataset.receipt=item.id;
+        const read=item.id<=summary?.peerSeen;
+        state.textContent=read?'已读':'未读';state.classList.toggle('read',read);
         const avatar=document.createElement('div');avatar.className='chat-author';img.replaceWith(avatar);avatar.append(img,state);
       }
       let press;
@@ -535,7 +538,6 @@ function mountChat(token) {
       if (!prepend) last = items[items.length-1];
     }
     q('.chat-empty').hidden = !!last;
-    if(summary)receipts();
   }
   async function refresh(goDown=false) {
     if (!chat.open || document.hidden) return;
@@ -606,7 +608,7 @@ function mountChat(token) {
     }
   }
   function toggleFaces(show) {
-    const end = nearEnd();
+    const end = chat.open&&nearEnd();
     tray.hidden = !show; faces.setAttribute('aria-expanded',String(show));
     if (show){input.blur();stickers?.open()}
     showFacesInDraft();
@@ -783,11 +785,19 @@ function mountChat(token) {
     const {sender,payload}=message;
     saving=true;updateSend();
     try{
-      await store.send(sender,payload);
+      const saved=await store.send(sender,payload);
       if(!token)localSummary();
       if(me===sender){
         if(failedMessage===message)setRetry(null);
-        warm=null;bottom();void refresh(true);
+        warm=null;
+        // The server returns the committed row. Only append across a known
+        // contiguous boundary; concurrent messages and bot cards need history.
+        if(token&&chat.open&&!reading&&!document.hidden&&saved?.id===(last?.id||0)+1&&
+            !payload.replyTo&&!/[@＠]/.test(payload.text)){
+          renderPage([saved],false);memory.incoming(last.id);
+        }
+        bottom();
+        if(!token||!last||saved.id>last.id)void refresh(true);
       }
     }catch{
       if(me!==sender)return;
@@ -802,7 +812,10 @@ function mountChat(token) {
       if(mentionsBot(input.value))setWeb(!!payload.webSearch);
       clientId=payload.clientId;
       error('没有发出去，内容已保留，请再试一次。');
-    }finally{saving=false;updateSend();}
+    }finally{
+      saving=false;updateSend();
+      if(!reading&&summary?.latest>(last?.id||0))void refresh();
+    }
   }
   retryButton.onclick=()=>{if(failedMessage&&!saving&&!preparing)deliver(failedMessage);};
   dismiss.onclick=()=>{if(!saving)setRetry(null);};
