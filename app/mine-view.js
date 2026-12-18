@@ -3,6 +3,16 @@ const MineView=(()=>{
   const {el,button,line}=Tables,{ores,layers,shop,limit,origin}=Mine;
   const [ox,oy]=origin;
   const manualKey='capp.mine.manual';
+  // Use the press, not the click generated after lift-off. Preserve keyboard
+  // and accessibility clicks. A scroll across the playfield is not a shot.
+  function control(text,action,cls,disabled=false){
+    const n=button(text,e=>{if(!window.PointerEvent||!e.detail)action();},cls,disabled);
+    const event=cls==='mn-scene'?'pointerup':'pointerdown';
+    n.addEventListener(event,e=>{
+      if(!n.disabled&&e.isPrimary&&e.button===0)action();
+    });
+    return n;
+  }
   // Each quadrant is a complete character, including ears, lamp and workwear.
   function syncCrew(area,pair){
     const poses={tusong:'0% 0%',pig:'100% 0%',cat:'0% 100%',samoyed:'100% 100%'};
@@ -29,7 +39,11 @@ const MineView=(()=>{
     n.style.backgroundPosition=`${k%4*100/3}% ${Math.floor(k/4)*100/3}%`;return n;
   }
   function badge(w){return icon(w.targets[1],'mn-creature mn-badge');}
-  function place(n,x,y){n.style.left=x/4+'%';n.style.top=y/5+'%';}
+  function place(n,x,y,scale=1){
+    if(n.classList.contains('mn-spark')){n.style.left=x/4+'%';n.style.top=y/5+'%';return;}
+    // 400 x 500 world, 4:5 container. Keep moving sprites off the layout path.
+    n.style.transform=`translate3d(${x/4}cqw,${y/4}cqw,0) translate(-50%,-50%) scale(${scale})`;
+  }
   function treasure(g,k,cls=''){
     if(k>=10)return icon(k,'mn-creature '+cls);
     const art=g.world&&MineScenes.treasure(Mine.world(g).id,k);
@@ -59,13 +73,17 @@ const MineView=(()=>{
       winch.remove();svg.classList.add('mn-reel-'+player);
       rope.children[1].setAttribute('stroke',player?'#7bf4ff':'#ffac4e');
     }
+    let rotation,length,guideEnd,grip,color;
     return (angle,len,reach,closed,tool)=>{
-      arm.setAttribute('transform',`rotate(${-angle})`);
-      guide.setAttribute('d',reach?`M0 ${len+11}V${reach}`:'');
-      claw.setAttribute('transform',`translate(0 ${len})`);
-      claw.setAttribute('fill',({0:'#56edb0',1:'#5edcef',5:'#fff16a'})[tool]||(player?'#67efff':'#ffb94b'));
-      for(const path of rope.children)path.setAttribute('d',`M0 0V${len-10}`);
-      for(const i of [0,1])claw.children[i].setAttribute('transform',`rotate(${(i?1:-1)*(closed?22:-8)} 0 -8)`);
+      if(angle!==rotation)arm.setAttribute('transform',`rotate(${-angle})`);
+      if(reach!==guideEnd||reach&&len!==length)guide.setAttribute('d',reach?`M0 ${len+11}V${reach}`:'');
+      if(len!==length){
+        claw.setAttribute('transform',`translate(0 ${len})`);
+        for(const path of rope.children)path.setAttribute('d',`M0 0V${len-10}`);
+      }
+      if(tool!==color)claw.setAttribute('fill',({0:'#56edb0',1:'#5edcef',5:'#fff16a'})[tool]||(player?'#67efff':'#ffb94b'));
+      if(closed!==grip)for(const i of [0,1])claw.children[i].setAttribute('transform',`rotate(${(i?1:-1)*(closed?22:-8)} 0 -8)`);
+      rotation=angle;length=len;guideEnd=reach;grip=closed;color=tool;
     };
   }
   function report(g,last,names){
@@ -160,7 +178,7 @@ const MineView=(()=>{
     }
     const head=el('div','mn-head'),clock=el('b','mn-clock'),bar=el('div','mn-track'),progress=el('i');
     head.append(el('strong','',zone.name),clock,el('strong','','不限钩数'));bar.append(progress);
-    const board=el('div','mn-board mn-rush'),scene=button('',fire,'mn-scene');
+    const board=el('div','mn-board mn-rush'),scene=control('',fire,'mn-scene');
     scene.setAttribute('aria-label','按当前方向出钩');board.dataset.zone=zone.id;
     if(zone.id!=='valley')scene.append(MineScenes.scene(zone.id,g.round));
     scene.append(miner(0),miner(1));
@@ -181,9 +199,9 @@ const MineView=(()=>{
       pad.append(button(g.ready[me]?'等待搭档准备':'我准备好了',()=>move('ready'),'a-primary mn-ready',g.ready[me]),info,
         line('每人自带一瓶闪电、一瓶冰雪。闪电可以解冻并加速，冰雪能让对手暂停回收。'));return;
     }
-    const tools=el('div','mn-tools'),launch=button('出钩',fire,'mn-cast');
+    const tools=el('div','mn-tools'),launch=control('出钩',fire,'mn-cast');
     const items=['加速','冰冻'].map((title,i)=>{
-      const node=button('',()=>use(i),'mn-tool'),label=el('span','',title);
+      const node=control('',()=>use(i),'mn-tool'),label=el('span','',title);
       node.append(treasure(g,i+18),label);tools.append(node);return {node,label,title};
     });
     const tracker=line(targetStatus(g,me));
@@ -194,26 +212,72 @@ const MineView=(()=>{
         el('span','',`中距离约 ${(Mine.reelTime(k,200)/1000).toFixed(1)} 秒`));book.append(row);
     }
     pad.append(book);
-    let busy=false,stamp=0,angle=0,retry=0;
+    let confirmed=g,stamp=0,angle=0,retry=0,finishing=false;
+    // Only one write at a time. Another tap can still freeze the other
+    // reel while the first cast/boost is on the wire. Never predict balances.
+    const queue=[];
+    function project(){
+      g={...confirmed,hooks:confirmed.hooks.slice()};
+      for(const cmd of queue){
+        const {p,action,at}=cmd,h=g.hooks[p];
+        if(action==='cast')g.hooks[p]=cmd.shot;
+        else if(h?.id===cmd.target&&h.rock&&at<h.end){
+          g.hooks[p]=Mine.withTool(h,action==='ice',Math.max(at,h.contact));
+        }
+      }
+    }
     ctx.draft.refresh=next=>{
       if(!pad.isConnected)return false;
-      g=next;set(tracker,targetStatus(g,me));return true;
+      confirmed=next;project();set(tracker,targetStatus(confirmed,me));return true;
     };
-    async function send(data){
-      if(busy)return;
-      busy=true;try{await move(data);}finally{busy=false;}
+    async function enqueue(cmd){
+      queue.push(cmd);project();
+      if(queue.length>1)return;
+      while(queue.length&&pad.isConnected){
+        const {action,p,target,shot,stamp:tap}=queue[0],seq=confirmed.seq[me];
+        const h=confirmed.hooks[p];
+        // A tap made on a projected catch belongs to that catch only. A
+        // crossing cast may have taken it, or the target may have landed.
+        if(!shot&&(!h?.rock||h.id!==target||ctx.now()>=h.end)){
+          queue.shift();project();continue;
+        }
+        const ok=await move(shot?['cast',seq,shot.angle,tap]:[action,seq,target]);
+        if(!pad.isConnected)return;
+        if(!ok||confirmed.seq[me]!==seq+1){
+          queue.length=0;project();set(info,'已按最新进度恢复，请再试一次。');return;
+        }
+        if(shot){
+          const real=confirmed.hooks[me];
+          if(real&&real.rock?.id===shot.rock?.id){
+            if(reels[me].id===shot.id)reels[me].id=real.id;
+            for(const next of queue)if(next.target===shot.id)next.target=real.id;
+          }
+        }
+        queue.shift();project();
+      }
     }
-    function fire(){if(!launch.disabled)send(['cast',g.seq[me],angle,stamp]);}
-    function use(i){const h=g.hooks[i?other:me];if(h)send([i?'ice':'boost',g.seq[me],h.id]);}
+    function fire(){
+      if(launch.disabled||queue.some(c=>c.p===me)||g.hooks[me]?.end>ctx.now())return;
+      const at=ctx.now(),shot=Mine.shot(g,me,angle,stamp,at);
+      shot.id=-1;shot.events=[];
+      enqueue({action:'cast',p:me,shot,stamp});
+    }
+    function use(i){
+      const p=i?other:me,h=g.hooks[p],at=ctx.now(),action=i?'ice':'boost';
+      if(items[i].node.disabled||!h?.rock||at>=h.end||queue.some(c=>c.action===action))return;
+      enqueue({action,p,target:h.id,at});
+    }
     function tag(text,x,y){
       const n=el('span','mn-spark',text);place(n,Math.min(330,Math.max(70,x)),y);scene.append(n);setTimeout(()=>n.remove(),850);
     }
     function paintReel(p,now,tick){
       const reel=reels[p],h=g.hooks[p],mine=p===me;
-      const {score}=Mine.balance(g,p,now),side=mine?'你':names[p];
+      const {score}=Mine.balance(confirmed,p,now),side=mine?'你':names[p];
       set(reel.score,`${score} 分`);
-      if(h&&reel.id!==h.id){
-        reel.cargo?.remove();reel.id=h.id;reel.contact=false;reel.home=false;reel.frozen=false;
+      if(!h){reel.cargo?.remove();reel.cargo=null;reel.id=null;}
+      if(h&&(reel.id!==h.id||reel.home&&now<h.end)){
+        reel.cargo?.remove();reel.cargo=null;reel.id=h.id;reel.contact=false;reel.home=false;reel.frozen=false;
+        reel.down=reel.pull=0;reel.lastFrame=now;reel.fast=false;
         if(now<h.contact)sound.effect('slide');
         if(h.rock){
           reel.cargo=ore(g,h.rock,false);reel.cargo.classList.add('mn-cargo');scene.append(reel.cargo);
@@ -229,10 +293,11 @@ const MineView=(()=>{
             board.classList.add('mn-miss');setTimeout(()=>board.classList.remove('mn-miss'),350);
           }
           const what=h.rock?Mine.label(g,k):h.lost?'慢了一步':'空钩';
-          tag(what,h.x,h.y);set(info,[side,what,...h.events,h.rock?`收回得 ${h.points} 分`:''].filter(Boolean).join(' · '));
+          tag(what,h.x,h.y);set(info,[side,what,...h.events,h.rock&&h.points?`收回得 ${h.points} 分`:''].filter(Boolean).join(' · '));
         }
       }
-      if(!h||now>=h.end){
+      const projected=h&&h!==confirmed.hooks[p];
+      if(!h||!projected&&now>=h.end){
         if(h&&!reel.home){
           reel.home=true;reel.cargo?.remove();reel.cargo=null;
           if(h.rock&&now-h.end<350){
@@ -250,46 +315,60 @@ const MineView=(()=>{
       }
       if(reel.frozen&&!frozen){
         sound.effect('reveal');set(info,side+(fast?'已解冻，正在加速回收':'已解冻，继续回收'));
+      }else if(fast&&!reel.fast){
+        sound.effect('reveal');set(info,side+'正在加速回收！');
       }
-      reel.frozen=frozen;
+      reel.frozen=frozen;reel.fast=fast;
       reel.status.classList.toggle('icy',!!frozen);reel.status.classList.toggle('turbo',!!fast);
-      const fraction=Mine.progress(h,now),down=Math.min(1,(now-h.start)/(h.contact-h.start));
+      // An acknowledgement may move a deadline later. Spread the remaining
+      // distance over the remaining time instead of pausing or rewinding.
+      const dt=Math.max(0,now-reel.lastFrame);reel.lastFrame=now;
+      const advance=(value,until)=>until<=now?1:value+(1-value)*dt/(until-now+dt);
+      const down=reel.down=Math.min(1,Math.max(advance(reel.down,h.contact),(now-h.start)/(h.contact-h.start)));
+      const pull=now<=h.resume?reel.pull:advance(reel.pull,h.end);
+      const fraction=reel.pull=Math.min(projected ? .96 : 1,Math.max(pull,Mine.progress(h,now)));
       const len=37+(h.length-37)*(down-fraction);
-      reel.paint(h.angle,len,0,now>=h.contact,-1);
+      reel.paint(h.angle,len,0,reel.contact,-1);
       if(h.rock){
         const [x,y]=Mine.port(p);place(reel.cargo,h.rock.x+(x-h.rock.x)*fraction,h.rock.y+(y+37-h.rock.y)*fraction);
         reel.cargo.classList.toggle('icy',!!frozen);reel.cargo.classList.toggle('turbo',!!fast);
       }
-      const left=((frozen?h.resume-now:h.end-now)/1000).toFixed(1);
-      set(reel.status,(frozen?'冰封 ':fast?'加速 ':now<h.contact?'出钩 ':h.rock?'回收 ':'空钩 ')+left+'s');
+      const left=(Math.max(0,(frozen?h.resume:h.end)-now)/1000).toFixed(1);
+      set(reel.status,(frozen?'冰封 ':fast?'加速 ':!reel.contact?'出钩 ':h.rock?'回收 ':'空钩 ')+left+'s');
     }
     function frame(){
       if(!pad.isConnected||pad.closest('[hidden]'))return;
       const now=stamp=ctx.now(),tick=Mine.elapsed(g,now),left=g.endsAt-now,live=now>=g.resumeAt&&left>0;
       set(clock,`${Math.min(g.depth,Math.max(0,left/1000)).toFixed(1)} 秒`);
-      clock.classList.toggle('urgent',left<=10000);progress.style.width=Math.max(0,Math.min(100,left/(10*g.depth)))+'%';
-      countdown.hidden=live;
+      clock.classList.toggle('urgent',left<=10000);progress.style.transform=`scaleX(${Math.max(0,Math.min(1,left/(1000*g.depth)))})`;
+      if(countdown.hidden!==live)countdown.hidden=live;
       if(!live)set(countdown,left<=0?'时间到 · 结算中':String(Math.ceil((g.resumeAt-now)/1000)));
       if(left<=0){
         scene.disabled=launch.disabled=true;for(const {node} of items)node.disabled=true;
-        if(now>g.endsAt+80+me*450&&now>retry){retry=now+1800;send('finish');}
+        if(!finishing&&!queue.length&&now>g.endsAt+80+me*450&&now>retry){
+          retry=now+1800;finishing=true;move('finish').finally(()=>{finishing=false;});
+        }
         requestAnimationFrame(frame);return;
       }
       g.rocks.forEach((r,i)=>{
-        const n=nodes[i];n.hidden=r.until>now;
-        if(n.hidden||!r.fly)return;
+        const n=nodes[i],hide=r.until>now||g.hooks[me]?.id===-1&&g.hooks[me].rock?.id===r.id;
+        if(n.hidden!==hide)n.hidden=hide;
+        if(hide||!r.fly)return;
         const pos=Mine.position(r,tick);place(n,pos.x,pos.y);n.classList.toggle('mn-left',pos.left&&(r.k<15||r.k>=20));
         n.classList.toggle('mn-gate',r.k>=15&&r.k<=17&&Mine.inGate(pos));
       });
       for(const p of players)paintReel(p,now,tick);
-      const own=g.hooks[me],pulling=own&&own.end>now;
-      scene.disabled=launch.disabled=busy||!live||!!pulling;
+      const own=g.hooks[me],pulling=own&&(own.end>now||own!==confirmed.hooks[me]);
+      const disabled=!live||!!pulling;
+      if(scene.disabled!==disabled)scene.disabled=launch.disabled=disabled;
       set(launch,!live?'倒数中':pulling?reels[me].status.textContent:'出钩');
-      const {pack}=Mine.balance(g,me,now);
+      const {pack}=Mine.balance(confirmed,me,now);
       items.forEach(({node,label,title},i)=>{
         const h=g.hooks[i?other:me];
-        node.disabled=busy||!live||!pack[i]||!h?.rock||now<h.contact||now>=h.end||!!(i?h.iced:h.boosted);
-        set(label,(!i&&reels[me].frozen?'解冻':title)+' ×'+pack[i]);
+        const using=queue.some(c=>c.action===(i?'ice':'boost'));
+        const disabled=using||!live||!pack[i]||!h?.rock||now<h.contact||now>=h.end||!!(i?h.iced:h.boosted);
+        if(node.disabled!==disabled)node.disabled=disabled;
+        set(label,(!i&&reels[me].frozen?'解冻':title)+' ×'+Math.max(0,pack[i]-Number(using)));
       });
       requestAnimationFrame(frame);
     }
@@ -326,7 +405,7 @@ const MineView=(()=>{
     if(reduce&&last&&previous&&last.id!==previous.casts&&!last.taken.length)vibrate();
     if(!replay && g.phase!=='dig'){finish();return;}
     const board=el('div','mn-board');board.dataset.layer=g.round;board.dataset.zone=g.world?zone.id:'valley';
-    const scene=button('',fire,'mn-scene',!playable||g.phase!=='dig');
+    const scene=control('',fire,'mn-scene',!playable||g.phase!=='dig');
     scene.setAttribute('aria-label',title+' · 按当前角度出钩');
     if(board.dataset.zone!=='valley')scene.append(MineScenes.scene(zone.id,g.round));
     const movers=[];
@@ -391,19 +470,39 @@ const MineView=(()=>{
     async function fire(){
       if(!playable||busy||g.phase!=='dig')return;
       busy=true;pad.inert=true;
+      cancelAnimationFrame(frame);
+      const before=feedback.textContent;
+      if(!reduce&&!ctx.offline){
+        const tick=Mine.elapsed(g,stamp);
+        const {length}=Mine.trace(g.rocks.map(r=>Mine.position(r,tick)),angle,tool);
+        const {down}=Mine.timing({length,motor:bag[2]});
+        const start=performance.now();
+        draft.lead=receipt=>pad.isConnected&&receipt.p===g.turn&&receipt.angle===angle&&receipt.tool===tool
+          ? Math.min(down,Math.max(1,performance.now()-start)):0;
+        board.classList.add('mn-moving');feedback.textContent='正在出钩…';ctx.sound.effect('slide');
+        function extend(now){
+          if(!pad.isConnected)return;
+          const t=Math.max(0,now-start);
+          rigAt(angle,40+(length-40)*Math.min(1,t/down),0,t>=down,tool);
+          if(t<down)frame=requestAnimationFrame(extend);
+        }
+        extend(start);
+      }
       // Send the last painted frame, never a target ID or a client score.
-      if(!await move([angle,tool,stamp]) && pad.isConnected)aim();
+      const ok=await move([angle,tool,stamp]);
+      delete draft.lead;
+      if(!ok&&pad.isConnected){feedback.textContent=before;aim();}
     }
     for(const i of Mine.hooks){
       const count=bag[i]||0;
-      const b=button('',()=>{
+      const b=control('',()=>{
         tool=tool===i?-1:i;draft.tool=tool;buttons.forEach((node,j)=>node.setAttribute('aria-pressed',String(Mine.hooks[j]===tool)));display();
         feedback.textContent=tool===-1?'普通抓钩':Mine.describe(g,shop[tool][4])+' · 本钩生效';
       },'mn-tool',!playable||!bag[i]);
       b.setAttribute('aria-label',shop[i][0]+'，剩余 '+count);b.setAttribute('aria-pressed',String(tool===i));
       b.append(icon(shop[i][1]),el('span','',shop[i][0].slice(0,2)+count));buttons.push(b);tools.append(b);
     }
-    const launch=button(playable?'出钩':'等待中',fire,'mn-cast',!playable);
+    const launch=control(playable?'出钩':'等待中',fire,'mn-cast',!playable);
     tools.append(launch,toggle);pad.append(slider,tools,feedback);
     pad.append(orderView(g));
     if(g.round>1)pad.append(line(Mine.describe(g,Mine.traits[g.round-1])));
@@ -422,7 +521,7 @@ const MineView=(()=>{
     const {down,up,total:duration}=Mine.timing(last);
     const dx=(last.x-ox)/last.length,dy=(last.y-oy)/last.length;
     feedback.textContent=`${names[last.p]}正在出钩…`;
-    const started=performance.now();
+    const started=performance.now()-(ctx.lead||0);
     function animate(now){
       if(!pad.isConnected)return;
       const t=Math.max(0,now-started),pull=Math.min(1,Math.max(0,(t-down-120)/up));
@@ -445,8 +544,7 @@ const MineView=(()=>{
       }
       if(t>=down)last.taken.forEach((r,i)=>{
         const gather=Math.min(1,(t-down)/160),offset=i?12:0;
-        place(cargo[i],r.x+(ox+dx*(len+10)+offset-r.x)*gather,r.y+(oy+dy*(len+10)+offset-r.y)*gather);
-        cargo[i].style.transform=`translate(-50%,-50%) scale(${1-.4*pull})`;
+        place(cargo[i],r.x+(ox+dx*(len+10)+offset-r.x)*gather,r.y+(oy+dy*(len+10)+offset-r.y)*gather,1-.4*pull);
       });
       if(t<duration){requestAnimationFrame(animate);return;}
       update(g);ctx.onLand();if(!pad.isConnected)return;lock.textContent=g.key?'已解锁':'找钥匙';
@@ -458,6 +556,7 @@ const MineView=(()=>{
       }
       if(g.phase==='dig')aim();else setTimeout(()=>{finish();pad.inert=false;},550);
     }
+    rigAt(last.angle,40+(last.length-40)*Math.min(1,(ctx.lead||0)/down),0,ctx.lead>=down,last.tool);
     requestAnimationFrame(animate);
   }
   return {draw,animating,miner,syncCrew,badge};

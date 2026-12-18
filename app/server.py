@@ -96,11 +96,15 @@ class AppServer(ThreadingHTTPServer):
     request_queue_size = 256
 
 class Handler(BaseHTTPRequestHandler):
-    def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False):
+    def reply(self,code,body=b'',mime='application/json; charset=utf-8',*,cookie=None,etag=None,compressed=False,vary=False,mine=None):
         if code==200 and self.command in ('PUT','POST') and self.path in (
                 '/api/messages','/api/play','/api/status','/api/memory','/api/stickers/import','/api/stickers/upload',
                 '/api/calico','/api/calico/game'):
-            changed(self.server)
+            changed(self.server,mine)
+        if self.path in ('/api/play','/api/changes') and code==200 and len(body)>1500:
+            vary=True
+            if accepts_gzip(self.headers.get('Accept-Encoding','')):
+                body=gzip.compress(body,compresslevel=1);compressed=True
         self.send_response(code);self.send_header('Content-Type',mime)
         if self.path=='/api/play':self.send_header('X-Play-Time',str(time.time_ns()//1_000_000))
         if code!=304:self.send_header('Content-Length',str(len(body)))
@@ -133,9 +137,11 @@ class Handler(BaseHTTPRequestHandler):
             cursor=self.headers.get('X-Cursor')
             with self.server.signal:
                 self.server.signal.wait_for(lambda:self.server.cursor!=cursor,timeout=22)
-                current=self.server.cursor
+                update=dict(cursor=self.server.cursor,version=deployment.VERSION)
+                if self.server.mine_frame and self.headers.get('X-Mine-Updates')=='1':
+                    update['mine']=self.server.mine_frame
             try:
-                return self.reply(200,json.dumps(dict(cursor=current,version=deployment.VERSION)).encode())
+                return self.reply(200,json.dumps(update,separators=(',',':')).encode())
             except (BrokenPipeError,ConnectionResetError):
                 return  # Backgrounding Safari cancels a pending wait.
         if path=='/api/pair':
@@ -326,8 +332,9 @@ class Handler(BaseHTTPRequestHandler):
                                    'chat':summary,'readReleases':read,'mineAim':self.server.mine_aim,**pair}).encode())
     def log_message(self,*args):pass
 
-def changed(server):
+def changed(server,mine=None):
     with server.signal:
+        server.mine_frame=dict(mine,previous=server.cursor) if mine else None
         server.cursor=secrets.token_hex(8)
         server.signal.notify_all()
 
@@ -338,6 +345,7 @@ def create(host,port,dbfile,*,managed=False):
     server.push_slots=threading.BoundedSemaphore(3)
     server.activities={pose.split('-')[1] for poses in POSES.values() for pose in poses}
     server.mine_aim=None
+    server.mine_frame=None
     server.signal=threading.Condition()
     server.cursor=secrets.token_hex(8)
     server.memory_lock=threading.Lock()

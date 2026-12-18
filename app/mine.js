@@ -284,6 +284,20 @@ const Mine=(()=>{
     }
     return {score,pack};
   }
+  // The phone can project the trajectory, never the reservation or the award.
+  function shot(g,p,angle,at,start){
+    const tick=elapsed(g,at);
+    const rocks=g.rocks.filter(r=>!r.until||r.until<=at||r.claimed>=at).map(r=>position(r,tick));
+    const {hit,x,y,length}=trace(rocks,angle,-1,port(p));
+    const lost=hit?.until>start,rock=lost?null:hit;
+    const contact=start+Math.round(215+length*.85),resume=contact+90;
+    return {angle,length,rock,x,y,lost,start,contact,resume,base:0,end:resume+reelTime(rock?.k,length)};
+  }
+  function withTool(h,ice,now){
+    const remaining=h.end-Math.max(now,h.resume),resume=now+(ice?1800:0);
+    return {...h,base:progress(h,now),resume,end:resume+(ice?remaining:Math.ceil(remaining*.35)),
+      [ice?'iced':'boosted']:true};
+  }
   function sprintMove(g,p,v,check){
     const now=Date.now();
     if(g.phase==='ready'){
@@ -312,18 +326,15 @@ const Mine=(()=>{
       const angle=value;
       check(!own||own.end<=now,'钩爪还在回收。');
       check(Number.isInteger(angle)&&Math.abs(angle)<=limit&&Number.isSafeInteger(stamp)&&stamp>=now-1500&&stamp<=now+200,'请重新瞄准。');
-      const at=Math.max(g.resumeAt,Math.min(stamp,now)),tick=elapsed(g,at);
-      const rocks=g.rocks.filter(r=>!r.until||r.until<=at||r.claimed>=at).map(r=>position(r,tick));
-      const {hit,x,y,length}=trace(rocks,angle,-1,port(p));
-      const lost=hit?.until>now,rock=lost?null:hit,k=rock?.k;
+      const hook=shot(g,p,angle,Math.max(g.resumeAt,Math.min(stamp,now)),now);
+      const {rock}=hook,k=rock?.k;
       // A target is reserved exactly once; a crossing cast cannot pierce it.
       if(rock){
         const source=g.rocks.find(r=>r.id===rock.id);
         source.claimed=now;source.until=now+(k>=18?14000:9000);
       }
       const events=[],points=(rock?ores[k][1]:0)+worldBonus(g,p,rock?[rock]:[],events);
-      const contact=now+Math.round(215+length*.85),resume=contact+90;
-      g.hooks[p]={id:++g.casts,angle,length,rock,x,y,lost,points,events,start:now,contact,resume,base:0,end:resume+reelTime(k,length)};
+      g.hooks[p]={...hook,id:++g.casts,points,events};
     }else{
       const ice=action==='ice',i=Number(ice),h=g.hooks[ice?1-p:p];
       check(ice||action==='boost');
@@ -331,10 +342,7 @@ const Mine=(()=>{
       check(g.packs[p][i]>0,'先抓取场景中的道具。');
       check(ice?!h.iced:!h.boosted,'每钩同一道具只能使用一次。');
       // Keep the in-flight position continuous across both freeze and thaw.
-      const remaining=h.end-Math.max(now,h.resume);
-      h.base=progress(h,now);h.resume=now+(ice?1800:0);
-      h.end=h.resume+(ice?remaining:Math.ceil(remaining*.35));
-      if(ice)h.iced=true;else h.boosted=true;
+      g.hooks[ice?1-p:p]=withTool(h,ice,now);
       g.packs[p][i]--;
     }
     g.seq[p]++;
@@ -363,5 +371,5 @@ const Mine=(()=>{
       cast(g,p,angle,tool,at);
     }
   };}
-  return {game,port,progress,balance,reelTime,ores,layers,traits,worlds,world,label,describe,targets,title,goal,inGate,position,elapsed,swing,shop,hooks,orders,stock,trace,timing,limit,origin};
+  return {game,port,progress,balance,reelTime,shot,withTool,ores,layers,traits,worlds,world,label,describe,targets,title,goal,inGate,position,elapsed,swing,shop,hooks,orders,stock,trace,timing,limit,origin};
 })();
