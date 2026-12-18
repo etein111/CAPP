@@ -33,6 +33,11 @@ test('only chat sets badges; status, chat and games open their own destinations'
   self.clients.matchAll=async()=>[{async focus(){},postMessage:id=>visits.push(id)}];
   await tap(0);await tap(1);await tap(2);
   assert.deepEqual(visits,['/?app=1#chat','/?app=1#invite','/?app=1#status','open-chat','open-invite','open-status']);
+  await fire('push',{data:{json:()=>({kind:'morning'})}});
+  assert.deepEqual(badges,[3]);assert.match(notifications[3].body,/昨天的故事/);
+  await tap(3);assert.equal(visits.at(-1),'open-morning');
+  self.clients.matchAll=async()=>[];
+  await tap(3);assert.equal(visits.at(-1),'/?app=1#morning');
   delete self.navigator.setAppBadge;
   await fire('push',{data:{json:()=>JSON.parse('chat')}});
   assert.match(notifications.at(-1).body,/未读消息/);

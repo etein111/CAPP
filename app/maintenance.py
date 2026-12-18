@@ -7,6 +7,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import threading
+import time
 
 import deployment
 
@@ -45,7 +46,7 @@ def snapshot(dbfile, upgrade=False, day=None):
     return dest
 
 
-def start(server, hourly):
+def start(server, hourly, morning=None):
     stop = threading.Event()
 
     def work():
@@ -57,6 +58,17 @@ def start(server, hourly):
             hourly(server)
             stop.wait(3600)
 
+    def delivery():
+        while not stop.is_set():
+            try:
+                morning(server.db)
+            except Exception:
+                # A network/crypto error must not permanently stop the scheduler.
+                print('晨报投递暂未完成，稍后再检查。',flush=True)
+            stop.wait(60-time.time()%60)
+
+    if morning:
+        threading.Thread(target=delivery,daemon=True).start()
     threading.Thread(target=work,daemon=True).start()
     return stop
 

@@ -303,7 +303,7 @@ const Arcade = (() => {
     Station.game(s,g);
     Living.progress(s,w==='miss'?1:g.plus?4:3,g.kind);
     s.stats[[0,1,'tie','team','miss'].indexOf(w)]++;
-    s.history.unshift({id:g.id,kind:g.kind,winner:w,stars,why:g.kind==='market'?Market.forGame(g).world.name+' · '+g.result.why:g.result.why});
+    s.history.unshift({id:g.id,kind:g.kind,winner:w,at:Date.now(),stars,why:g.kind==='market'?Market.forGame(g).world.name+' · '+g.result.why:g.result.why});
     s.history=s.history.slice(0,20);
     const issue=(type,owner)=>{
       const text=pick(options(s,type));

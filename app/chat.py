@@ -75,10 +75,17 @@ def action(db, me, op, raw):
             db.execute("UPDATE messages SET body='',image=NULL,sticker=NULL,reply_to=NULL,recalled=? WHERE id=?",(rev,i))
             for table in ('memory_marks','memory_likes','memory_notes'):
                 db.execute(f'DELETE FROM {table} WHERE id=?',(i,))
-            db.execute('DELETE FROM memory_diaries WHERE EXISTS (SELECT 1 FROM json_each(sources) WHERE value=?)',(i,))
+            forget_source(db,i)
     else:
         raise ValueError
     return status(db, me)
+
+
+def forget_source(db,i):
+    import memory_context
+    memory_context.invalidate(db)
+    for table in ('memory_diaries','morning_papers'):
+        db.execute(f'DELETE FROM {table} WHERE EXISTS (SELECT 1 FROM json_each(sources) WHERE value=?)',(i,))
 
 
 def encode(row, db=None):
